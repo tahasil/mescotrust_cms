@@ -196,7 +196,18 @@ const WorksWrapper = styled.div`
   @media (max-width: 767px) {
     .worksHead {
       margin-bottom: clamp(20px, 3vh, 32px);
-      padding-top: max(0px, calc(var(--appearance-header-offset, 85px) - 20px));
+      padding-top: 0;
+    }
+
+    .worksTrack {
+      width: 100vw;
+      max-width: 100vw;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: clamp(20px, 4vw, 48px);
+      overscroll-behavior-x: contain;
+      will-change: auto;
     }
 
     .workCard {
@@ -204,6 +215,7 @@ const WorksWrapper = styled.div`
       max-width: 340px;
       aspect-ratio: 4 / 4.4;
       flex: 0 0 auto;
+      scroll-snap-align: start;
     }
   }
 
@@ -354,8 +366,10 @@ export default function OverviewOfOurWork(props) {
       if (initialized || !pinRef.current || !trackRef.current) return;
       initialized = true;
       media = gsap.matchMedia();
+      // Phones scroll on a separate thread from JavaScript, so a pinned section
+      // always fights the finger. They swipe the cards natively instead.
       media.add(
-        "(min-width: 0px)",
+        "(min-width: 768px)",
         () => {
           if (
             window.matchMedia("(prefers-reduced-motion: reduce)").matches

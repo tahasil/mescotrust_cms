@@ -147,6 +147,8 @@ function extractYouTubeId(input) {
   return match ? match[1] : str;
 }
 
+const VIDEO_SCROLL_SETTLE_MS = 350;
+
 export default function VideoPlaying(props) {
   const [videoPlaying, setVideoPlaying] = useState(false);
   const pathname = usePathname();
@@ -173,13 +175,20 @@ export default function VideoPlaying(props) {
       return undefined;
     }
 
+    // Loading the YouTube player stalls the page for a moment, so it waits until
+    // scrolling has stopped with the video still in view.
+    let inView = false;
+    let settleTimer = 0;
+    const startWhenSettled = () => {
+      window.clearTimeout(settleTimer);
+      if (!inView) return;
+      settleTimer = window.setTimeout(() => setVideoPlaying(true), VIDEO_SCROLL_SETTLE_MS);
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0];
-        if (entry?.isIntersecting) {
-          setVideoPlaying(true);
-          observer.disconnect();
-        }
+        inView = entries[0]?.isIntersecting === true;
+        startWhenSettled();
       },
       {
         threshold: 0.2,
@@ -188,9 +197,12 @@ export default function VideoPlaying(props) {
     );
 
     observer.observe(target);
+    window.addEventListener("scroll", startWhenSettled, { passive: true });
 
     return () => {
       observer.disconnect();
+      window.clearTimeout(settleTimer);
+      window.removeEventListener("scroll", startWhenSettled);
     };
   }, [isEditorPreview, resolvedYoutubeId, videoPlaying]);
 
@@ -217,17 +229,25 @@ export default function VideoPlaying(props) {
           });
         }
       });
-      if (props?.videoPlayingQuoteAnimationEnabled !== false && quoteRef.current) {
-        gsap.to(quoteRef.current.querySelectorAll(".chapterQuoteWord"), {
-          opacity: 1,
-          stagger: number(props?.videoPlayingQuoteStagger, 0.05),
-          ease: "none",
-          scrollTrigger: {
-            trigger: quoteRef.current,
-            start: text(props?.videoPlayingQuoteStart) || "top 80%",
-            end: text(props?.videoPlayingQuoteEnd) || "bottom 48%",
-            scrub: true,
-          },
+      const quoteWords = quoteRef.current?.querySelectorAll(".chapterQuoteWord");
+      if (quoteWords?.length) {
+        matchMedia.add("(min-width: 768px)", () => {
+          if (props?.videoPlayingQuoteAnimationEnabled === false) return;
+          gsap.to(quoteWords, {
+            opacity: 1,
+            stagger: number(props?.videoPlayingQuoteStagger, 0.05),
+            ease: "none",
+            scrollTrigger: {
+              trigger: quoteRef.current,
+              start: text(props?.videoPlayingQuoteStart) || "top 80%",
+              end: text(props?.videoPlayingQuoteEnd) || "bottom 48%",
+              scrub: true,
+            },
+          });
+        });
+        // Word-by-word scrubbing repaints on every scroll frame, which phones can't keep up with.
+        matchMedia.add("(max-width: 767px)", () => {
+          gsap.set(quoteWords, { opacity: 1 });
         });
       }
     }, rootRef);

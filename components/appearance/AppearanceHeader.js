@@ -170,6 +170,7 @@ function DesktopDropdownItem({ item, openPdf }) {
 
 export default function AppearanceHeader(props) {
   const [scrolled, setScrolled] = useState(false);
+  const [stuck, setStuck] = useState(false);
   const [responsiveLayerOpen, setResponsiveLayerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -306,6 +307,13 @@ export default function AppearanceHeader(props) {
     const headerEl = headerRootRef.current;
     if (!root || !headerEl) return undefined;
 
+    const writtenVars = {};
+    const writeVar = (name, value) => {
+      if (writtenVars[name] === value) return;
+      writtenVars[name] = value;
+      root.style.setProperty(name, value);
+    };
+
     const updateHeaderLayout = () => {
       const ribbon = document.querySelector(".appearance-header-ribbon");
       const ribbonBottom = ribbon
@@ -315,13 +323,14 @@ export default function AppearanceHeader(props) {
         ? Math.max(0, Math.ceil(ribbon.offsetHeight))
         : 0;
 
-      root.style.setProperty("--appearance-header-top", `${ribbonBottom}px`);
+      writeVar("--appearance-header-top", `${ribbonBottom}px`);
       if (ribbonHeight > 0) {
-        root.style.setProperty("--appearance-ribbon-height", `${ribbonHeight}px`);
+        writeVar("--appearance-ribbon-height", `${ribbonHeight}px`);
       } else if (!ribbon) {
-        root.style.setProperty("--appearance-ribbon-height", "0px");
+        writeVar("--appearance-ribbon-height", "0px");
       }
       setScrolled(window.scrollY >= 10);
+      setStuck(headerEl.getBoundingClientRect().top <= 0);
 
       const isMobile = window.matchMedia("(max-width: 1199px)").matches;
       const activeHeader = isMobile
@@ -331,11 +340,21 @@ export default function AppearanceHeader(props) {
 
       const headerHeight = Math.max(0, Math.ceil(activeHeader.offsetHeight));
       if (headerHeight > 0) {
-        root.style.setProperty("--appearance-header-height", `${headerHeight}px`);
+        writeVar("--appearance-header-height", `${headerHeight}px`);
       }
 
       const offset = Math.max(0, Math.ceil(activeHeader.getBoundingClientRect().bottom));
-      root.style.setProperty("--appearance-header-offset", `${offset}px`);
+      writeVar("--appearance-header-offset", `${offset}px`);
+    };
+
+    // Scroll events can outnumber frames, and this reads layout.
+    let layoutFrame = 0;
+    const scheduleHeaderLayout = () => {
+      if (layoutFrame) return;
+      layoutFrame = requestAnimationFrame(() => {
+        layoutFrame = 0;
+        updateHeaderLayout();
+      });
     };
 
     updateHeaderLayout();
@@ -343,12 +362,13 @@ export default function AppearanceHeader(props) {
     observer.observe(headerEl);
     const ribbonEl = document.querySelector(".appearance-header-ribbon");
     if (ribbonEl) observer.observe(ribbonEl);
-    window.addEventListener("resize", updateHeaderLayout, { passive: true });
-    window.addEventListener("scroll", updateHeaderLayout, { passive: true });
+    window.addEventListener("resize", scheduleHeaderLayout, { passive: true });
+    window.addEventListener("scroll", scheduleHeaderLayout, { passive: true });
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", updateHeaderLayout);
-      window.removeEventListener("scroll", updateHeaderLayout);
+      cancelAnimationFrame(layoutFrame);
+      window.removeEventListener("resize", scheduleHeaderLayout);
+      window.removeEventListener("scroll", scheduleHeaderLayout);
     };
   }, [preview]);
 
@@ -443,7 +463,7 @@ export default function AppearanceHeader(props) {
   return (
     <div
       ref={headerRootRef}
-      className={`appearance-header${preview ? " is-preview" : ""}${scrolled ? " is-scrolled" : ""}${responsiveLayerOpen ? " is-responsive-layer-open" : ""}`}
+      className={`appearance-header${preview ? " is-preview" : ""}${scrolled ? " is-scrolled" : ""}${stuck ? " is-stuck" : ""}${responsiveLayerOpen ? " is-responsive-layer-open" : ""}`}
       style={{
         "--appearance-nav-background": navBackground,
         "--appearance-nav-background-scrolled": navBackgroundScrolled,
@@ -722,7 +742,9 @@ export default function AppearanceHeader(props) {
         @media (max-width: 1199px) {
           .appearance-header .appearance-desktop { display: none; }
           .appearance-header .current-mobile { display: block; }
-          .appearance-header .current-mobile .site-header-shell { position: fixed !important; top: var(--appearance-header-top, 0) !important; left: 0 !important; right: 0 !important; background: var(--appearance-nav-background) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border-bottom: 1px solid rgba(0,0,0,.06) !important; padding: 0 !important; transition: background .35s, box-shadow .35s, border-color .35s !important; }
+          /* Scrolls with the page until it reaches the top, then locks there. The browser moves it on its own scrolling thread, so it can't lag behind a finger the way a JS-positioned header does. */
+          .appearance-header .current-mobile .site-header-shell { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; background: var(--appearance-nav-background) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border-bottom: 1px solid rgba(0,0,0,.06) !important; padding: 0 !important; transition: background .35s, box-shadow .35s, border-color .35s !important; }
+          .appearance-header.is-stuck .current-mobile .site-header-shell { position: fixed !important; }
           .appearance-header.is-scrolled .current-mobile .site-header-shell { background: var(--appearance-nav-background-scrolled) !important; border-bottom-color: transparent !important; box-shadow: 0 2px 16px rgba(0,0,0,.08) !important; }
           .appearance-header.is-preview .current-mobile .site-header-shell { position: relative !important; top: auto !important; padding-top: 0 !important; padding-bottom: 0 !important; }
           .appearance-header .current-mobile .site-header-content { padding-top: 0 !important; padding-bottom: 0 !important; }

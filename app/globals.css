@@ -131,16 +131,17 @@ body {
 /* Tablet: 75% of configured distance */
 @media (min-width: 768px) {
   .fadeEffects {
-    transform: translateY(calc(var(--fade-distance, 20vh) * 0.75));
+    /* A short, quick move: a long one reads as the page jumping on a phone. */
+    transform: translateY(min(calc(var(--fade-distance, 20vh) * 0.75), 24px));
     transition:
-      opacity calc(var(--fade-duration, 1s) * 0.92) ease-out,
-      transform calc(var(--fade-duration, 1s) * 0.92) ease-out,
-      visibility 0s linear calc(var(--fade-duration, 1s) * 0.92);
+      opacity calc(var(--fade-duration, 1s) * 0.5) ease-out,
+      transform calc(var(--fade-duration, 1s) * 0.5) ease-out,
+      visibility 0s linear calc(var(--fade-duration, 1s) * 0.5);
   }
   .fadeEffects.is-visible {
     transition:
-      opacity calc(var(--fade-duration, 1s) * 0.92) ease-out,
-      transform calc(var(--fade-duration, 1s) * 0.92) ease-out,
+      opacity calc(var(--fade-duration, 1s) * 0.5) ease-out,
+      transform calc(var(--fade-duration, 1s) * 0.5) ease-out,
       visibility 0s 0s;
   }
 }

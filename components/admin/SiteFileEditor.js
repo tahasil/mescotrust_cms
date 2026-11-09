@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Alert,
   Button,
   Input,
   message,
@@ -36,11 +37,16 @@ export default function SiteFileEditor({ type }) {
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [mode, setMode] = useState(null);
+  const isSitemap = type === "sitemap";
+  const isAutoSitemap = isSitemap && mode !== "custom";
+  const addressCount = useMemo(() => (content.match(/<loc>/g) || []).length, [content]);
 
   const endpoint = useMemo(() => `/api/admin/settings/${type}`, [type]);
 
   const applyResponse = useCallback((data) => {
     setContent(String(data?.content || ""));
+    setMode(data?.mode || null);
     setDirty(false);
   }, []);
 
@@ -69,7 +75,9 @@ export default function SiteFileEditor({ type }) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || `Failed to generate ${config.title.toLowerCase()}`);
       applyResponse(data);
-      message.success(`${config.title} generated and published`);
+      message.success(
+        isSitemap ? "Sitemap is automatic again" : `${config.title} generated and published`,
+      );
     } catch (error) {
       message.error(error.message || `Failed to generate ${config.title.toLowerCase()}`);
     } finally {
@@ -85,13 +93,13 @@ export default function SiteFileEditor({ type }) {
     Modal.confirm({
       title: `Replace unsaved ${config.title.toLowerCase()} changes?`,
       content: `Generating will replace the current editor content with fresh frontend data.`,
-      okText: "Generate",
+      okText: isSitemap ? "Switch back" : "Generate",
       cancelText: "Cancel",
       onOk: generateContent,
     });
   };
 
-  const handleSave = async () => {
+  const saveContent = async () => {
     setSaving(true);
     try {
       const response = await fetch(endpoint, {
@@ -110,6 +118,22 @@ export default function SiteFileEditor({ type }) {
     }
   };
 
+  // Saving by hand freezes the sitemap, so say so before it happens.
+  const handleSave = () => {
+    if (!isAutoSitemap) {
+      saveContent();
+      return;
+    }
+    Modal.confirm({
+      title: "Save your own version of the sitemap?",
+      content:
+        "Search engines will get exactly what's in the box. New pages, blog posts and events won't be added until you switch back to automatic.",
+      okText: "Save my version",
+      cancelText: "Cancel",
+      onOk: saveContent,
+    });
+  };
+
   if (!config) return null;
 
   const headerActions = (
@@ -121,14 +145,16 @@ export default function SiteFileEditor({ type }) {
       >
         Refresh
       </Button>
-      <Button
-        icon={<SyncOutlined />}
-        onClick={handleGenerate}
-        loading={generating}
-        disabled={loading || saving}
-      >
-        {config.generateLabel}
-      </Button>
+      {isSitemap ? null : (
+        <Button
+          icon={<SyncOutlined />}
+          onClick={handleGenerate}
+          loading={generating}
+          disabled={loading || saving}
+        >
+          {config.generateLabel}
+        </Button>
+      )}
       <Button
         type="primary"
         icon={<SaveOutlined />}
@@ -148,6 +174,28 @@ export default function SiteFileEditor({ type }) {
       extra={headerActions}
     >
       <div className="site-file-editor">
+        {isSitemap && !loading && mode ? (
+          isAutoSitemap ? (
+            <Alert
+              type="info"
+              showIcon
+              message={`Automatic: ${addressCount} ${addressCount === 1 ? "address" : "addresses"}`}
+              description="This updates by itself whenever a page, blog post or event is published, moved or taken down. You don't need to do anything after publishing."
+            />
+          ) : (
+            <Alert
+              type="warning"
+              showIcon
+              message={`Your own version: ${addressCount} ${addressCount === 1 ? "address" : "addresses"}`}
+              description="Someone saved this sitemap by hand, so new pages, blog posts and events aren't being added to it."
+              action={
+                <Button size="small" onClick={handleGenerate} loading={generating} disabled={saving}>
+                  Switch back to automatic
+                </Button>
+              }
+            />
+          )
+        ) : null}
         <Spin spinning={loading}>
           <Input.TextArea
             className="site-file-editor-textarea"

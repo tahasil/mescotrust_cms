@@ -29,13 +29,21 @@ export default function FadeInSection({
     }
 
     const threshold = parseFloat(styles.getPropertyValue("--fade-threshold")) || 0.1;
+    // Reveals once and stays. Hiding again moved the section back into view,
+    // which revealed it, which moved it out: it flickered with no scrolling at all.
+    // On phones a flick outruns any fade, so it starts well before the section
+    // arrives and is finished by the time it's on screen.
+    const rootMargin = window.matchMedia("(max-width: 768px)").matches
+      ? "0px 0px 60% 0px"
+      : "0px 0px -50px 0px";
     const observer = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
-          setIsVisible(entry.isIntersecting);
-        });
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
       },
-      { threshold, rootMargin: "0px 0px -50px 0px" },
+      { threshold, rootMargin },
     );
     observer.observe(el);
     return () => observer.disconnect();

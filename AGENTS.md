@@ -182,6 +182,7 @@ NPM scripts:
 - `npm run test:donor-history` -> donation history (DON-05) contract tests: offline OTP/session/PII checks, plus HTTP scenarios when `npm run dev` is running (set `DONOR_HISTORY_TEST_EMAIL` to also exercise real code and receipt emails)
 - `npm run test:faqs` -> 10-scenario contract test suite for FAQ management, document section 6 requirements, admin sidebar, and shortcode integration
 - `npm run test:event-rsvp` -> 19-scenario offline contract test suite for event RSVP (NEW-06): seat rules, closing rules, change links, calendar files and emails
+- `npm run test:dashboard` -> offline contract tests for the admin dashboard: permission filtering, real links, and no decorative data
 - `npm run test:documentation` -> 10-scenario contract test suite for the Documentation sidebar link, RBAC route access, the in-app documentation hub, 24-module guide coverage, real screen links, and plain writing
 
 ## 7. Standard Workflows
@@ -342,6 +343,8 @@ Core docs:
 
 Key implementation files:
 - `components/admin/loading/AdminLoading.js` (single source of truth for every admin loader/skeleton; colours come from Admin Settings → Admin Loader via `--admin-loader-color`)
+- `lib/admin/dashboardData.js` (Admin dashboard data, limited on the server to what the signed-in person can open)
+- `components/admin/dashboard/CommonDashboard.js` (Admin dashboard: needs your attention, quick actions, summary tiles, recent changes)
 - `middleware.js`
 - `lib/auth.js`
 - `lib/apiAuth.js`

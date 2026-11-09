@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Tag } from "antd";
+import Link from "next/link";
+import {
+  ArrowRightOutlined,
+  CheckCircleOutlined,
+  ExportOutlined,
+} from "@ant-design/icons";
+import { useAdminAuth } from "@/components/admin/AdminAuthContext";
 import styles from "./CommonDashboard.module.css";
 
 const DASHBOARD_REFRESH_MS = 60 * 1000;
@@ -9,106 +15,29 @@ const DASHBOARD_REFRESH_MS = 60 * 1000;
 function formatNumber(value) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return "0";
-  return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(
-    numeric,
-  );
+  return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(numeric);
 }
 
 function formatRelative(value) {
   if (!value) return "just now";
   const target = new Date(value).getTime();
   if (!Number.isFinite(target)) return "just now";
-  const diff = Date.now() - target;
-  if (diff < 60 * 1000) return "just now";
-  if (diff < 60 * 60 * 1000) return `${Math.floor(diff / (60 * 1000))}m ago`;
-  if (diff < 24 * 60 * 60 * 1000) {
-    return `${Math.floor(diff / (60 * 60 * 1000))}h ago`;
-  }
-  return `${Math.floor(diff / (24 * 60 * 60 * 1000))}d ago`;
+  const minutes = Math.floor((Date.now() - target) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-function useAnimatedNumber(value, durationMs = 900) {
-  const targetValue = Number(value);
-  const safeTarget = Number.isFinite(targetValue) ? targetValue : 0;
-  const [displayValue, setDisplayValue] = useState(safeTarget);
-
-  useEffect(() => {
-    let raf = 0;
-    let mounted = true;
-    const start = performance.now();
-
-    const step = (now) => {
-      if (!mounted) return;
-      const progress = Math.min(1, (now - start) / durationMs);
-      const next = Math.round(safeTarget * progress * 10) / 10;
-      setDisplayValue(next);
-      if (progress < 1) raf = window.requestAnimationFrame(step);
-    };
-
-    raf = window.requestAnimationFrame(step);
-    return () => {
-      mounted = false;
-      if (raf) window.cancelAnimationFrame(raf);
-    };
-  }, [safeTarget, durationMs]);
-
-  return displayValue;
-}
-
-function ReferenceStatCard({
-  label,
-  value,
-  restricted,
-  toneClass,
-  chipLabel,
-  chipValue,
-  sparkline,
-}) {
-  const animated = useAnimatedNumber(value, 850);
-  const lastPoint = sparkline.trim().split(" ").at(-1)?.split(",") || ["92", "21"];
-
-  return (
-    <article className={`${styles.metricCard} ${toneClass}`}>
-      <header className={styles.metricHeader}>
-        <p className={styles.metricLabel}>{label}</p>
-      </header>
-      <div className={styles.metricContent}>
-        <div className={styles.metricNumbers}>
-          <p className={styles.metricValue}>
-            {restricted ? "Restricted" : formatNumber(animated)}
-          </p>
-          <p className={styles.metricHint}>
-            <span className={styles.metricHintMarker} aria-hidden="true" />
-            {restricted
-              ? "Permission locked"
-              : `${chipLabel}: ${chipValue}`}
-          </p>
-        </div>
-        <svg
-          className={styles.metricSparkline}
-          viewBox="0 0 96 42"
-          role="img"
-          aria-label={`${label} trend illustration`}
-          preserveAspectRatio="none"
-        >
-          <path className={styles.metricSparklineGuide} d="M2 34 H94" />
-          <polyline
-            className={styles.metricSparklineLine}
-            points={sparkline}
-          />
-          <circle
-            className={styles.metricSparklineDot}
-            cx={lastPoint[0]}
-            cy={lastPoint[1]}
-            r="2.5"
-          />
-        </svg>
-      </div>
-    </article>
-  );
+function getGreeting(userName) {
+  const name = String(userName || "").trim();
+  return name && !name.includes("@") ? `Hello, ${name}` : "Hello";
 }
 
 export default function CommonDashboard({ data }) {
+  const { userName } = useAdminAuth();
   const [safeData, setSafeData] = useState(data || {});
   const [syncTick, setSyncTick] = useState(0);
 
@@ -176,177 +105,123 @@ export default function CommonDashboard({ data }) {
     };
   }, []);
 
-  const recentUpdates = Array.isArray(safeData.recentUpdates)
-    ? safeData.recentUpdates
-    : [];
+  const attention = safeData.attention || [];
+  const actions = safeData.actions || [];
+  const summary = safeData.summary || [];
+  const recentUpdates = safeData.recentUpdates || [];
 
-  const lastSyncedLabel = useMemo(() => {
+  const updatedLabel = useMemo(() => {
     void syncTick;
-    const generatedAt = safeData?.generatedAt;
-    if (!generatedAt) return "Last synced: waiting";
-    const timestamp = new Date(generatedAt).getTime();
-    if (!Number.isFinite(timestamp)) return "Last synced: waiting";
-    return `Last synced: ${formatRelative(generatedAt)}`;
+    return `Updated ${formatRelative(safeData?.generatedAt)}`;
   }, [safeData?.generatedAt, syncTick]);
-
-  const kpiByKey = useMemo(() => {
-    const sourceKpis = Array.isArray(safeData?.kpis) ? safeData.kpis : [];
-    const map = new Map();
-    for (const item of sourceKpis) {
-      if (!item?.key) continue;
-      map.set(String(item.key), item);
-    }
-    return map;
-  }, [safeData?.kpis]);
-
-  const statCards = useMemo(() => {
-    const defaults = [
-      {
-        key: "pages",
-        label: "Pages",
-        chipLabel: "Published",
-        sparkline: "2,32 12,32 20,27 29,29 38,19 48,22 57,13 67,17 77,10 86,13 94,8",
-        toneClass: styles.metricTonePrimary,
-      },
-      {
-        key: "blogs",
-        label: "Blog Posts",
-        chipLabel: "Published",
-        sparkline: "2,12 11,17 20,15 29,23 38,20 47,28 56,24 65,31 74,27 84,34 94,31",
-        toneClass: styles.metricToneDark,
-      },
-      {
-        key: "blogComments",
-        label: "Blog Comments",
-        chipLabel: "Pending",
-        sparkline: "2,31 11,29 20,33 29,23 38,27 47,19 56,22 65,15 74,20 84,12 94,15",
-        toneClass: styles.metricToneNight,
-      },
-      {
-        key: "events",
-        label: "Events",
-        chipLabel: "Published",
-        sparkline: "2,28 11,25 20,29 29,17 38,20 47,12 56,16 65,10 74,14 84,8 94,11",
-        toneClass: styles.metricToneLight,
-      },
-      {
-        key: "eventRegistrations",
-        label: "Event Registrations",
-        chipLabel: "New",
-        sparkline: "2,14 11,18 20,16 29,25 38,21 47,29 56,25 65,33 74,28 84,31 94,23",
-        toneClass: styles.metricToneRegistration,
-      },
-      {
-        key: "users",
-        label: "Users",
-        chipLabel: "New Users",
-        sparkline: "2,32 11,29 20,31 29,24 38,26 47,18 56,20 65,14 74,17 84,11 94,13",
-        toneClass: styles.metricToneSecondary,
-      },
-      {
-        key: "forms",
-        label: "Forms",
-        chipLabel: "Active",
-        sparkline: "2,30 11,31 20,25 29,27 38,18 47,21 56,16 65,19 74,11 84,14 94,9",
-        toneClass: styles.metricToneOcean,
-      },
-    ];
-
-    return defaults.map((base) => {
-      const source = kpiByKey.get(base.key) || {};
-      return {
-        ...base,
-        label: String(source.label || base.label),
-        value: Number(source.value || 0),
-        restricted: Boolean(source.restricted),
-        chipLabel: String(source.chipLabel || base.chipLabel),
-        chipValue: formatNumber(source.chipValue || 0),
-      };
-    });
-  }, [kpiByKey]);
 
   return (
     <div className={styles.dashboard}>
-      <section className={styles.heroSection}>
-        <div className={styles.titleRow}>
-          <h2 className={styles.simpleTitle}>Dashboard</h2>
-          <span
-            className={`${styles.syncBadge} ${
-              safeData?.dbConnected ? "" : styles.syncBadgeOffline
-            }`}
-          >
-            {safeData?.dbConnected ? lastSyncedLabel : "Database offline"}
-          </span>
+      <header className={styles.header}>
+        <div>
+          <h2 className={styles.greeting}>{getGreeting(userName)}</h2>
+          <p className={styles.subtitle}>
+            {attention.length
+              ? "Here's what needs you today."
+              : "Nothing needs you right now."}
+          </p>
         </div>
+        <p className={styles.updated}>
+          {safeData?.dbConnected === false ? "Can't reach the database" : updatedLabel}
+        </p>
+      </header>
 
-        <div className={styles.kpiGrid}>
-          {statCards.map((card) => (
-            <ReferenceStatCard
-              key={card.key}
-              label={card.label}
-              value={card.value}
-              restricted={card.restricted}
-              toneClass={card.toneClass}
-              chipLabel={card.chipLabel}
-              chipValue={card.chipValue}
-              sparkline={card.sparkline}
-            />
+      <div className={styles.topGrid}>
+        <section className={styles.card} aria-labelledby="dashboard-attention">
+          <h3 id="dashboard-attention" className={styles.cardTitle}>
+            Needs your attention
+          </h3>
+          {attention.length ? (
+            <ul className={styles.attentionList}>
+              {attention.map((item) => (
+                <li key={item.key}>
+                  <Link href={item.href} className={styles.attentionRow}>
+                    <span className={styles.attentionCount}>{formatNumber(item.count)}</span>
+                    <span className={styles.attentionLabel}>{item.label}</span>
+                    <ArrowRightOutlined className={styles.rowArrow} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.allClear}>
+              <CheckCircleOutlined aria-hidden="true" />
+              You&apos;re all caught up.
+            </p>
+          )}
+        </section>
+
+        <section className={styles.card} aria-labelledby="dashboard-actions">
+          <h3 id="dashboard-actions" className={styles.cardTitle}>
+            Quick actions
+          </h3>
+          <ul className={styles.actionList}>
+            {actions.map((action) => (
+              <li key={action.key}>
+                {action.external ? (
+                  <a href={action.href} target="_blank" rel="noopener noreferrer" className={styles.actionLink}>
+                    {action.label}
+                    <ExportOutlined aria-hidden="true" />
+                  </a>
+                ) : (
+                  <Link href={action.href} className={styles.actionLink}>
+                    {action.label}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {summary.length ? (
+        <section aria-label="Website summary" className={styles.summaryGrid}>
+          {summary.map((tile) => (
+            <Link key={tile.key} href={tile.href} className={styles.summaryTile}>
+              <span className={styles.summaryLabel}>{tile.label}</span>
+              <span className={styles.summaryValue}>{formatNumber(tile.value)}</span>
+              <span className={styles.summaryDetail}>{tile.detail}</span>
+            </Link>
           ))}
-        </div>
-      </section>
+        </section>
+      ) : null}
 
-      <section className={styles.primaryGrid}>
-        <article className={`${styles.glassCard} ${styles.updatesCard}`}>
-          <header className={styles.cardHead}>
-            <div>
-              <h3 className={styles.cardTitle}>Recent Updates</h3>
-              <p className={styles.cardSubhead}>
-                Live content and module activity feed
-              </p>
-            </div>
-            <div className={styles.segmentedControl}>
-              <span className={`${styles.segmentItem} ${styles.segmentActive}`}>
-                Live Feed
-              </span>
-            </div>
-          </header>
-
-          <div className={styles.updatesList}>
-            {recentUpdates.length ? (
-              recentUpdates.map((item) => {
-                const actionLabel =
-                  item?.moduleKey === "forms"
-                    ? String(item?.title || "updated")
-                    : String(item?.status || "updated");
-
-                return (
-                  <div key={item.id} className={styles.updateRow}>
-                    <div className={styles.updateMain}>
-                      <span className={styles.updateDot} />
-                      <Tag color="default" className={styles.statusTagModule}>
-                        {item.moduleLabel}
-                      </Tag>
-                      <p className={styles.updateTitle}>{item.title}</p>
-                      <Tag
-                        color="default"
-                        className={`${styles.statusTagMuted} ${styles.updateActionTag}`}
-                      >
-                        {actionLabel}
-                      </Tag>
-                    </div>
-                    <div className={styles.updateMeta}>
-                      <span>{formatRelative(item.updatedAt)}</span>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <p className={styles.emptyText}>
-                No updates available for your current permissions.
-              </p>
-            )}
-          </div>
-        </article>
+      <section className={styles.card} aria-labelledby="dashboard-recent">
+        <h3 id="dashboard-recent" className={styles.cardTitle}>
+          Recent changes
+        </h3>
+        {recentUpdates.length ? (
+          <ul className={styles.recentList}>
+            {recentUpdates.map((item) => {
+              const content = (
+                <>
+                  <span className={styles.recentTitle}>{item.title}</span>
+                  <span className={styles.recentMeta}>
+                    {item.type} · {item.status} · {formatRelative(item.updatedAt)}
+                  </span>
+                </>
+              );
+              return (
+                <li key={item.id}>
+                  {item.href ? (
+                    <Link href={item.href} className={styles.recentRow}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <span className={styles.recentRow}>{content}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className={styles.emptyText}>Nothing has changed recently.</p>
+        )}
       </section>
     </div>
   );
