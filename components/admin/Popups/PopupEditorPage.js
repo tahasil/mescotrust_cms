@@ -8,6 +8,7 @@ import {
   Empty,
   Spin,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from "antd";
@@ -130,11 +131,13 @@ export default function PopupEditorPage({ componentId }) {
         title={
           <>
             <Link href="/admin/popups" style={{ marginRight: 8 }}>
-              <Button
-                type="text"
-                icon={<ArrowLeftOutlined />}
-                aria-label="Back to popups"
-              />
+              <Tooltip title="Back to popups">
+                <Button
+                  type="text"
+                  icon={<ArrowLeftOutlined />}
+                  aria-label="Back to popups"
+                />
+              </Tooltip>
             </Link>
             Popup
           </>
@@ -150,11 +153,13 @@ export default function PopupEditorPage({ componentId }) {
       title={
         <>
           <Link href="/admin/popups" style={{ marginRight: 8 }}>
-            <Button
-              type="text"
-              icon={<ArrowLeftOutlined />}
-              aria-label="Back to popups"
-            />
+            <Tooltip title="Back to popups">
+              <Button
+                type="text"
+                icon={<ArrowLeftOutlined />}
+                aria-label="Back to popups"
+              />
+            </Tooltip>
           </Link>
           {popup.displayName || popup.componentId}
         </>

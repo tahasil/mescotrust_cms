@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   Form,
@@ -14,6 +14,7 @@ import {
   Col,
   Drawer,
   Empty,
+  Tooltip,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -24,6 +25,11 @@ import {
 } from "@ant-design/icons";
 import Link from "next/link";
 import { ThemeAdminCard } from "@/styles/Theme";
+import { useSaveFeedback } from "@/components/admin/forms/saveFeedback";
+import {
+  dirtyOnInteraction,
+  useUnsavedChangesGuard,
+} from "@/components/admin/forms/useUnsavedChangesGuard";
 import dynamic from "next/dynamic";
 import * as SiteComponents from "@/components/site";
 import { EDITABLE_SITE_EDIT_FORMS } from "@/components/site";
@@ -107,6 +113,13 @@ export default function AdminComponentEditPage() {
   const [editingDisplayName, setEditingDisplayName] = useState(false);
   const [hoveringName, setHoveringName] = useState(false);
   const displayNameValue = Form.useWatch("displayName", form);
+  // Name/position (main Save) and the component's own editor (drawer Update)
+  // are saved separately, so track them separately.
+  const [metaDirty, setMetaDirty] = useState(false);
+  const [editorDirty, setEditorDirty] = useState(false);
+  const markEditorDirty = useCallback(() => setEditorDirty(true), []);
+  useUnsavedChangesGuard(metaDirty || editorDirty);
+  const feedback = useSaveFeedback({ form });
   const isHeader = record?.componentId === "Header";
   const isFooter = record?.componentId === "Footer";
   const isHomeHero = record?.componentId === "HomeHero";
@@ -798,6 +811,7 @@ export default function AdminComponentEditPage() {
   const handleSubmit = async () => {
     if (!record?.componentId) return;
     setSaving(true);
+    feedback.clear();
     try {
       // Component content (Header, Footer, HomeHero, Marquee, Subscribe) is saved via drawer EditForm → components collection.
       // Main Save only updates metadata: displayName, global, position.
@@ -815,16 +829,18 @@ export default function AdminComponentEditPage() {
           }),
         },
       );
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        message.error(data.error || "Update failed");
-        setSaving(false);
+        await feedback.failFromResponse(res, "Could not update the component");
         return;
       }
+      setMetaDirty(false);
       message.success("Component updated");
     } catch (e) {
-      if (e.errorFields) return;
-      message.error(e.message || "Error");
+      if (e?.errorFields) {
+        feedback.onFinishFailed(e);
+        return;
+      }
+      feedback.failFromException(e, "Could not update the component");
     } finally {
       setSaving(false);
     }
@@ -855,11 +871,13 @@ export default function AdminComponentEditPage() {
       title={
         <>
           <Link href={backHref} style={{ marginRight: 8 }}>
-            <Button
-              type="text"
-              icon={<ArrowLeftOutlined />}
-              aria-label={backLabel}
-            />
+            <Tooltip title={backLabel}>
+              <Button
+                type="text"
+                icon={<ArrowLeftOutlined />}
+                aria-label={backLabel}
+              />
+            </Tooltip>
           </Link>
           {editingDisplayName ? (
             <Input
@@ -871,9 +889,10 @@ export default function AdminComponentEditPage() {
                 record?.componentId ??
                 ""
               }
-              onChange={(e) =>
-                form.setFieldsValue({ displayName: e.target.value })
-              }
+              onChange={(e) => {
+                form.setFieldsValue({ displayName: e.target.value });
+                setMetaDirty(true);
+              }}
               onBlur={() => setEditingDisplayName(false)}
               onPressEnter={() => setEditingDisplayName(false)}
               style={{ width: 220, fontSize: 18, fontWeight: 600 }}
@@ -941,7 +960,13 @@ export default function AdminComponentEditPage() {
         </div>
       }
     >
-      <Form form={form} layout="vertical" size="large">
+      {feedback.alert}
+      <Form
+        form={form}
+        layout="vertical"
+        size="large"
+        onValuesChange={() => setMetaDirty(true)}
+      >
         {isHeader && (
           <>
             {themeLoading ? (
@@ -1125,6 +1150,8 @@ export default function AdminComponentEditPage() {
                 dynamicEditForm;
               if (!EditFormComp) return null;
               const refetchAndClose = async () => {
+                // The editor has saved by now; only the preview refresh follows.
+                setEditorDirty(false);
                 const cid = record?.componentId;
                 const isDynamicComp =
                   cid &&
@@ -1697,12 +1724,14 @@ export default function AdminComponentEditPage() {
                 message.success(`${record?.displayName || cid} saved`);
               };
               return (
-                <EditFormComp
-                  ref={componentEditFormRef}
-                  themeColorOptions={themeColorOptions}
-                  onSuccess={refetchAndClose}
-                  onCancel={() => setComponentDrawerOpen(false)}
-                />
+                <div {...dirtyOnInteraction(markEditorDirty)}>
+                  <EditFormComp
+                    ref={componentEditFormRef}
+                    themeColorOptions={themeColorOptions}
+                    onSuccess={refetchAndClose}
+                    onCancel={() => setComponentDrawerOpen(false)}
+                  />
+                </div>
               );
             })()}
           </Drawer>

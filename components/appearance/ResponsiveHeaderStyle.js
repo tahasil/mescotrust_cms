@@ -1,7 +1,8 @@
 import styled, { keyframes } from "styled-components";
 import Theme, { getColor, PageContainer } from "@/styles/Theme";
+import { MOBILE_HEADER_MAX_WIDTH } from "./headerBreakpoint";
 
-const HEADER_BREAKPOINT = "1199px";
+const HEADER_BREAKPOINT = `${MOBILE_HEADER_MAX_WIDTH}px`;
 
 const dropdownFadeIn = keyframes`
   from {

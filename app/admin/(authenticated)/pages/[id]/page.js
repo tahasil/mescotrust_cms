@@ -2,12 +2,16 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Button, Form, Input, Select, Space, message, Spin, Drawer, Collapse } from "antd";
+import { Button, Form, Input, Select, Space, message, Spin, Modal, Collapse, Tooltip } from "antd";
 import { ArrowLeftOutlined, SettingOutlined, SaveOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import PageBuilder from "@/components/admin/PageBuilder";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { getPagePreviewUrl } from "@/lib/pagePreviewUrl.mjs";
+import SeoFields from "@/components/admin/forms/SeoFields";
+import { SaveErrorAlert, useSaveFeedback } from "@/components/admin/forms/saveFeedback";
+import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
 
 function toUrlSlug(value) {
   return String(value || "")
@@ -16,6 +20,16 @@ function toUrlSlug(value) {
     .replace(/-+/g, "-")
     .replace(/^-+|-+$/g, "");
 }
+
+/** Which Page Settings section holds each field, so errors can open it. */
+const FIELD_SECTION = {
+  title: "page-settings",
+  slug: "page-settings",
+  status: "page-settings",
+  metaTitle: "seo",
+  metaDescription: "seo",
+  metaKeywords: "seo",
+};
 
 export default function AdminPageEditPage() {
   const params = useParams();
@@ -27,6 +41,7 @@ export default function AdminPageEditPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSections, setSettingsSections] = useState(["page-settings"]);
   const [form] = Form.useForm();
   const [parentFolders, setParentFolders] = useState([]);
   const [selectedParent, setSelectedParent] = useState("");
@@ -34,6 +49,19 @@ export default function AdminPageEditPage() {
   const selectedParentRef = useRef("");
   const watchedSlug = Form.useWatch("slug", form);
   const previewUrl = getPagePreviewUrl(page?.slug, process.env.NEXT_PUBLIC_SITE_URL);
+
+  const [dirty, setDirty] = useState(false);
+  const [builderEditing, setBuilderEditing] = useState(false);
+  const markDirty = useCallback(() => setDirty(true), []);
+  useUnsavedChangesGuard(dirty || builderEditing);
+
+  const revealField = useCallback((namePath) => {
+    const key = FIELD_SECTION[Array.isArray(namePath) ? namePath[0] : namePath];
+    setSettingsOpen(true);
+    if (key) setSettingsSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    return true;
+  }, []);
+  const feedback = useSaveFeedback({ form, revealField });
 
   const updateSelectedParent = (val) => {
     setSelectedParent(val);
@@ -44,6 +72,7 @@ export default function AdminPageEditPage() {
     const nextLayout = typeof next === "function" ? next(layoutRef.current) : next;
     layoutRef.current = Array.isArray(nextLayout) ? nextLayout : [];
     setLayout(layoutRef.current);
+    setDirty(true);
   }, []);
 
   // Load page (including layout) from pages collection only — GET /api/admin/pages/[id] returns Page document
@@ -134,9 +163,16 @@ export default function AdminPageEditPage() {
   }, [selectedParent]);
 
   const handleSave = async () => {
+    feedback.clear();
+    let values;
     try {
-      const values = await form.getFieldsValue(true);
+      values = form.getFieldsValue(true);
       await form.validateFields();
+    } catch (e) {
+      if (e?.errorFields) feedback.onFinishFailed(e);
+      return;
+    }
+    try {
       setSaving(true);
       const layoutToSave = layoutRef.current;
       const parentFolder = values._parentFolder || selectedParentRef.current || "";
@@ -146,7 +182,7 @@ export default function AdminPageEditPage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: values.title,
+          title: String(values.title || "").trim(),
           slug: fullSlug,
           status: values.status,
           layout: layoutToSave,
@@ -158,11 +194,11 @@ export default function AdminPageEditPage() {
         }),
       });
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        message.error(data.error || "Save failed");
+        await feedback.failFromResponse(res, "Could not save the page");
         return;
       }
       const saved = await res.json().catch(() => ({}));
+      setDirty(false);
       setPage((prev) =>
         prev
           ? {
@@ -198,11 +234,7 @@ export default function AdminPageEditPage() {
       // Keep the Parent Menu dropdown in step with the menus on disk.
       loadParentFolders();
     } catch (e) {
-      if (e.errorFields) {
-        setSettingsOpen(true);
-        return;
-      }
-      message.error(e.message || "Save failed");
+      feedback.failFromException(e, "Could not save the page");
     } finally {
       setSaving(false);
     }
@@ -231,7 +263,9 @@ export default function AdminPageEditPage() {
       title={
         <>
           <Link href="/admin/pages" style={{ textDecoration: "none", marginRight: 8 }}>
-            <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Back to pages" />
+            <Tooltip title="Back to pages">
+              <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Back to pages" />
+            </Tooltip>
           </Link>
           <span>{page?.title || "Edit Page"}</span>
         </>
@@ -256,26 +290,40 @@ export default function AdminPageEditPage() {
         </Space>
       }
     >
+      {feedback.alert}
       <p style={{ fontSize: 12, color: "#666", marginBottom: 16 }}>
         Reorder: drag blocks on canvas or use Move up/down in the Layers panel → Save to apply.
       </p>
-      <PageBuilder layout={layout} onChange={setLayoutAndRef} showLayers={true} />
+      <PageBuilder
+        layout={layout}
+        onChange={setLayoutAndRef}
+        showLayers={true}
+        onUnsavedEditsChange={setBuilderEditing}
+      />
 
-      {/* Page settings drawer — accordion style like components drawer */}
-      <Drawer
+      {/* Page settings modal — accordion sections, scrolls inside */}
+      <Modal
         title="Page Settings"
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        width={420}
-        extra={
-          <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
+        onCancel={() => setSettingsOpen(false)}
+        width={640}
+        forceRender
+        centered
+        styles={{ body: { maxHeight: "calc(100vh - 220px)", overflowY: "auto", paddingRight: 4 } }}
+        footer={[
+          <Button key="close" onClick={() => setSettingsOpen(false)}>
+            Close
+          </Button>,
+          <Button key="save" type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
             Update
-          </Button>
-        }
+          </Button>,
+        ]}
       >
-        <Form form={form} layout="vertical" size="large" preserve={true}>
+        <SaveErrorAlert error={feedback.error} onClose={feedback.clear} />
+        <Form form={form} layout="vertical" size="large" preserve={true} onValuesChange={markDirty}>
           <Collapse
-            defaultActiveKey={[]}
+            activeKey={settingsSections}
+            onChange={(keys) => setSettingsSections(Array.isArray(keys) ? keys : [keys])}
             destroyInactivePanel={false}
             style={{ border: "1px solid #e8e8e8", borderRadius: 8, overflow: "hidden" }}
             items={[
@@ -285,8 +333,14 @@ export default function AdminPageEditPage() {
                 forceRender: true,
                 children: (
                   <>
-                    <Form.Item name="title" label="Title" rules={[{ required: true }]}>
+                    <Form.Item
+                      name="title"
+                      label="Title"
+                      rules={[{ required: true, whitespace: true, message: "Please enter a page title" }]}
+                    >
                       <Input
+                        showCount
+                        maxLength={CONTENT_TITLE_MAX}
                         onChange={(e) => {
                           const nextTitle = e.target.value;
                           if (!slugManuallyEdited) {
@@ -301,7 +355,11 @@ export default function AdminPageEditPage() {
                         allowClear
                         placeholder="None (root level)"
                         value={selectedParent || undefined}
-                        onChange={(val) => { updateSelectedParent(val || ""); form.setFieldValue("_parentFolder", val || ""); }}
+                        onChange={(val) => {
+                          updateSelectedParent(val || "");
+                          form.setFieldValue("_parentFolder", val || "");
+                          markDirty();
+                        }}
                         onSearch={() => {}}
                         options={parentFolders.map((f) => ({ label: f, value: f }))}
                       />
@@ -325,6 +383,7 @@ export default function AdminPageEditPage() {
                     >
                       <Input
                         placeholder="e.g. home, about"
+                        maxLength={SLUG_MAX}
                         onChange={(e) => {
                           setSlugManuallyEdited(true);
                           form.setFieldValue("slug", toUrlSlug(e.target.value));
@@ -342,28 +401,12 @@ export default function AdminPageEditPage() {
                 key: "seo",
                 label: "SEO & Advanced",
                 forceRender: true,
-                children: (
-                  <>
-                    <Form.Item name="metaTitle" label="Meta title">
-                      <Input />
-                    </Form.Item>
-                    <Form.Item name="metaDescription" label="Meta description">
-                      <Input.TextArea rows={2} />
-                    </Form.Item>
-                    <Form.Item
-                      name="metaKeywords"
-                      label="Meta keywords"
-                      extra="Comma separated. Example: education, scholarship, ngo"
-                    >
-                      <Input />
-                    </Form.Item>
-                  </>
-                ),
+                children: <SeoFields descriptionProps={{ rows: 3 }} />,
               },
             ]}
           />
         </Form>
-      </Drawer>
+      </Modal>
     </ThemeAdminCard>
   );
 }

@@ -12,6 +12,11 @@ export { default as InternshipUpload, InternshipUploadEditForm } from "./Interns
 export { default as CTABanner, CTABannerEditForm } from "./CTABanner/index";
 export { default as ShortCode, ShortCodeEditForm } from "./ShortCode/index";
 export { default as Faqs, FaqsEditForm } from "./Faqs/index";
+export { default as BarChart, BarChartEditForm } from "./BarChart/index";
+export { default as DataTable, DataTableEditForm } from "./DataTable/index";
+export { default as AlumniDirectory, AlumniDirectoryEditForm } from "./AlumniDirectory/index";
+export { default as AlumniBoard, AlumniBoardEditForm } from "./AlumniBoard/index";
+export { default as AlumniShowcase, AlumniShowcaseEditForm } from "./AlumniShowcase/index";
 export { default as Cards1, Cards1EditForm } from "./Cards1/index";
 export { default as VolunteersFeedback, VolunteersFeedbackEditForm } from "./VolunteersFeedback/index";
 export { default as Internshiplifecycle, InternshiplifecycleEditForm } from "./Internshiplifecycle/index";
@@ -133,6 +138,11 @@ import TimelineTrackEditForm from "./TimelineTrack/EditForm";
 import TeamEmbedEditForm from "./TeamEmbed/EditForm";
 import LeaveusamessageModalEditForm from "./LeaveusamessageModal/EditForm";
 import FaqsEditForm from "./Faqs/EditForm";
+import BarChartEditForm from "./BarChart/EditForm";
+import DataTableEditForm from "./DataTable/EditForm";
+import AlumniDirectoryEditForm from "./AlumniDirectory/EditForm";
+import AlumniBoardEditForm from "./AlumniBoard/EditForm";
+import AlumniShowcaseEditForm from "./AlumniShowcase/EditForm";
 /** componentId -> EditForm for drawer (Admin → Components and Page Builder use same form). Add new editable site components here. */
 export const EDITABLE_SITE_EDIT_FORMS = {
   HomeHero: HomeHeroEditForm,
@@ -202,4 +212,9 @@ export const EDITABLE_SITE_EDIT_FORMS = {
   TeamEmbed: TeamEmbedEditForm,
   LeaveusamessageModal: LeaveusamessageModalEditForm,
   Faqs: FaqsEditForm,
+  BarChart: BarChartEditForm,
+  DataTable: DataTableEditForm,
+  AlumniDirectory: AlumniDirectoryEditForm,
+  AlumniBoard: AlumniBoardEditForm,
+  AlumniShowcase: AlumniShowcaseEditForm,
 };

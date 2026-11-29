@@ -210,6 +210,15 @@ function buildGoogleFontsUrl(fonts) {
 const APPEARANCE_DESIGN_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Instrument+Sans:ital,wght@0,400..700;1,400..700&display=swap";
 
+/**
+ * Runs before React. Marks <html data-header-stuck> once the top of the header
+ * reaches the top of the window (the ribbon has scrolled away), the same test
+ * AppearanceHeader uses for "is-stuck". When the browser restores a scrolled
+ * position on reload, the header is then fixed at the top straight away rather
+ * than waiting for React (see globals.css and AppearanceHeader).
+ */
+const HEADER_STUCK_SCRIPT = `(function(){var d=document.documentElement,h=null,on=null;function sync(){if(!h||!h.isConnected)h=document.querySelector(".public-site .appearance-header:not(.is-preview)");var s=!!h&&h.getBoundingClientRect().top<=0;if(s===on)return;on=s;if(s)d.setAttribute("data-header-stuck","");else d.removeAttribute("data-header-stuck")}window.addEventListener("scroll",sync,{passive:true});window.addEventListener("resize",sync,{passive:true});window.addEventListener("pageshow",sync);document.addEventListener("DOMContentLoaded",sync)})();`;
+
 function sanitizeInlineScript(value) {
   return String(value || "").replace(/<\/script/gi, "<\\/script");
 }
@@ -236,12 +245,14 @@ function sanitizeFontUrl(value) {
   return "";
 }
 
+// Only real tag IDs are used. A plain number (a GA property or stream number)
+// used to be turned into "G-<number>", which Google doesn't recognise, so
+// nothing was collected. Those values are now ignored until the Measurement
+// ID from GA4 Admin > Data streams is entered. The stored value is untouched.
 function sanitizeGoogleAnalyticsId(value) {
-  let raw = String(value || "").trim();
+  const raw = String(value || "").trim();
   if (!raw) return "";
-  if (/^\d{6,}$/.test(raw)) {
-    raw = `G-${raw}`;
-  }
+  if (/^G-\d+$/i.test(raw)) return "";
   if (/^G-[A-Z0-9]+$/i.test(raw)) return raw;
   if (/^GT-[A-Z0-9]+$/i.test(raw)) return raw;
   if (/^UA-\d+-\d+$/i.test(raw)) return raw;
@@ -348,8 +359,10 @@ export default async function RootLayout({ children }) {
   }
 
   return (
-    <html lang={theme.defaultLocale} dir={dir} style={cssVars} data-header-layout={theme.headerLayout} data-card-style={theme.cardStyle}>
+    // suppressHydrationWarning: HEADER_STUCK_SCRIPT may add data-header-stuck before React hydrates.
+    <html lang={theme.defaultLocale} dir={dir} style={cssVars} data-header-layout={theme.headerLayout} data-card-style={theme.cardStyle} suppressHydrationWarning>
       <head>
+        {!isAdmin && <script dangerouslySetInnerHTML={{ __html: HEADER_STUCK_SCRIPT }} />}
         {theme.faviconUrl && <link rel="icon" href={theme.faviconUrl} />}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

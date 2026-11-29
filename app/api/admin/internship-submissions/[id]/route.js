@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import InternshipSubmission from "@/models/InternshipSubmission";
-import { promises as fs } from "fs";
-import path from "path";
 
 export const dynamic = "force-dynamic";
 
@@ -55,32 +53,16 @@ export async function PATCH(req, { params }) {
   }
 }
 
-export async function DELETE(req, { params }) {
+// Submission records are kept permanently (UAT ADM-05 / T3-17), so this
+// endpoint refuses to delete.
+export async function DELETE(req) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;
-
-  try {
-    const { id } = params;
-    await connectDB();
-    const submission = await InternshipSubmission.findById(id);
-    if (!submission) {
-      return NextResponse.json({ error: "Submission not found" }, { status: 404 });
-    }
-
-    if (submission.resume?.filename) {
-      const filePath = path.join(process.cwd(), "public", "uploads", "internships", submission.resume.filename);
-      try {
-        await fs.unlink(filePath);
-      } catch {
-        // File may already be deleted
-      }
-    }
-
-    await InternshipSubmission.findByIdAndDelete(id);
-
-    return NextResponse.json({ success: true, message: "Submission deleted successfully." });
-  } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+  return NextResponse.json(
+    {
+      error: "Deleting a internship application is not allowed. Submission records are kept permanently.",
+      code: "SUBMISSION_DELETE_DISABLED",
+    },
+    { status: 405, headers: { Allow: "GET, PATCH" } },
+  );
 }
-

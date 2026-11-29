@@ -132,52 +132,16 @@ export async function PATCH(req, { params }) {
   }
 }
 
-export async function DELETE(req, { params }) {
+// Submission records are kept permanently (UAT ADM-05 / T3-17), so this
+// endpoint refuses to delete.
+export async function DELETE(req) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;
-  if (!canAccessFormBuilder(session)) {
-    return NextResponse.json({ error: "Forbidden: insufficient role" }, { status: 403 });
-  }
-
-  try {
-    await connectDB();
-
-    const formId = normalizeText(params?.formId);
-    const submissionId = normalizeText(params?.submissionId);
-    if (!formId || !submissionId) {
-      return NextResponse.json({ error: "formId and submissionId are required" }, { status: 400 });
-    }
-    if (!isValidObjectId(submissionId)) {
-      return NextResponse.json({ error: "Invalid submissionId" }, { status: 400 });
-    }
-
-    const now = new Date();
-    const submission = await FormSubmission.findOneAndUpdate(
-      { _id: submissionId, formId, isDeleted: { $ne: true } },
-      {
-        $set: {
-          isDeleted: true,
-          deletedAt: now,
-          deletedBy: normalizeText(session?.id),
-          updatedAt: now,
-        },
-      },
-      { new: true },
-    ).lean();
-
-    if (!submission) {
-      return NextResponse.json({ error: "Submission not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({
-      deleted: true,
-      softDeleted: true,
-      submission: toDetail(submission),
-    });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err?.message || "Failed to delete submission" },
-      { status: 500 },
-    );
-  }
+  return NextResponse.json(
+    {
+      error: "Deleting a form submission is not allowed. Submission records are kept permanently.",
+      code: "SUBMISSION_DELETE_DISABLED",
+    },
+    { status: 405, headers: { Allow: "GET, PATCH" } },
+  );
 }

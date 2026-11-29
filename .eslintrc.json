@@ -1,6 +1,19 @@
 {
   "extends": ["next/core-web-vitals"],
+  "ignorePatterns": ["**/*.min.js"],
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2022": true
+  },
   "rules": {
-    "react/no-unescaped-entities": "off"
-  }
+    "react/no-unescaped-entities": "off",
+    "no-undef": "error"
+  },
+  "overrides": [
+    {
+      "files": ["public/sw.js"],
+      "env": { "serviceworker": true }
+    }
+  ]
 }

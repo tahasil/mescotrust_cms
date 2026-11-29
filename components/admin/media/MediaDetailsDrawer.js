@@ -5,10 +5,10 @@ import {
   Button,
   Descriptions,
   Divider,
-  Drawer,
   Form,
   Input,
   List,
+  Modal,
   Space,
   Spin,
   Tag,
@@ -62,14 +62,19 @@ export default function MediaDetailsDrawer({
   const isAnimatedGif = mimeType === "image/gif";
 
   return (
-    <Drawer
+    // Shown as a centred pop-up (T3-19); the name is kept to avoid churn in callers.
+    <Modal
       title="Attachment details"
-      placement="right"
-      width={560}
+      width={760}
+      style={{ top: 24 }}
+      styles={{
+        body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
+      }}
       open={open}
-      onClose={onClose}
-      extra={
-        <Space>
+      onCancel={onClose}
+      footer={
+        <Space wrap style={{ justifyContent: "flex-end" }}>
+          <Button onClick={onClose}>Close</Button>
           <Button onClick={onRefresh} icon={<ReloadOutlined />}>
             Refresh
           </Button>
@@ -231,6 +236,6 @@ export default function MediaDetailsDrawer({
           />
         </>
       )}
-    </Drawer>
+    </Modal>
   );
 }

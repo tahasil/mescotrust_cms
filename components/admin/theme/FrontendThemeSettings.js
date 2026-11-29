@@ -14,6 +14,7 @@ import {
   Divider,
   Row,
   Col,
+  Tooltip,
 } from "antd";
 import {
   PlusOutlined,
@@ -313,15 +314,17 @@ export default function FrontendThemeSettings() {
                         >
                           <ColorCodeInput placeholder="#hex or rgba(...)" />
                         </Form.Item>
-                        <Button
-                          type="default"
-                          danger
-                          size="small"
-                          icon={<DeleteOutlined />}
-                          onClick={() => remove(name)}
-                          style={{ flexShrink: 0, marginTop: 4 }}
-                          aria-label="Delete"
-                        />
+                        <Tooltip title="Delete">
+                          <Button
+                            type="default"
+                            danger
+                            size="small"
+                            icon={<DeleteOutlined />}
+                            onClick={() => remove(name)}
+                            style={{ flexShrink: 0, marginTop: 4 }}
+                            aria-label="Delete"
+                          />
+                        </Tooltip>
                       </div>
                     </Col>
                   ))}
@@ -516,26 +519,38 @@ export default function FrontendThemeSettings() {
                         style={{ fontFamily: "monospace", fontSize: 12 }}
                       />
                     </Form.Item>
+                    <Divider orientation="left" plain style={{ margin: "16px 0 12px" }}>
+                      Analytics
+                    </Divider>
+                    {/* Plain numbers are no longer turned into "G-<number>": a
+                        property or stream number isn't a Measurement ID, so GA
+                        ignored it. The public layout skips G-<digits only> too. */}
                     <Form.Item
                       name="googleAnalyticsId"
-                      label="Google Analytics ID"
-                      tooltip="GA4 Measurement ID (e.g. G-XXXXXXXXXX) or legacy UA-XXXXX-Y. Tracking automatically activates when visitors accept cookies."
+                      label="Google Analytics Measurement ID"
+                      tooltip="Tracking starts when visitors accept cookies."
+                      extra="In Google Analytics, go to Admin > Data streams, open your website stream and copy the Measurement ID. It starts with G- and has letters and numbers, for example G-AB12CD34EF."
+                      normalize={(value) => (typeof value === "string" ? value.trim() : value)}
                       rules={[
                         {
-                          pattern: /^(G-[A-Za-z0-9]+|GT-[A-Za-z0-9]+|UA-\d+-\d+|\d{6,})$/i,
-                          message: "Enter a valid Google Analytics ID (e.g. G-XXXXXXXXXX)",
+                          pattern: /^(G-[A-Za-z0-9]+|GT-[A-Za-z0-9]+|UA-\d+-\d+)$/i,
+                          message:
+                            "This isn't a Measurement ID. Copy it from Google Analytics Admin > Data streams > your website stream. It starts with G-.",
+                        },
+                        {
+                          warningOnly: true,
+                          validator: (_, value) =>
+                            /^G-\d+$/i.test(String(value || "").trim())
+                              ? Promise.reject(
+                                  new Error(
+                                    "This looks like a property or stream number with G- in front, not a Measurement ID, so the website won't use it. Replace it with the Measurement ID from Admin > Data streams.",
+                                  ),
+                                )
+                              : Promise.resolve(),
                         },
                       ]}
                     >
-                      <Input
-                        placeholder="G-XXXXXXXXXX"
-                        onBlur={(e) => {
-                          const val = e.target.value?.trim();
-                          if (/^\d{6,}$/.test(val)) {
-                            form.setFieldsValue({ googleAnalyticsId: `G-${val}` });
-                          }
-                        }}
-                      />
+                      <Input placeholder="G-XXXXXXXXXX" />
                     </Form.Item>
                   </>
                 ),

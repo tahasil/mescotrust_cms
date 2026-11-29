@@ -44,6 +44,7 @@ import {
   monthLabel,
   previewUrl,
   readJson,
+  uploadErrorMessage,
 } from "./mediaUtils";
 import styles from "./AdminMediaLibrary.module.css";
 
@@ -374,7 +375,7 @@ export default function AdminMediaLibrary() {
         body: formData,
       });
       const data = await readJson(res);
-      if (!res.ok) throw createUploadError(data, "Replace failed");
+      if (!res.ok) throw createUploadError({ ...data, error: uploadErrorMessage(res, data, uploadFile) });
 
       setActiveItem(data);
       setItems((prev) => mergeById(prev, [data]));
@@ -560,7 +561,11 @@ export default function AdminMediaLibrary() {
       if (xhr.status >= 200 && xhr.status < 300) {
         onSuccess?.(data);
       } else {
-        onError?.(createUploadError(data));
+        const errorText =
+          xhr.status === 0
+            ? "The upload was interrupted: the connection to the server was lost. Check your internet connection; for large files the server's upload limit may also be too low."
+            : uploadErrorMessage({ status: xhr.status }, data, uploadFile);
+        onError?.(createUploadError({ ...data, error: errorText }));
       }
     };
 

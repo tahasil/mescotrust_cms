@@ -304,13 +304,14 @@ async function runRegressionAdminChecks(cookieJar, results) {
   assert(donationDetail.res.status === 200, `Expected donation detail 200, got ${donationDetail.res.status}`);
 
   const contactDelete = await requestJson(`/api/admin/contacts/${encodeURIComponent(qaState.contactId)}`, { method: "DELETE" }, cookieJar);
-  assert(contactDelete.res.status === 200, `Expected contact delete 200, got ${contactDelete.res.status}`);
+  // ADM-05 / T3-17: submission records can't be deleted; fixtures are removed by cleanupQaArtifacts().
+  assert(contactDelete.res.status === 405, `Expected contact delete 405, got ${contactDelete.res.status}`);
 
   const eventDelete = await requestJson(`/api/admin/event-registrations/${encodeURIComponent(qaState.eventRegistrationId)}`, { method: "DELETE" }, cookieJar);
-  assert(eventDelete.res.status === 200, `Expected event registration delete 200, got ${eventDelete.res.status}`);
+  assert(eventDelete.res.status === 405, `Expected event registration delete 405, got ${eventDelete.res.status}`);
 
   const volunteerDelete = await requestJson(`/api/admin/volunteers-feedback/${encodeURIComponent(qaState.volunteerId)}`, { method: "DELETE" }, cookieJar);
-  assert(volunteerDelete.res.status === 200, `Expected volunteer feedback delete 200, got ${volunteerDelete.res.status}`);
+  assert(volunteerDelete.res.status === 405, `Expected volunteer feedback delete 405, got ${volunteerDelete.res.status}`);
 
   results.push("Admin regression checks passed for contacts, event registrations, donations, and volunteers feedback inbox APIs");
 }
@@ -427,14 +428,15 @@ async function runFormBuilderEndToEnd(cookieJar, results) {
   const deleteSubmission = await requestJson(`/api/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(row._id)}`, {
     method: "DELETE",
   }, cookieJar);
-  assert(deleteSubmission.res.status === 200, `Expected submission delete 200, got ${deleteSubmission.res.status}`);
+  assert(deleteSubmission.res.status === 405, `Expected submission delete 405 (submissions are kept), got ${deleteSubmission.res.status}`);
 
   const deleteForm = await requestJson(`/api/admin/forms/${encodeURIComponent(formId)}`, {
     method: "DELETE",
   }, cookieJar);
-  assert(deleteForm.res.status === 200, `Expected form delete 200 after submission cleanup, got ${deleteForm.res.status}`);
+  // The submission is kept, so the form can only be archived, not deleted.
+  assert(deleteForm.res.status === 409, `Expected form delete 409 while it has submissions, got ${deleteForm.res.status}`);
 
-  results.push(`Admin-authenticated create -> schema -> publish -> submit -> inbox -> mark-read -> delete flow validated for ${formId}`);
+  results.push(`Admin-authenticated create -> schema -> publish -> submit -> inbox -> mark-read -> delete refused flow validated for ${formId}`);
 
   return { formId, shortcode };
 }

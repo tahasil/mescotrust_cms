@@ -214,7 +214,7 @@ function CareersUploadEditForm(
                 <Form.Item
                   name="careersUploadPositionsText"
                   label="Available Positions (One per line)"
-                  extra="Populates the position dropdown in the candidate application form with active openings. 'Other' will automatically be appended as an option for applicants."
+                  extra="Only used when this page has no Careers section. When it has one, the position dropdown lists the Job cards from the Careers section (the current openings), plus Other, and applications are checked against that list."
                   style={{ marginBottom: 0 }}
                 >
                   <Input.TextArea rows={5} placeholder="Enter one position title per line" />

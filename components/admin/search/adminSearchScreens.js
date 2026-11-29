@@ -1,0 +1,55 @@
+// Admin screens offered by the global admin search (BRD-23 / T3-22).
+//
+// Plain data with no JSX or client-only imports, so the server route can import
+// it too. Each screen is filtered on the server with getPermissionForAdminPage(),
+// the same check the authenticated admin layout runs before opening a page, so
+// the search only lists screens the signed-in person can actually open.
+//
+// When a sidebar item or admin page is added, add it here as well.
+
+export const ADMIN_SEARCH_SCREENS = Object.freeze([
+  { href: "/admin", label: "Dashboard", section: "General", keywords: ["home", "overview", "summary"] },
+  { href: "/admin/documentation", label: "Documentation", section: "General", keywords: ["help", "guide", "manual", "how to"] },
+  { href: "/admin/pages", label: "Pages", section: "Content", keywords: ["page builder", "site pages", "website"] },
+  { href: "/admin/pages/new", label: "Add new page", section: "Content", keywords: ["create page", "new page"] },
+  { href: "/admin/components", label: "Components", section: "Content", keywords: ["sections", "blocks", "site components"] },
+  { href: "/admin/components/new", label: "Add new component", section: "Content", keywords: ["create component", "new section"] },
+  { href: "/admin/appearance/header", label: "Header", section: "Appearance", keywords: ["appearance", "top bar", "logo", "navigation"] },
+  { href: "/admin/appearance/header-ribbon", label: "Header Ribbon", section: "Appearance", keywords: ["appearance", "announcement", "ribbon", "top strip"] },
+  { href: "/admin/appearance/footer", label: "Footer", section: "Appearance", keywords: ["appearance", "bottom", "copyright"] },
+  { href: "/admin/menus", label: "Menus", section: "Appearance", keywords: ["navigation", "nav", "links", "menu items"] },
+  { href: "/admin/chatbot", label: "Chatbot", section: "Appearance", keywords: ["bot", "chat", "assistant", "questions"] },
+  { href: "/admin/social-wall", label: "Social Wall", section: "Appearance", keywords: ["social media", "instagram", "facebook", "youtube", "feed"] },
+  { href: "/admin/form-builder", label: "Form Builder", section: "Content", keywords: ["forms", "fields", "questions", "survey"] },
+  { href: "/admin/sliders", label: "Sliders", section: "Content", keywords: ["carousel", "banner", "hero", "image slider"] },
+  { href: "/admin/popups", label: "Popups", section: "Content", keywords: ["pop-up", "modal", "announcement"] },
+  { href: "/admin/push-notifications", label: "Push Notifications", section: "Content", keywords: ["notifications", "alerts", "browser push", "subscribers"] },
+  { href: "/admin/team", label: "Team", section: "Content", keywords: ["members", "committee", "people", "staff"] },
+  { href: "/admin/testimonials", label: "Testimonials", section: "Content", keywords: ["reviews", "quotes", "feedback"] },
+  { href: "/admin/gallery", label: "Gallery", section: "Content", keywords: ["photos", "albums", "videos", "images"] },
+  { href: "/admin/faqs", label: "FAQs", section: "Content", keywords: ["questions", "answers", "help"] },
+  { href: "/admin/blogs", label: "All blogs", section: "Blogs", keywords: ["blog", "posts", "articles", "news"] },
+  { href: "/admin/blogs/new", label: "Add new blog", section: "Blogs", keywords: ["create blog", "new post", "write"] },
+  { href: "/admin/blog-categories", label: "Blog categories", section: "Blogs", keywords: ["categories", "tags"] },
+  { href: "/admin/blog-comments", label: "Blog comments", section: "Blogs", keywords: ["comments", "moderation", "replies"] },
+  { href: "/admin/events", label: "All events", section: "Events", keywords: ["event", "programmes", "calendar"] },
+  { href: "/admin/events/new", label: "Add new event", section: "Events", keywords: ["create event", "new event"] },
+  { href: "/admin/alumni", label: "Alumni", section: "Content", keywords: ["alumni", "former students", "members", "directory", "jobs", "stories", "meetups", "approve members"] },
+  { href: "/admin/media", label: "Media library", section: "Media", keywords: ["media", "images", "files", "uploads", "documents", "pdf"] },
+  { href: "/admin/media/bulk-optimize", label: "Bulk optimize media", section: "Media", keywords: ["compress", "optimise", "webp", "image size"] },
+  { href: "/admin/media/settings", label: "Media settings", section: "Media", keywords: ["upload limits", "image settings"] },
+  { href: "/admin/subscribers", label: "Subscribers", section: "Submissions", keywords: ["newsletter", "mailing list", "subscribe"] },
+  { href: "/admin/event-registrations", label: "Event registrations", section: "Submissions", keywords: ["rsvp", "registrations", "attendees"] },
+  { href: "/admin/donations", label: "Donations", section: "Submissions", keywords: ["donate", "payments", "receipts", "zakat"] },
+  { href: "/admin/volunteer-form", label: "Volunteer form", section: "Submissions", keywords: ["volunteers", "volunteer applications"] },
+  { href: "/admin/volunteers-feedback", label: "Volunteers feedback", section: "Submissions", keywords: ["feedback", "volunteers"] },
+  { href: "/admin/contacts", label: "Contacts", section: "Submissions", keywords: ["contact form", "enquiries", "messages"] },
+  { href: "/admin/career-submissions", label: "Career submissions", section: "Submissions", keywords: ["careers", "jobs", "applications", "cv", "resume"] },
+  { href: "/admin/internship-submissions", label: "Internship submissions", section: "Submissions", keywords: ["internships", "interns", "applications", "cv"] },
+  { href: "/admin/settings/admin-theme", label: "Admin theme", section: "Settings", keywords: ["admin colours", "admin colors", "logo", "loader", "theme"] },
+  { href: "/admin/settings/frontend-theme", label: "Frontend theme", section: "Settings", keywords: ["site colours", "site colors", "fonts", "typography", "theme"] },
+  { href: "/admin/settings/sitemap", label: "Sitemap", section: "Settings", keywords: ["seo", "sitemap.xml", "search engines"] },
+  { href: "/admin/settings/robots", label: "Robots.txt", section: "Settings", keywords: ["seo", "robots", "crawlers", "search engines"] },
+  { href: "/admin/users", label: "Users", section: "Access", keywords: ["accounts", "people", "logins", "staff"] },
+  { href: "/admin/rbac/roles", label: "Roles & Permissions", section: "Access", keywords: ["rbac", "roles", "permissions", "access"] },
+]);

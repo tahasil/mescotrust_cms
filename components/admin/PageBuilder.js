@@ -68,6 +68,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { Select } from "antd";
 
 import RichTextEditor from "@/components/admin/RichTextEditor";
+import { dirtyOnInteraction } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { scrollToFirstError } from "@/components/admin/forms/saveFeedback";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import SettingsCardList, { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import ComponentRenderer from "@/components/cms/ComponentRenderer";
@@ -755,13 +757,16 @@ function ArrayEditor({ field, themeColorOptions }) {
                   >
                     {itemLabel} #{name + 1}
                   </span>
-                  <Button
-                    type="text"
-                    size="small"
-                    danger
-                    icon={<DeleteOutlined />}
-                    onClick={() => remove(name)}
-                  />
+                  <Tooltip title={`Remove ${itemLabel} #${name + 1}`}>
+                    <Button
+                      type="text"
+                      size="small"
+                      danger
+                      icon={<DeleteOutlined />}
+                      aria-label={`Remove ${itemLabel} #${name + 1}`}
+                      onClick={() => remove(name)}
+                    />
+                  </Tooltip>
                 </div>
                 <div
                   style={{ display: "flex", flexDirection: "column", gap: 0 }}
@@ -1489,7 +1494,7 @@ function SortableVisualBlock({
           >
             <HolderOutlined style={{ fontSize: 12 }} />
           </span>
-          {comp?.displayName || block.baseComponent}
+          {comp?.displayName || friendlyComponentName(block.baseComponent)}
         </div>
 
         {/* Floating toolbar – inside block so always visible (not clipped above) */}
@@ -1514,6 +1519,7 @@ function SortableVisualBlock({
                 type="text"
                 size="small"
                 icon={<EditOutlined style={{ fontSize: 13 }} />}
+                aria-label="Edit properties"
                 onClick={(e) => {
                   e.stopPropagation();
                   onEdit(index);
@@ -1525,6 +1531,7 @@ function SortableVisualBlock({
                 type="text"
                 size="small"
                 icon={<CopyOutlined style={{ fontSize: 13 }} />}
+                aria-label="Duplicate"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDuplicate(index);
@@ -1537,6 +1544,7 @@ function SortableVisualBlock({
                 size="small"
                 danger
                 icon={<DeleteOutlined style={{ fontSize: 13 }} />}
+                aria-label="Delete"
                 onClick={(e) => {
                   e.stopPropagation();
                   onRemove(index);
@@ -1600,12 +1608,13 @@ function AddBlockButton({ onClick, dropIndex, isOver }) {
           pointerEvents: "none",
         }}
       />
-      <Tooltip title="Add component here or drag from palette">
+      <Tooltip title="Add component here">
         <Button
           type="default"
           size="small"
           shape="circle"
           icon={<PlusOutlined style={{ fontSize: 12 }} />}
+          aria-label="Add component here"
           onClick={onClick}
           style={{
             zIndex: 1,
@@ -1776,7 +1785,7 @@ function ComponentPreviewContent({ componentId, defaultProps }) {
   );
 }
 
-function ComponentPaletteItem({ comp, onAdd, index, loading = false }) {
+function ComponentPaletteItem({ comp, onAdd, index, loading = false, draggable = true }) {
   const icon = BLOCK_ICON_MAP[comp.baseComponent] || <AppstoreOutlined />;
   const catKey = comp.category || "content";
   const catMeta = CATEGORY_META[catKey] || CATEGORY_META.content;
@@ -1784,6 +1793,7 @@ function ComponentPaletteItem({ comp, onAdd, index, loading = false }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id,
     data: { type: "palette", comp },
+    disabled: !draggable,
   });
 
   const hasSiteComponent = !!SiteComponents[comp.baseComponent];
@@ -1791,15 +1801,28 @@ function ComponentPaletteItem({ comp, onAdd, index, loading = false }) {
   const itemContent = (
     <div
       ref={setNodeRef}
-      {...attributes}
-      {...listeners}
+      {...(draggable ? attributes : {})}
+      {...(draggable ? listeners : {})}
+      role="button"
+      tabIndex={0}
+      aria-label={`Add ${comp.displayName || comp.baseComponent}`}
       onClick={() => !loading && onAdd(comp)}
+      {...(!draggable
+        ? {
+            onKeyDown: (e) => {
+              if ((e.key === "Enter" || e.key === " ") && !loading) {
+                e.preventDefault();
+                onAdd(comp);
+              }
+            },
+          }
+        : {})}
       style={{
         display: "flex",
         alignItems: "center",
         gap: 10,
         padding: "10px 12px",
-        cursor: loading ? "wait" : isDragging ? "grabbing" : "grab",
+        cursor: loading ? "wait" : !draggable ? "pointer" : isDragging ? "grabbing" : "grab",
         borderRadius: 8,
         transition: "background 0.15s, box-shadow 0.15s",
         border: "1px solid transparent",
@@ -1905,8 +1928,7 @@ function EmptyCanvasDropZone({ onAdd }) {
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description={
           <span style={{ color: "#999" }}>
-            Drag components here or click <strong>Add Component</strong> to
-            start
+            Click <strong>Add Component</strong> to start building this page
           </span>
         }
       >
@@ -1996,7 +2018,7 @@ function SortableLayerRow({
       >
         {block.baseComponent === "AwardsRecognition"
           ? "Overview of Our Work"
-          : comp?.displayName || block.baseComponent}
+          : comp?.displayName || friendlyComponentName(block.baseComponent)}
       </span>
       <div
         style={{ display: "flex", alignItems: "center", gap: 2 }}
@@ -2007,6 +2029,7 @@ function SortableLayerRow({
             type="text"
             size="small"
             icon={<EditOutlined />}
+            aria-label="Edit"
             onClick={() => onEdit(index)}
           />
         </Tooltip>
@@ -2015,6 +2038,7 @@ function SortableLayerRow({
             type="text"
             size="small"
             icon={<CopyOutlined />}
+            aria-label="Duplicate"
             onClick={() => onDuplicate(index)}
           />
         </Tooltip>
@@ -2024,6 +2048,7 @@ function SortableLayerRow({
             size="small"
             danger
             icon={<DeleteOutlined />}
+            aria-label="Delete"
             onClick={() => onRemove(index)}
           />
         </Tooltip>
@@ -2082,12 +2107,15 @@ function LayersPanel({
           Layers
         </span>
         {onClose && (
-          <Button
-            type="text"
-            size="small"
-            icon={<CloseOutlined />}
-            onClick={onClose}
-          />
+          <Tooltip title="Close layers">
+            <Button
+              type="text"
+              size="small"
+              icon={<CloseOutlined />}
+              aria-label="Close layers"
+              onClick={onClose}
+            />
+          </Tooltip>
         )}
       </div>
       <div style={{ flex: 1, overflow: "auto", padding: "8px 0" }}>
@@ -2134,6 +2162,40 @@ function LayersPanel({
   );
 }
 
+/**
+ * Readable name for a block whose component has no saved record yet (new
+ * site components such as AlumniDirectory or BarChart): "Alumni Directory".
+ */
+function friendlyComponentName(id) {
+  return String(id || "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .trim();
+}
+
+// ─── Add Component palette groups ───────────────────────────
+// Site components carry no category of their own, so group them by name.
+// First match wins; anything left over lands in "Other sections".
+const PALETTE_GROUPS = [
+  { key: "alumni", label: "Alumni", test: /alumni/i },
+  { key: "hero", label: "Heroes & banners", test: /hero|banner|cta|marquee|alert/i },
+  { key: "text", label: "Text & FAQs", test: /title|text|intro|paragraph|accordion|faq|shortcode/i },
+  { key: "people", label: "People & testimonials", test: /team|committee|testimonial|member/i },
+  {
+    key: "forms",
+    label: "Forms & donations",
+    test: /form|subscribe|contact|donat|upload|volunteer|career|internship|feedback|message|registration/i,
+  },
+  { key: "listings", label: "Events, news & reports", test: /event|news|blog|notice|report/i },
+  { key: "media", label: "Images & video", test: /image|gallery|video|photo|slider|carousel|media|stories/i },
+  { key: "other", label: "Other sections", test: /.*/ },
+];
+
+function getPaletteGroupKey(item) {
+  const text = `${item?.componentId || ""} ${item?.displayName || ""}`;
+  return (PALETTE_GROUPS.find((g) => g.test.test(text)) || PALETTE_GROUPS[PALETTE_GROUPS.length - 1]).key;
+}
+
 // ─── Responsive Preview Widths ──────────────────────────────
 
 // ═══════════════════════════════════════════════════════════
@@ -2146,6 +2208,8 @@ export default function PageBuilder({
   showLayers = true,
   includeAntdBlocks = false,
   componentBase = null,
+  /** Called with true while the block editor panel holds edits not yet applied. */
+  onUnsavedEditsChange,
 }) {
   /** Palette loads all reusable components from DB (system + custom) via API. */
   const [components, setComponents] = useState([]);
@@ -2159,6 +2223,9 @@ export default function PageBuilder({
   const [addDrawerOpen, setAddDrawerOpen] = useState(false);
   const [insertAtIndex, setInsertAtIndex] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [paletteGroup, setPaletteGroup] = useState("all");
+  const [drawerEdited, setDrawerEdited] = useState(false);
+  const markDrawerEdited = useCallback(() => setDrawerEdited(true), []);
   const [layersPanelOpen, setLayersPanelOpen] = useState(false);
   const showLayersPanel = showLayers && layersPanelOpen;
   const [addToSectionBlockIndex, setAddToSectionBlockIndex] = useState(null);
@@ -2171,6 +2238,7 @@ export default function PageBuilder({
   const lastLoadedNavItemsRef = useRef(null);
   const canvasRef = useRef(null);
   const siteEditFormRef = useRef(null);
+  const blockEditorRef = useRef(null);
 
   const sectionSettingsDefaults = useMemo(() => {
     const d = {};
@@ -2275,6 +2343,15 @@ export default function PageBuilder({
       .finally(() => setSiteComponentsLoading(false));
   }, [addDrawerOpen]);
 
+  // Edits in the block panel are thrown away when it closes without Apply /
+  // Update, so they only count as unsaved while it is open.
+  useEffect(() => {
+    if (!drawerOpen) setDrawerEdited(false);
+  }, [drawerOpen]);
+  useEffect(() => {
+    onUnsavedEditsChange?.(drawerOpen && drawerEdited);
+  }, [drawerOpen, drawerEdited, onUnsavedEditsChange]);
+
   const blocks = Array.isArray(layout)
     ? layout.map(normalizeLatestNewsBlock)
     : [];
@@ -2325,6 +2402,32 @@ export default function PageBuilder({
         (c.componentId || "").toLowerCase().includes(q),
     );
   }, [siteComponentsList, searchQuery]);
+
+  /** Group counts for the category chips (after search, before group filter). */
+  const paletteGroupCounts = useMemo(() => {
+    const counts = {};
+    filteredSiteComponents.forEach((c) => {
+      const key = getPaletteGroupKey(c);
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return counts;
+  }, [filteredSiteComponents]);
+
+  const visibleSiteComponents = useMemo(
+    () =>
+      paletteGroup === "all"
+        ? filteredSiteComponents
+        : filteredSiteComponents.filter((c) => getPaletteGroupKey(c) === paletteGroup),
+    [filteredSiteComponents, paletteGroup],
+  );
+
+  const closeAddPalette = useCallback(() => {
+    setAddDrawerOpen(false);
+    setSearchQuery("");
+    setPaletteGroup("all");
+    setInsertAtIndex(null);
+    setAddToSectionBlockIndex(null);
+  }, []);
 
   /** Add a block from the palette. Site components: load defaults from Components (API) so page gets exact same UI as under Admin → Components. */
   const applyAddBlock = useCallback(
@@ -2461,6 +2564,7 @@ export default function PageBuilder({
     const block = sorted[index];
     form.resetFields();
     form.setFieldsValue({ ...sectionSettingsDefaults, ...(block.props || {}) });
+    setDrawerEdited(false);
     setDrawerOpen(true);
   };
 
@@ -2574,6 +2678,19 @@ export default function PageBuilder({
       }
       setDrawerOpen(false);
       setEditingIndex(null);
+    }).catch((err) => {
+      const errorFields = Array.isArray(err?.errorFields) ? err.errorFields : [];
+      if (errorFields.length === 0) {
+        message.error(err?.message || "Could not apply these changes.");
+        return;
+      }
+      message.error(
+        errorFields.length === 1
+          ? "1 field needs fixing before these changes can be applied."
+          : `${errorFields.length} fields need fixing before these changes can be applied.`,
+        5,
+      );
+      scrollToFirstError(form, errorFields, null, blockEditorRef);
     });
   };
 
@@ -2942,8 +3059,8 @@ export default function PageBuilder({
           </div>
         </div>
 
-        {/* ── Component Palette Drawer ── */}
-        <Drawer
+        {/* ── Component Palette (modal: nothing to see behind it while choosing) ── */}
+        <AntModal
           title={
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <AppstoreOutlined style={{ color: "#1890ff" }} />
@@ -2955,22 +3072,26 @@ export default function PageBuilder({
             </div>
           }
           open={addDrawerOpen}
-          onClose={() => {
-            setAddDrawerOpen(false);
-            setSearchQuery("");
-            setInsertAtIndex(null);
-            setAddToSectionBlockIndex(null);
+          onCancel={closeAddPalette}
+          footer={null}
+          width={760}
+          centered
+          destroyOnClose={false}
+          styles={{
+            body: {
+              maxHeight: "calc(100vh - 200px)",
+              overflowY: "auto",
+              padding: "0 4px 4px",
+            },
           }}
-          width={400}
-          styles={{ body: { padding: "0 16px 16px" } }}
         >
           <div
             style={{
               position: "sticky",
               top: 0,
-              zIndex: 1,
+              zIndex: 2,
               background: "#fff",
-              paddingTop: 16,
+              paddingTop: 8,
               paddingBottom: 8,
             }}
           >
@@ -2980,34 +3101,61 @@ export default function PageBuilder({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               allowClear
+              autoFocus
               style={{ borderRadius: 8 }}
               size="large"
+              aria-label="Search components"
             />
+            {!siteComponentsLoading && filteredSiteComponents.length > 0 && (
+              <div
+                role="group"
+                aria-label="Component categories"
+                style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}
+              >
+                <Tag.CheckableTag
+                  checked={paletteGroup === "all"}
+                  onChange={() => setPaletteGroup("all")}
+                >
+                  All ({filteredSiteComponents.length})
+                </Tag.CheckableTag>
+                {PALETTE_GROUPS.filter((g) => paletteGroupCounts[g.key]).map((g) => (
+                  <Tag.CheckableTag
+                    key={g.key}
+                    checked={paletteGroup === g.key}
+                    onChange={() => setPaletteGroup(g.key)}
+                  >
+                    {g.label} ({paletteGroupCounts[g.key]})
+                  </Tag.CheckableTag>
+                ))}
+              </div>
+            )}
           </div>
           {siteComponentsLoading ? (
-            <div style={{ textAlign: "center", marginTop: 60 }}>
+            <div style={{ textAlign: "center", margin: "48px 0" }}>
               <Spin size="large" />
               <div style={{ marginTop: 12, color: "#999", fontSize: 13 }}>Loading components...</div>
             </div>
-          ) : filteredSiteComponents.length === 0 ? (
+          ) : visibleSiteComponents.length === 0 ? (
             <Empty
               description={
                 siteComponentsList.length === 0
                   ? "No components yet. Add components under Admin → Components."
-                  : "No components match your search"
+                  : filteredSiteComponents.length > 0
+                    ? "No components in this category match your search"
+                    : "No components match your search"
               }
-              style={{ marginTop: 40 }}
+              style={{ margin: "40px 0" }}
             />
           ) : (
             <div
               style={{
-                display: "flex",
-                flexDirection: "column",
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
                 gap: 4,
-                marginTop: 12,
+                marginTop: 8,
               }}
             >
-              {filteredSiteComponents.map((item) => {
+              {visibleSiteComponents.map((item) => {
                 const comp = {
                   _id: item.componentId,
                   baseComponent: item.componentId,
@@ -3024,12 +3172,13 @@ export default function PageBuilder({
                     onAdd={handleAdd}
                     index={item.componentId}
                     loading={addBlockLoading === item.componentId}
+                    draggable={false}
                   />
                 );
               })}
             </div>
           )}
-        </Drawer>
+        </AntModal>
 
         {/* ── Edit Block Drawer ── */}
         <Drawer
@@ -3073,7 +3222,7 @@ export default function PageBuilder({
                       : fullPalette.find(
                           (c) =>
                             c.baseComponent === editingBlock?.baseComponent,
-                        )?.displayName || editingBlock?.baseComponent}
+                        )?.displayName || friendlyComponentName(editingBlock?.baseComponent)}
                 </span>
               </div>
             ) : (
@@ -3155,6 +3304,7 @@ export default function PageBuilder({
             </div>
           }
         >
+          <div ref={blockEditorRef} {...dirtyOnInteraction(markDrawerEdited)}>
           <Form form={form} layout="vertical">
             {editingInnerBlock === null &&
               editingElement === null &&
@@ -3300,7 +3450,7 @@ export default function PageBuilder({
                               (c) => c.baseComponent === inner.baseComponent,
                             );
                             const displayName =
-                              comp?.displayName || inner.baseComponent;
+                              comp?.displayName || friendlyComponentName(inner.baseComponent);
                             return (
                               <div
                                 key={inner.instanceId || idx}
@@ -3467,6 +3617,7 @@ export default function PageBuilder({
                 </>
               ))}
           </Form>
+          </div>
         </Drawer>
       </>
     </DndContext>

@@ -134,7 +134,10 @@ export async function PUT(req, { params }) {
       cleanSlug = result.slug;
     }
 
-    const cleanTitle = title !== undefined ? sanitizePlainText(title) || "Untitled" : doc.title;
+    const cleanTitle = title !== undefined ? sanitizePlainText(title).trim() : doc.title;
+    if (title !== undefined && !cleanTitle) {
+      return NextResponse.json({ error: "Event title is required." }, { status: 400 });
+    }
     const cleanDescription = description !== undefined ? sanitizePlainText(description) : doc.description;
     const cleanContent = content !== undefined ? sanitizeHtml(content) : doc.content;
     const cleanTime = time !== undefined ? sanitizePlainText(time) : doc.time;

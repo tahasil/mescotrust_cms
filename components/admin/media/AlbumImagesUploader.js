@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
-import { Button, Modal, Spin, message, Typography, Pagination, Input, Checkbox, Empty } from "antd";
+import { Button, Modal, Spin, message, Typography, Pagination, Input, Checkbox, Empty, Tooltip } from "antd";
 import {
   UploadOutlined,
   PictureOutlined,
@@ -33,7 +33,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import styled from "styled-components";
 import { buildMediaVariantUrl } from "@/lib/media/url";
-import { readJson } from "./mediaUtils";
+import { readJson, uploadErrorMessage } from "./mediaUtils";
 
 function normalizeFeatureFlag(value) {
   if (value === true || value === "true" || value === 1 || value === "1") return 1;
@@ -295,56 +295,60 @@ function SortableImageTile({
         </button>
 
         {/* Drag handle */}
-        <div
-          {...attributes}
-          {...listeners}
-          className="album-thumb__drag-handle"
-          title="Drag to reorder"
-          onPointerDown={(e) => {
-            listeners?.onPointerDown?.(e);
-          }}
-        >
-          <HolderOutlined />
-        </div>
+        <Tooltip title="Drag to reorder">
+          <div
+            {...attributes}
+            {...listeners}
+            className="album-thumb__drag-handle"
+            aria-label="Drag to reorder"
+            onPointerDown={(e) => {
+              listeners?.onPointerDown?.(e);
+            }}
+          >
+            <HolderOutlined />
+          </div>
+        </Tooltip>
 
         {/* Delete Button on top right */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onRemove(index);
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-          title="Remove image"
-          style={{
-            position: "absolute",
-            top: 5,
-            right: 5,
-            width: 24,
-            height: 24,
-            borderRadius: "50%",
-            backgroundColor: "rgba(0, 0, 0, 0.65)",
-            color: "#fff",
-            border: "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            transition: "background 0.2s ease, transform 0.15s ease",
-            fontSize: 12,
-            zIndex: 3,
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = "#ef4444";
-            e.currentTarget.style.transform = "scale(1.1)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = "rgba(0, 0, 0, 0.65)";
-            e.currentTarget.style.transform = "scale(1)";
-          }}
-        >
-          <DeleteOutlined />
-        </button>
+        <Tooltip title="Remove image">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove(index);
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            aria-label="Remove image"
+            style={{
+              position: "absolute",
+              top: 5,
+              right: 5,
+              width: 24,
+              height: 24,
+              borderRadius: "50%",
+              backgroundColor: "rgba(0, 0, 0, 0.65)",
+              color: "#fff",
+              border: "none",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              transition: "background 0.2s ease, transform 0.15s ease",
+              fontSize: 12,
+              zIndex: 3,
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = "#ef4444";
+              e.currentTarget.style.transform = "scale(1.1)";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = "rgba(0, 0, 0, 0.65)";
+              e.currentTarget.style.transform = "scale(1)";
+            }}
+          >
+            <DeleteOutlined />
+          </button>
+        </Tooltip>
 
         {/* Image Number Badge */}
         <div
@@ -372,29 +376,33 @@ function SortableImageTile({
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              disabled={index === 0}
-              onClick={(e) => {
-                e.stopPropagation();
-                onMove(index, index - 1);
-              }}
-              title="Move backward (Left)"
-            >
-              <LeftOutlined />
-            </button>
+            <Tooltip title="Move left">
+              <button
+                type="button"
+                disabled={index === 0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMove(index, index - 1);
+                }}
+                aria-label="Move left"
+              >
+                <LeftOutlined />
+              </button>
+            </Tooltip>
             <div className="nav-divider" />
-            <button
-              type="button"
-              disabled={index === total - 1}
-              onClick={(e) => {
-                e.stopPropagation();
-                onMove(index, index + 1);
-              }}
-              title="Move forward (Right)"
-            >
-              <RightOutlined />
-            </button>
+            <Tooltip title="Move right">
+              <button
+                type="button"
+                disabled={index === total - 1}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMove(index, index + 1);
+                }}
+                aria-label="Move right"
+              >
+                <RightOutlined />
+              </button>
+            </Tooltip>
           </div>
         )}
       </ThumbTile>
@@ -547,6 +555,7 @@ export default function AlbumImagesUploader({ value = [], onChange }) {
     setUploading(true);
     const newUploaded = [];
     let failureCount = 0;
+    let lastFailure = "";
 
     for (const file of files) {
       const formData = new FormData();
@@ -567,7 +576,7 @@ export default function AlbumImagesUploader({ value = [], onChange }) {
           body: formData,
         });
         const data = await readJson(res);
-        if (!res.ok) throw new Error(data.error || "Upload failed");
+        if (!res.ok) throw new Error(uploadErrorMessage(res, data, file));
         const item = data.item || data;
         const mediaId = String(item._id || "");
         const url = mediaId
@@ -581,8 +590,9 @@ export default function AlbumImagesUploader({ value = [], onChange }) {
             feature: 0,
           });
         }
-      } catch {
+      } catch (err) {
         failureCount++;
+        lastFailure = String(err?.message || "").trim();
       }
     }
 
@@ -592,7 +602,9 @@ export default function AlbumImagesUploader({ value = [], onChange }) {
       message.success(`Added ${newUploaded.length} image${newUploaded.length > 1 ? "s" : ""}`);
     }
     if (failureCount > 0) {
-      message.error(`${failureCount} image(s) failed to upload`);
+      message.error(
+        `${failureCount} image(s) failed to upload${lastFailure ? `: ${lastFailure}` : ""}`,
+      );
     }
 
     setUploading(false);

@@ -13,6 +13,7 @@ import {
   Switch,
   Table,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from "antd";
@@ -272,22 +273,23 @@ export default function AdminGalleryListPage() {
               <Typography.Text code copyable={false}>
                 {snippet}
               </Typography.Text>
-              <Button
-                type="text"
-                size="small"
-                icon={<CopyOutlined />}
-                disabled={!snippet}
-                aria-label="Copy shortcode"
-                title="Copy shortcode"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(snippet);
-                    message.success("Shortcode copied to clipboard!");
-                  } catch {
-                    message.error("Copy failed");
-                  }
-                }}
-              />
+              <Tooltip title="Copy shortcode">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<CopyOutlined />}
+                  disabled={!snippet}
+                  aria-label="Copy shortcode"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(snippet);
+                      message.success("Shortcode copied to clipboard!");
+                    } catch {
+                      message.error("Copy failed");
+                    }
+                  }}
+                />
+              </Tooltip>
             </Space>
           );
         },
@@ -351,7 +353,7 @@ export default function AdminGalleryListPage() {
               okButtonProps={{ danger: true }}
               onConfirm={() => onDelete(record._id)}
             >
-              <Button type="link" size="small" danger icon={<DeleteOutlined />} />
+              <Tooltip title="Delete gallery"><Button type="link" size="small" danger icon={<DeleteOutlined />} aria-label="Delete gallery" /></Tooltip>
             </Popconfirm>
           </Space>
         ),

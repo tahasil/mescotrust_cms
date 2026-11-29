@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Button, Descriptions, Input, Modal, Select, Space, Table, Tag, Tooltip, message } from "antd";
 import {
   CheckOutlined,
-  DeleteOutlined,
   DownloadOutlined,
   EyeOutlined,
   ReloadOutlined,
@@ -108,27 +107,6 @@ export default function AdminInternshipSubmissionsPage() {
     } catch (err) {
       message.error(err?.message || "Failed to update");
     }
-  };
-
-  const handleDelete = (id) => {
-    Modal.confirm({
-      title: "Delete Internship Submission",
-      content:
-        "Are you sure you want to permanently delete this internship application and attached resume?",
-      okText: "Delete",
-      okType: "danger",
-      onOk: async () => {
-        try {
-          const res = await fetch(`/api/admin/internship-submissions/${id}`, { method: "DELETE" });
-          if (!res.ok) throw new Error("Failed to delete");
-          message.success("Submission deleted");
-          if (viewItem?._id === id) setViewItem(null);
-          fetchItems();
-        } catch (err) {
-          message.error(err?.message || "Failed to delete");
-        }
-      },
-    });
   };
 
   const openViewModal = async (record) => {
@@ -270,21 +248,15 @@ export default function AdminInternshipSubmissionsPage() {
       key: "actions",
       render: (_, r) => (
         <Space>
-          <Button
-            type="text"
-            icon={<EyeOutlined />}
-            size="small"
-            title="View Details"
-            onClick={() => openViewModal(r)}
-          />
-          <Button
-            type="text"
-            danger
-            icon={<DeleteOutlined />}
-            size="small"
-            title="Delete"
-            onClick={() => handleDelete(r._id)}
-          />
+          <Tooltip title="View details">
+            <Button
+              type="text"
+              icon={<EyeOutlined />}
+              size="small"
+              aria-label="View details"
+              onClick={() => openViewModal(r)}
+            />
+          </Tooltip>
         </Space>
       ),
     },

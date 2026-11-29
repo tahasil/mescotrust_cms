@@ -88,6 +88,21 @@ export async function GET(req) {
       if (id === "TimelineTrack" && (!displayName || displayName === "TimelineTrack")) {
         displayName = "Timeline Track";
       }
+      if (id === "BarChart" && (!displayName || displayName === "BarChart")) {
+        displayName = "Bar Chart";
+      }
+      if (id === "DataTable" && (!displayName || displayName === "DataTable")) {
+        displayName = "Data Table";
+      }
+      if (id === "AlumniDirectory" && (!displayName || displayName === "AlumniDirectory")) {
+        displayName = "Alumni Directory";
+      }
+      if (id === "AlumniBoard" && (!displayName || displayName === "AlumniBoard")) {
+        displayName = "Alumni Board";
+      }
+      if (id === "AlumniShowcase" && (!displayName || displayName === "AlumniShowcase")) {
+        displayName = "Alumni Showcase";
+      }
       if (
         id === "LatestImageGallery" &&
         (!displayName || displayName === "LatestImageGallery")

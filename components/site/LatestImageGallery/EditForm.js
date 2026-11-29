@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import {
+  Alert,
   Card,
   Col,
   Collapse,
@@ -104,6 +105,7 @@ function LatestImageGalleryEditForm(
             values.latestImageGalleryFirstDirection === "ltr" ? "ltr" : "rtl",
           latestImageGallerySecondDirection:
             values.latestImageGallerySecondDirection === "rtl" ? "rtl" : "ltr",
+          latestImageGallerySource: values.latestImageGallerySource === "latest" ? "latest" : "featured",
           latestImageGallerySpeed: Number(values.latestImageGallerySpeed ?? 42),
           latestImageGalleryImageRadius: Number(values.latestImageGalleryImageRadius ?? 18),
           latestImageGalleryImageGap: Number(values.latestImageGalleryImageGap ?? 24),
@@ -220,6 +222,39 @@ function LatestImageGalleryEditForm(
                     />
                   </Form.Item>
                 </Card>
+              </div>
+            ),
+          },
+          {
+            key: "photos",
+            label: "Photos",
+            children: (
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Which photos are shown"
+                  description={
+                    <>
+                      With <strong>Featured photos</strong>, this section shows only the photos starred as Featured
+                      in Admin &gt; Gallery (open an album and click the star on a photo), newest first, up to 16.
+                      A new photo appears here once it is starred. With <strong>Latest photos</strong>, the 16
+                      newest photos from all albums are shown automatically, starred or not.
+                    </>
+                  }
+                />
+                <Form.Item
+                  name="latestImageGallerySource"
+                  label="Photos to show"
+                  style={{ marginBottom: 0 }}
+                >
+                  <Select
+                    options={[
+                      { label: "Featured photos (starred in Gallery)", value: "featured" },
+                      { label: "Latest photos automatically", value: "latest" },
+                    ]}
+                  />
+                </Form.Item>
               </div>
             ),
           },

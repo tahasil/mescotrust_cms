@@ -121,7 +121,10 @@ export async function PUT(req, { params }) {
       cleanSlug = result.slug;
     }
 
-    const cleanTitle = title !== undefined ? sanitizePlainText(title) || "Untitled" : blog.title;
+    const cleanTitle = title !== undefined ? sanitizePlainText(title).trim() : blog.title;
+    if (title !== undefined && !cleanTitle) {
+      return NextResponse.json({ error: "Blog title is required." }, { status: 400 });
+    }
     const cleanContent = content !== undefined ? sanitizeHtml(content) : blog.content;
     const cleanExcerpt = excerpt !== undefined ? sanitizePlainText(excerpt) : blog.excerpt;
     const cleanAuthor = author !== undefined ? sanitizePlainText(author) : blog.author;

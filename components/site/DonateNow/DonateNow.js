@@ -38,6 +38,7 @@ import {
   PAN_REQUIRED_VERIFY_MESSAGE,
   PURPOSE_ID_ALIASES,
 } from "@/lib/donateNowConfig";
+import { applyTrustedSchemePrices } from "@/lib/donations/trustedSchemePrices";
 
 function resolveColor(key, fallback) {
   const colorKey = String(key ?? "").trim();
@@ -352,10 +353,15 @@ export default function DonateNow(props = {}) {
   const lastLookedUpRef = useRef("");
   const previousPurposeIdRef = useRef("");
 
-  const normalizedConfig = useMemo(
-    () => normalizeDonateNowConfig(props),
-    [props],
-  );
+  // OWN-02: show the price the payment route charges, never a saved override.
+  const normalizedConfig = useMemo(() => {
+    const config = normalizeDonateNowConfig(props);
+    const purposes = applyTrustedSchemePrices(config.purposes);
+    const defaultPurposeId = purposes.some((item) => item.id === config.defaultPurposeId)
+      ? config.defaultPurposeId
+      : purposes[0]?.id || "";
+    return { ...config, purposes, defaultPurposeId };
+  }, [props]);
   const {
     fieldConfig,
     purposes,

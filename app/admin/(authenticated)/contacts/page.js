@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Table, Button, Space, Tag, Modal, Descriptions, message } from "antd";
-import { CheckOutlined, DeleteOutlined, EyeOutlined, ReloadOutlined } from "@ant-design/icons";
+import { Table, Button, Space, Tag, Modal, Descriptions, message, Tooltip } from "antd";
+import { CheckOutlined, EyeOutlined, ReloadOutlined } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
 import { ThemeAdminCard } from "@/styles/Theme";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
@@ -49,28 +49,6 @@ export default function AdminContactsPage() {
     fetchList();
   };
 
-  const handleDelete = (id) => {
-    Modal.confirm({
-      title: "Delete this submission?",
-      content: "Are you sure you want to remove this submission?",
-      okText: "Delete",
-      okType: "danger",
-      cancelText: "Cancel",
-      onOk: async () => {
-        const res = await fetch(`/api/admin/contacts/${id}`, {
-          method: "DELETE",
-        });
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          message.error(data.error || "Delete failed");
-          throw new Error(data.error || "Delete failed");
-        }
-        message.success("Deleted");
-        fetchList();
-      },
-    });
-  };
-
   return (
     <ThemeAdminCard
       title="Contact Us submissions"
@@ -113,8 +91,7 @@ export default function AdminContactsPage() {
             key: "actions",
             render: (_, record) => (
               <Space>
-                <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewItem(record)} />
-                <Button type="link" size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(record._id)} />
+                <Tooltip title="View details"><Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewItem(record)} aria-label="View details" /></Tooltip>
               </Space>
             ),
           },

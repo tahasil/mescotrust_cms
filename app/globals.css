@@ -24,68 +24,83 @@
   --font-weight: 400;
   --heading-font-weight: 700;
   --layout-width: 1200px;
-  --appearance-header-height: 92px;
+  /* Header sizes the page is laid out with before any script runs. They match
+     what AppearanceHeader measures (logo height + vertical padding + 1px
+     border), so the slider and page tops don't move when it takes over.
+     --appearance-header-offset is where the header ends at the top of the
+     page (ribbon + header). It does not change while scrolling. */
+  --appearance-header-height: 91px;
   --appearance-header-top: 0px;
-  --appearance-header-offset: 92px;
+  --appearance-header-offset: 91px;
   --appearance-ribbon-height: 0px;
 }
 
 .public-site {
-  --appearance-header-height: 92px;
+  --appearance-header-height: 91px;
   --appearance-header-top: 0px;
-  --appearance-header-offset: 92px;
+  --appearance-header-offset: 91px;
   --appearance-ribbon-height: 0px;
 }
 
 .public-site[data-has-header-ribbon="true"] {
   --appearance-ribbon-height: 40px;
   --appearance-header-top: 40px;
-  --appearance-header-offset: 132px;
+  --appearance-header-offset: 131px;
 }
 
+/* Mobile header: 16px + 53px logo + 16px + 1px border. Breakpoint matches
+   components/appearance/headerBreakpoint.js. */
 @media (max-width: 1199px) {
   :root,
   .public-site {
-    --appearance-header-height: 80px;
+    --appearance-header-height: 86px;
     --appearance-header-top: 0px;
-    --appearance-header-offset: 80px;
+    --appearance-header-offset: 86px;
     --appearance-ribbon-height: 0px;
   }
   .public-site[data-has-header-ribbon="true"] {
     --appearance-ribbon-height: 40px;
     --appearance-header-top: 40px;
-    --appearance-header-offset: 120px;
+    --appearance-header-offset: 126px;
   }
 }
 
 @media (max-width: 767px) {
   :root,
   .public-site {
-    --appearance-header-height: 76px;
+    --appearance-header-height: 86px;
     --appearance-header-top: 0px;
-    --appearance-header-offset: 76px;
+    --appearance-header-offset: 86px;
     --appearance-ribbon-height: 0px;
   }
   .public-site[data-has-header-ribbon="true"] {
     --appearance-ribbon-height: 36px;
     --appearance-header-top: 36px;
-    --appearance-header-offset: 112px;
+    --appearance-header-offset: 122px;
   }
 }
 
+/* 10px + 42px logo + 10px + 1px border. */
 @media (max-width: 480px) {
   :root,
   .public-site {
-    --appearance-header-height: 66px;
+    --appearance-header-height: 63px;
     --appearance-header-top: 0px;
-    --appearance-header-offset: 66px;
+    --appearance-header-offset: 63px;
     --appearance-ribbon-height: 0px;
   }
   .public-site[data-has-header-ribbon="true"] {
     --appearance-ribbon-height: 36px;
     --appearance-header-top: 36px;
-    --appearance-header-offset: 102px;
+    --appearance-header-offset: 99px;
   }
+}
+
+/* Set by the inline script in app/layout.js once the header reaches the top
+   of the window (including when the browser restores the scroll position on
+   reload), so the fixed header sits at the top before React takes over. */
+html[data-header-stuck] .public-site {
+  --appearance-header-top: 0px;
 }
 
 * {
@@ -108,15 +123,15 @@ body {
 }
 
 /* Fade-in scroll animation — driven by CSS custom properties from theme settings */
-/* Mobile first: 60% of configured distance, shorter duration */
+/* Phones and tablets: a short, quick move. A long one reads as the page jumping. */
 .fadeEffects {
   opacity: 0;
-  transform: translateY(calc(var(--fade-distance, 20vh) * 0.6));
+  transform: translateY(min(calc(var(--fade-distance, 20vh) * 0.6), 24px));
   visibility: hidden;
   transition:
-    opacity calc(var(--fade-duration, 1s) * 0.85) ease-out,
-    transform calc(var(--fade-duration, 1s) * 0.85) ease-out,
-    visibility 0s linear calc(var(--fade-duration, 1s) * 0.85);
+    opacity calc(var(--fade-duration, 1s) * 0.5) ease-out,
+    transform calc(var(--fade-duration, 1s) * 0.5) ease-out,
+    visibility 0s linear calc(var(--fade-duration, 1s) * 0.5);
   will-change: opacity, transform;
 }
 .fadeEffects.is-visible {
@@ -124,25 +139,14 @@ body {
   transform: translateY(0);
   visibility: visible;
   transition:
-    opacity calc(var(--fade-duration, 1s) * 0.85) ease-out,
-    transform calc(var(--fade-duration, 1s) * 0.85) ease-out,
+    opacity calc(var(--fade-duration, 1s) * 0.5) ease-out,
+    transform calc(var(--fade-duration, 1s) * 0.5) ease-out,
     visibility 0s 0s;
 }
-/* Tablet: 75% of configured distance */
+/* Tablet: 75% of configured distance, still capped */
 @media (min-width: 768px) {
   .fadeEffects {
-    /* A short, quick move: a long one reads as the page jumping on a phone. */
     transform: translateY(min(calc(var(--fade-distance, 20vh) * 0.75), 24px));
-    transition:
-      opacity calc(var(--fade-duration, 1s) * 0.5) ease-out,
-      transform calc(var(--fade-duration, 1s) * 0.5) ease-out,
-      visibility 0s linear calc(var(--fade-duration, 1s) * 0.5);
-  }
-  .fadeEffects.is-visible {
-    transition:
-      opacity calc(var(--fade-duration, 1s) * 0.5) ease-out,
-      transform calc(var(--fade-duration, 1s) * 0.5) ease-out,
-      visibility 0s 0s;
   }
 }
 /* Desktop: full configured distance and duration */
@@ -161,12 +165,22 @@ body {
       visibility 0s 0s;
   }
 }
-/* When animation is globally disabled */
+/* When animation is globally disabled, or the device asks for less motion */
 .fadeEffects.fade-disabled {
   opacity: 1;
   transform: none;
   visibility: visible;
   transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fadeEffects,
+  .fadeEffects.is-visible {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    transition: none;
+    will-change: auto;
+  }
 }
 
 h1,
@@ -1064,6 +1078,50 @@ a {
   word-break: break-word;
 }
 
+/* Rich text lists. SafeHtml turns the editor's list format into real <ul>/<ol>;
+   the reset at the top of this file removes list padding, so put it back.
+   The data-list / ql-indent rules cover editor markup that reaches the page
+   without SafeHtml. */
+.cms-rich-text ul,
+.cms-rich-text ol,
+.rich-content ul,
+.rich-content ol {
+  margin: 0 0 1em;
+  padding-left: 1.6em;
+}
+.cms-rich-text ul,
+.rich-content ul { list-style: disc outside; }
+.cms-rich-text ol,
+.rich-content ol { list-style: decimal outside; }
+.cms-rich-text ul ul,
+.rich-content ul ul { list-style-type: circle; }
+.cms-rich-text ul ul ul,
+.rich-content ul ul ul { list-style-type: square; }
+.cms-rich-text ol ol,
+.rich-content ol ol { list-style-type: lower-alpha; }
+.cms-rich-text ol ol ol,
+.rich-content ol ol ol { list-style-type: lower-roman; }
+.cms-rich-text li > ul,
+.cms-rich-text li > ol,
+.rich-content li > ul,
+.rich-content li > ol { margin: 0.35em 0 0; }
+.cms-rich-text li,
+.rich-content li { margin-bottom: 0.35em; }
+.cms-rich-text .ql-ui,
+.rich-content .ql-ui { display: none; }
+.cms-rich-text li[data-list="bullet"],
+.rich-content li[data-list="bullet"] { list-style-type: disc; }
+.cms-rich-text li[data-list="ordered"],
+.rich-content li[data-list="ordered"] { list-style-type: decimal; }
+.cms-rich-text li.ql-indent-1, .rich-content li.ql-indent-1 { margin-left: 1.5em; }
+.cms-rich-text li.ql-indent-2, .rich-content li.ql-indent-2 { margin-left: 3em; }
+.cms-rich-text li.ql-indent-3, .rich-content li.ql-indent-3 { margin-left: 4.5em; }
+.cms-rich-text li.ql-indent-4, .rich-content li.ql-indent-4 { margin-left: 6em; }
+.cms-rich-text li.ql-indent-5, .rich-content li.ql-indent-5 { margin-left: 7.5em; }
+.cms-rich-text li.ql-indent-6, .rich-content li.ql-indent-6 { margin-left: 9em; }
+.cms-rich-text li.ql-indent-7, .rich-content li.ql-indent-7 { margin-left: 10.5em; }
+.cms-rich-text li.ql-indent-8, .rich-content li.ql-indent-8 { margin-left: 12em; }
+
 /* Body copy is justified, but phones keep left-aligned text because justifying
    a narrow column leaves wide gaps. Explicitly centred or right-aligned content
    keeps its alignment. */
@@ -1425,7 +1483,14 @@ div:has(> .fable-section.fable-scheme) {
   .defaultBackground:has(> div > .fable-section.fable-scheme) { padding-inline: 0; }
 }
 @media (max-width: 767px) {
-  .fable-card-grid, .fable-testimonials, .fable-video-grid, .fable-people, .fable-badges { grid-template-columns: 1fr; }
+  .fable-card-grid, .fable-testimonials, .fable-video-grid, .fable-badges { grid-template-columns: 1fr; }
+  /* Committee Members / Our Team: two people per row, like the other mobile card grids. */
+  .fable-people { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  .fable-people .fable-person { gap: 4px; padding: 10px; border-radius: 16px; }
+  .fable-people .fable-person picture { border-radius: 10px; }
+  .fable-people .fable-person__photo { margin-bottom: 10px; border-radius: 10px; }
+  .fable-people .fable-person h3 { font-size: 14.5px; line-height: 1.25; overflow-wrap: anywhere; }
+  .fable-people .fable-person p { font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
   .fable-mission-vision .fable-feature-grid { grid-template-columns: minmax(0,1fr); }
   .fable-aim { grid-template-columns: 56px minmax(0,1fr); }
   .fable-heading { font-size: clamp(32px,10vw,48px); }

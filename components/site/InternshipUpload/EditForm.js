@@ -223,7 +223,7 @@ function InternshipUploadEditForm(
                 <Form.Item
                   name="internshipUploadRolesText"
                   label="Available Internship Roles / Departments (One per line)"
-                  extra="Populates the role / department dropdown in the internship application form. 'Other' will automatically be appended as an option for applicants."
+                  extra="Only used when this page has no Careers section. When it has one, the dropdown lists the Internship cards from the Careers section, plus Other."
                   style={{ marginBottom: 0 }}
                 >
                   <Input.TextArea rows={5} placeholder="Enter one role / department title per line" />

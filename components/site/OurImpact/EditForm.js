@@ -20,6 +20,7 @@ import {
 } from "antd";
 import ManageSectionFields from "@/components/admin/ManageSectionFields";
 import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
+import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
 import { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import SortableFormList from "@/components/admin/SortableFormList";
 import {

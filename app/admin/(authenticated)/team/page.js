@@ -11,6 +11,7 @@ import {
   Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from "antd";
@@ -229,22 +230,23 @@ export default function AdminTeamListPage() {
               <Typography.Text code copyable={false}>
                 {snippet}
               </Typography.Text>
-              <Button
-                type="text"
-                size="small"
-                icon={<CopyOutlined />}
-                disabled={!snippet}
-                aria-label="Copy shortcode"
-                title="Copy shortcode"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(snippet);
-                    message.success("Shortcode copied");
-                  } catch {
-                    message.error("Copy failed");
-                  }
-                }}
-              />
+              <Tooltip title="Copy shortcode">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<CopyOutlined />}
+                  disabled={!snippet}
+                  aria-label="Copy shortcode"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(snippet);
+                      message.success("Shortcode copied");
+                    } catch {
+                      message.error("Copy failed");
+                    }
+                  }}
+                />
+              </Tooltip>
             </Space>
           );
         },
@@ -289,14 +291,15 @@ export default function AdminTeamListPage() {
               okType="danger"
               onConfirm={() => onDelete(record._id)}
             >
-              <Button
-                type="link"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label="Delete team"
-                title="Delete"
-              />
+              <Tooltip title="Delete team">
+                <Button
+                  type="link"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label="Delete team"
+                />
+              </Tooltip>
             </Popconfirm>
           </Space>
         ),

@@ -7,7 +7,6 @@ import {
   Descriptions,
   Input,
   Modal,
-  Popconfirm,
   Select,
   Space,
   Table,
@@ -16,8 +15,8 @@ import {
   message,
 } from "antd";
 import {
-  DeleteOutlined,
   EyeOutlined,
+  MailOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
@@ -26,6 +25,8 @@ import { ThemeAdminCard } from "@/styles/Theme";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
+import { useAdminPermission } from "@/components/admin/AdminAuthContext";
+import ReceiptEmailSettingsModal from "@/components/admin/donations/ReceiptEmailSettingsModal";
 
 const STATUS_COLORS = {
   pending: "orange",
@@ -124,7 +125,10 @@ export default function AdminDonationsPage() {
   });
   const [dateRange, setDateRange] = useState(null);
   const [viewItem, setViewItem] = useState(null);
-  const [deletingId, setDeletingId] = useState("");
+  // Receipt email wording (BRD-22) is a settings change, so it needs Settings
+  // access (the API is under /api/admin/settings).
+  const canEditReceiptEmail = useAdminPermission("settings.settings_access");
+  const [receiptEmailOpen, setReceiptEmailOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -179,28 +183,6 @@ export default function AdminDonationsPage() {
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter, search, dateRange]);
-
-  const deleteDonation = async (record) => {
-    setDeletingId(record._id);
-    try {
-      const response = await fetch(`/api/admin/donations/${record._id}`, {
-        method: "DELETE",
-      });
-      const result = await response.json();
-      if (!response.ok || !result?.softDeleted) {
-        throw new Error(result?.error || "Failed to delete donation");
-      }
-      if (viewItem?._id === record._id) setViewItem(null);
-      message.success("Donation deleted");
-      const nextPage = items.length === 1 && page > 1 ? page - 1 : page;
-      setPage(nextPage);
-      fetchDonations(nextPage, search, statusFilter, dateRange);
-    } catch (error) {
-      message.error(error.message || "Failed to delete donation");
-    } finally {
-      setDeletingId("");
-    }
-  };
 
   const columns = [
     {
@@ -274,24 +256,6 @@ export default function AdminDonationsPage() {
               onClick={() => setViewItem(record)}
             />
           </Tooltip>
-          <Popconfirm
-            title="Are you sure you want to delete this donation submission?"
-            okText="Delete"
-            okButtonProps={{ danger: true }}
-            cancelText="Cancel"
-            onConfirm={() => deleteDonation(record)}
-          >
-            <Tooltip title="Delete donation">
-              <Button
-                danger
-                type="text"
-                size="small"
-                aria-label="Delete donation"
-                loading={deletingId === record._id}
-                icon={<DeleteOutlined />}
-              />
-            </Tooltip>
-          </Popconfirm>
         </Space>
       ),
     },
@@ -343,6 +307,11 @@ export default function AdminDonationsPage() {
             availableColumns={DONATION_EXPORT_COLUMNS}
             defaultFilename="donations-export"
           />
+          {canEditReceiptEmail ? (
+            <Button icon={<MailOutlined />} onClick={() => setReceiptEmailOpen(true)}>
+              Receipt email
+            </Button>
+          ) : null}
           <Button
             icon={<ReloadOutlined />}
             onClick={() => fetchDonations(page, search, statusFilter, dateRange)}
@@ -439,6 +408,9 @@ export default function AdminDonationsPage() {
           </Descriptions>
         ) : null}
       </Modal>
+      {canEditReceiptEmail ? (
+        <ReceiptEmailSettingsModal open={receiptEmailOpen} onClose={() => setReceiptEmailOpen(false)} />
+      ) : null}
     </ThemeAdminCard>
   );
 }

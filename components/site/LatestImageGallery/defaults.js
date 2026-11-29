@@ -1,4 +1,6 @@
 export const LATEST_IMAGE_GALLERY_DEFAULT_PROPS = {
+  // "featured": photos starred Featured in Admin > Gallery. "latest": newest photos automatically.
+  latestImageGallerySource: "featured",
   latestImageGallerySubTitle: "Image Gallery",
   latestImageGalleryTitle: "Moments from",
   latestImageGalleryHeadingAccent: "the field.",

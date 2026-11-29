@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import {
-  Drawer,
   Form,
   Input,
   Select,
   Button,
+  Modal,
   Space,
   Popconfirm,
   Typography,
@@ -84,15 +84,23 @@ export default function PushNotificationDrawer({
   const isEditing = Boolean(initialValues?._id);
 
   return (
-    <Drawer
+    // Shown as a centred pop-up (T3-19); the name is kept to avoid churn in callers.
+    <Modal
       title={isEditing ? "Edit" : "Create"}
-      width={560}
+      width={760}
+      style={{ top: 24 }}
+      styles={{
+        body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
+      }}
       open={open}
-      onClose={onClose}
+      onCancel={onClose}
       destroyOnClose
       rootClassName="push-notification-drawer"
-      extra={
-        <Space>
+      footer={
+        <Space wrap style={{ justifyContent: "flex-end" }}>
+          <Button onClick={onClose} disabled={loading}>
+            Cancel
+          </Button>
           <Button
             icon={<SaveOutlined />}
             onClick={handleSaveDraft}
@@ -295,6 +303,6 @@ export default function PushNotificationDrawer({
           )}
         </Card>
       </Form>
-    </Drawer>
+    </Modal>
   );
 }

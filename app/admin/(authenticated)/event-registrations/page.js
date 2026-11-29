@@ -14,13 +14,13 @@ import {
   Descriptions,
   Select,
   Input,
+  Tooltip,
   message,
 } from "antd";
 import {
   CheckCircleOutlined,
   CheckOutlined,
   CloseCircleOutlined,
-  DeleteOutlined,
   EyeOutlined,
   QuestionCircleOutlined,
   ReloadOutlined,
@@ -251,26 +251,6 @@ export default function AdminEventRegistrationsPage() {
     }
   };
 
-  const handleDelete = (id) => {
-    Modal.confirm({
-      title: "Delete this registration?",
-      content: "This cannot be undone.",
-      okText: "Delete",
-      okType: "danger",
-      onOk: async () => {
-        const res = await fetch(`/api/admin/event-registrations/${id}`, {
-          method: "DELETE",
-        });
-        if (res.ok) {
-          message.success("Deleted");
-          fetchList();
-        } else {
-          message.error("Delete failed");
-        }
-      },
-    });
-  };
-
   return (
     <ThemeAdminCard
       title="Registered Applicants"
@@ -461,22 +441,18 @@ export default function AdminEventRegistrationsPage() {
             width: 100,
             render: (_, record) => (
               <Space>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<EyeOutlined />}
-                  onClick={() => {
-                    setViewItem(record);
-                    if (!record.isRead) markRead(record._id);
-                  }}
-                />
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  onClick={() => handleDelete(record._id)}
-                />
+                <Tooltip title="View details">
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<EyeOutlined />}
+                    aria-label="View details"
+                    onClick={() => {
+                      setViewItem(record);
+                      if (!record.isRead) markRead(record._id);
+                    }}
+                  />
+                </Tooltip>
               </Space>
             ),
           },

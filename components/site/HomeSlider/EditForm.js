@@ -124,6 +124,10 @@ function normalizeSettings(data = {}) {
     homeSliderPauseOnHover: source.homeSliderPauseOnHover !== false,
     homeSliderSwipeEnabled: source.homeSliderSwipeEnabled !== false,
     homeSliderMinHeight: Number.isFinite(Number(source.homeSliderMinHeight)) ? Number(source.homeSliderMinHeight) : 0,
+    homeSliderMobileHeight:
+      source.homeSliderMobileHeight != null && source.homeSliderMobileHeight !== "" && Number.isFinite(Number(source.homeSliderMobileHeight))
+        ? Math.min(100, Math.max(30, Number(source.homeSliderMobileHeight)))
+        : HOME_SLIDER_DEFAULT_PROPS.homeSliderMobileHeight,
     homeSliderBackgroundColorKey: clean(source.homeSliderBackgroundColorKey || "dark"),
     homeSliderRailColorKey: clean(source.homeSliderRailColorKey || "primary"),
     homeSliderBadgeEnabled: source.homeSliderBadgeEnabled !== false,
@@ -279,6 +283,7 @@ function HomeSliderEditForm(
                   <Col span={12}><Form.Item name="homeSliderAutoplaySpeed" label="Autoplay delay (ms)"><InputNumber min={1500} max={60000} step={500} style={{ width: "100%" }} /></Form.Item></Col>
                   <Col span={12}><Form.Item name="homeSliderTransitionSpeed" label="Transition (ms)"><InputNumber min={200} max={2500} step={100} style={{ width: "100%" }} /></Form.Item></Col>
                   <Col span={12}><Form.Item name="homeSliderMinHeight" label="Additional minimum height (px)" extra="0 keeps the exact viewport-height design"><InputNumber min={0} max={1400} step={20} style={{ width: "100%" }} /></Form.Item></Col>
+                  <Col span={12}><Form.Item name="homeSliderMobileHeight" label="Mobile height (% of screen)" extra="Phones only. 60 leaves the next section visible below the slider, 100 fills the screen. It never goes below 360px so the text fits."><InputNumber min={30} max={100} step={5} style={{ width: "100%" }} /></Form.Item></Col>
                 </Row>
                 <ColorSettingsCard options={colorOptions} items={[
                   { name: "homeSliderBackgroundColorKey", label: "Background", tooltip: "Slider background color." },
@@ -402,7 +407,7 @@ function HomeSliderEditForm(
                                 );
                               }}
                             </Form.Item>
-                            <Col span={12}><Form.Item {...restField} name={[name, "overlayOpacity"]} label="Overlay strength (%)"><InputNumber min={0} max={100} style={{ width: "100%" }} /></Form.Item></Col>
+                            <Col span={12}><Form.Item {...restField} name={[name, "overlayOpacity"]} label="Overlay strength (%)" extra="0 turns the dark overlay off. Slides with no text or buttons never get one."><InputNumber min={0} max={100} style={{ width: "100%" }} /></Form.Item></Col>
                             <Col span={12}><Form.Item {...restField} name={[name, "textAlignment"]} label="Text alignment"><Select options={ALIGNMENT_OPTIONS} /></Form.Item></Col>
                           </Row>
                         </Card>

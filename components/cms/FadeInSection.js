@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from "react";
 /**
  * Scroll-triggered fade-in animation wrapper.
  * Reads --fade-enabled and --fade-threshold from CSS custom properties (set by theme settings).
+ * Shows content straight away when the device asks for reduced motion.
  * CSS lives in globals.css (.fadeEffects / .fadeEffects.is-visible).
  */
 export default function FadeInSection({
@@ -23,7 +24,10 @@ export default function FadeInSection({
 
     const styles = getComputedStyle(document.documentElement);
     const enabled = styles.getPropertyValue("--fade-enabled").trim();
-    if (enabled === "0") {
+    if (
+      enabled === "0" ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
       setDisabled(true);
       return;
     }

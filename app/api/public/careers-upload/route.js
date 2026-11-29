@@ -6,6 +6,7 @@ import { connectDB } from "@/lib/db";
 import CareerSubmission from "@/models/CareerSubmission";
 import Page from "@/models/Page";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
+import { getBlockName, getPageOpeningContext, isRoleAllowed, resolveFormRoles } from "@/lib/careers/openings";
 
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 8 });
 export const dynamic = "force-dynamic";
@@ -196,42 +197,37 @@ export async function POST(req) {
         );
       }
 
-      // Verify against active openings if source page layout is available
+      // NEW-03: verify against the current job openings shown by the Careers
+      // section on the page the form was sent from. This is the same list the
+      // form's dropdown offers (lib/careers/openings.js). The positions saved on
+      // the form section only count when that page has no Careers section.
       if (page) {
+        let allowed = null;
         try {
           await connectDB();
-          const cleanSlug = page.replace(/^\/+|\/+$/g, "");
-          const pageDoc = await Page.findOne({ slug: cleanSlug }).lean();
-          if (pageDoc?.layout) {
-            const uploadBlock = pageDoc.layout.find(
-              (b) => b.componentId === "CareersUpload" || b.baseComponent === "CareersUpload"
-            );
-            if (uploadBlock?.props?.careersUploadPositions) {
-              const raw = uploadBlock.props.careersUploadPositions;
-              const allowed = (Array.isArray(raw) ? raw : String(raw).split("\n"))
-                .map((s) => String(s || "").trim())
-                .filter(
-                  (s) =>
-                    s &&
-                    !/(\(closed\)|\(inactive\)|\(expired\))/i.test(s) &&
-                    !/^(general application|other)$/i.test(s)
-                );
-              if (allowed.length > 0) {
-                const isAllowed = allowed.some((a) => a.toLowerCase() === position.toLowerCase());
-                if (!isAllowed) {
-                  return NextResponse.json(
-                    {
-                      error:
-                        "The selected position is not currently accepting applications. Please select an active opening or Other.",
-                    },
-                    { status: 400 }
-                  );
-                }
-              }
+          const cleanSlug = page.split(/[?#]/)[0].replace(/^\/+|\/+$/g, "").toLowerCase() || "home";
+          const pageDoc = await Page.findOne({ slug: cleanSlug }, { layout: 1 }).lean();
+          if (Array.isArray(pageDoc?.layout)) {
+            const context = getPageOpeningContext(pageDoc.layout);
+            const uploadBlock = pageDoc.layout.find((b) => getBlockName(b) === "CareersUpload");
+            if (context.hasCareersSection || uploadBlock) {
+              allowed = resolveFormRoles(context, "job", uploadBlock?.props?.careersUploadPositions);
             }
           }
         } catch {
-          // If page check fails, proceed with standard validation
+          // If the page check fails, proceed with the standard validation above.
+          allowed = null;
+        }
+        const enforce =
+          allowed && (allowed.source === "careers-section" || allowed.roles.length > 0);
+        if (enforce && !isRoleAllowed(allowed.roles, position)) {
+          return NextResponse.json(
+            {
+              error:
+                "The selected position is not currently accepting applications. Please select an active opening or Other.",
+            },
+            { status: 400 }
+          );
         }
       }
     }

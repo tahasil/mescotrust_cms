@@ -12,6 +12,7 @@ import {
   Spin,
   Tag,
   Typography,
+  Tooltip,
   Upload,
   message,
 } from "antd";
@@ -24,7 +25,12 @@ import {
 } from "@ant-design/icons";
 import { buildMediaVariantUrl, normalizeMediaFormatParam } from "@/lib/media/url";
 import RasterCropConfirmModal from "./RasterCropConfirmModal";
-import { getSizeVariant, readJson } from "./mediaUtils";
+import {
+  getSizeVariant,
+  readJson,
+  uploadErrorMessage,
+  uploadExceptionMessage,
+} from "./mediaUtils";
 import { isRasterUploadFile } from "./rasterMedia";
 
 const FORMAT_OPTIONS = [
@@ -317,13 +323,18 @@ export default function MediaPickerInput({
       formData.append("file", uploadFile);
       appendCropContractToFormData(formData, cropContract);
 
-      const res = await fetch("/api/admin/media", {
-        method: "POST",
-        body: formData,
-      });
+      let res;
+      try {
+        res = await fetch("/api/admin/media", {
+          method: "POST",
+          body: formData,
+        });
+      } catch (networkErr) {
+        throw new Error(uploadExceptionMessage(networkErr));
+      }
       const data = await readJson(res);
       if (!res.ok) {
-        const error = new Error(data.error || "Upload failed");
+        const error = new Error(uploadErrorMessage(res, data, uploadFile));
         error.code = data.code || "";
         throw error;
       }
@@ -341,7 +352,7 @@ export default function MediaPickerInput({
     } catch (err) {
       onError?.(err);
       if (err?.code !== "CROP_CONFIRMATION_REQUIRED") {
-        message.error(err.message || "Upload failed");
+        message.error(err?.message || "Upload failed.", 8);
       }
     } finally {
       setUploading(false);
@@ -535,12 +546,15 @@ export default function MediaPickerInput({
             >
               {value ? "Replace" : "Choose"}
             </Button>
-            <Button
-              icon={<DeleteOutlined />}
-              danger
-              onClick={() => onChange?.("")}
-              disabled={!value}
-            />
+            <Tooltip title="Remove">
+              <Button
+                icon={<DeleteOutlined />}
+                danger
+                onClick={() => onChange?.("")}
+                disabled={!value}
+                aria-label="Remove"
+              />
+            </Tooltip>
           </Space.Compact>
 
           {showVariants && mediaId ? (

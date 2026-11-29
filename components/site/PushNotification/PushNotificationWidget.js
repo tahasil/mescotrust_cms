@@ -19,14 +19,50 @@ function wasPromptRecentlyDismissed() {
   }
 }
 
+// Ad blockers, privacy extensions and Brave (by default) block the browser's
+// push service, so subscribing fails with "AbortError: Registration failed -
+// push service error". Once that has happened, stop opening the card on its
+// own for a while; it can still be opened from the bell or footer link.
+const PUSH_BLOCKED_KEY = "mesco_push_service_blocked_at";
+const PUSH_BLOCKED_MS = 7 * 24 * 60 * 60 * 1000;
+
+function wasPushServiceRecentlyBlocked() {
+  try {
+    const blockedAt = Number(localStorage.getItem(PUSH_BLOCKED_KEY));
+    return blockedAt > 0 && Date.now() - blockedAt < PUSH_BLOCKED_MS;
+  } catch {
+    return false;
+  }
+}
+
+function rememberPushServiceBlocked() {
+  try {
+    localStorage.setItem(PUSH_BLOCKED_KEY, String(Date.now()));
+  } catch {}
+}
+
+// Brave exposes navigator.brave. It turns off the push service unless the
+// visitor enables "Use Google services for push messaging" in its settings.
+function isBraveBrowser() {
+  return typeof navigator !== "undefined" && typeof navigator.brave !== "undefined";
+}
+
+// The push service refused the subscription: blocked, not a temporary fault.
+function isPushServiceBlocked(err) {
+  return err?.name === "AbortError" || /push service/i.test(String(err?.message || ""));
+}
+
 // The card only opens by itself to ask someone who hasn't answered yet. Anyone
-// who has allowed or blocked notifications has nothing to decide on a page load.
+// who has allowed or blocked notifications has nothing to decide on a page load,
+// and nobody is asked where the push service is known to be blocked.
 function shouldAutoOpenCard() {
   return (
     typeof window !== "undefined" &&
     typeof Notification !== "undefined" &&
     Notification.permission === "default" &&
-    !wasPromptRecentlyDismissed()
+    !wasPromptRecentlyDismissed() &&
+    !wasPushServiceRecentlyBlocked() &&
+    !isBraveBrowser()
   );
 }
 
@@ -51,7 +87,12 @@ function describeSubscribeFailure(stage, err) {
   if (err?.name === "NotAllowedError") {
     return "Notifications are turned off for this browser. Allow them in your device settings, then try again.";
   }
-  return "This browser couldn't reach its notification service. Check your connection, turn off any VPN or ad blocker, then try again. If it still fails, try Google Chrome.";
+  if (isPushServiceBlocked(err)) {
+    return isBraveBrowser()
+      ? "Brave blocks website notifications by default. To get alerts, turn on 'Use Google services for push messaging' in Brave's privacy settings, or use another browser. The rest of the website works as normal."
+      : "Notifications can't be turned on in this browser right now. An ad blocker or privacy setting may be blocking them. The rest of the website works as normal.";
+  }
+  return "We couldn't turn on notifications just now. Please check your connection and try again.";
 }
 
 function urlBase64ToUint8Array(base64String) {
@@ -312,11 +353,12 @@ export default function PushNotificationWidget({ initialSettings = null }) {
       setCardOpen(false);
       showToast("Subscribed to MESCO Trust notifications!");
     } catch (err) {
-      console.error(`[PushNotificationWidget] Subscription failed at ${stage}:`, err);
-      setSubscribeError({
-        message: describeSubscribeFailure(stage, err),
-        code: `${stage}: ${err?.name || "Error"}${err?.message ? ` (${err.message})` : ""}`,
-      });
+      // Details stay in the console for support; visitors get a plain message.
+      console.warn(`[PushNotificationWidget] Subscription failed at ${stage}:`, err);
+      if (stage === "subscribe" && isPushServiceBlocked(err)) {
+        rememberPushServiceBlocked();
+      }
+      setSubscribeError({ message: describeSubscribeFailure(stage, err) });
     } finally {
       setLoading(false);
     }
@@ -453,8 +495,12 @@ export default function PushNotificationWidget({ initialSettings = null }) {
             {subscribeError ? (
               <div className="mesco-push-error" role="alert">
                 <p>{subscribeError.message}</p>
-                <code>{subscribeError.code}</code>
               </div>
+            ) : !isSubscribed && permission !== "denied" && isBraveBrowser() ? (
+              <p className="mesco-push-desc">
+                Using Brave? It blocks website notifications unless &ldquo;Use Google
+                services for push messaging&rdquo; is turned on in its privacy settings.
+              </p>
             ) : null}
           </div>
 

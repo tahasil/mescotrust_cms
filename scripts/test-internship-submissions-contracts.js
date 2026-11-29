@@ -151,7 +151,7 @@ test("7. Public upload API handles multipart submission, honeypot, validation, a
 });
 
 /* ── Scenario 8: Admin API Endpoints ── */
-test("8. Admin API routes implement authentication, filtering, pagination, and file deletion", () => {
+test("8. Admin API routes implement authentication, filtering, pagination, and refuse deletion", () => {
   const listSource = readFile("app/api/admin/internship-submissions/route.js");
   assert.match(listSource, /requireAuth/);
   assert.match(listSource, /InternshipSubmission\.find/);
@@ -162,8 +162,11 @@ test("8. Admin API routes implement authentication, filtering, pagination, and f
   assert.match(detailSource, /requireAuth/);
   assert.match(detailSource, /InternshipSubmission\.findById/);
   assert.match(detailSource, /InternshipSubmission\.findByIdAndUpdate/);
-  assert.match(detailSource, /InternshipSubmission\.findByIdAndDelete/);
-  assert.match(detailSource, /fs\.unlink/);
+  // ADM-05 / T3-17: submission records are kept, so DELETE answers 405 and
+  // never removes the record or its resume.
+  assert.doesNotMatch(detailSource, /InternshipSubmission\.findByIdAndDelete/);
+  assert.doesNotMatch(detailSource, /fs\.unlink/);
+  assert.match(detailSource, /export async function DELETE[\s\S]*?status:\s*405/);
 });
 
 /* ── Scenario 9: Admin Management UI ── */
@@ -179,7 +182,7 @@ test("9. Admin Internship Submissions page provides table, filters, quick status
   assert.match(source, /roleFilter/);
   assert.match(source, /openViewModal/);
   assert.match(source, /handleStatusChange/);
-  assert.match(source, /handleDelete/);
+  assert.doesNotMatch(source, /handleDelete|DeleteOutlined|method:\s*"DELETE"/);
   assert.match(source, /<Descriptions/);
   assert.match(source, /Download Resume/);
 });

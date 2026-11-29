@@ -27,42 +27,16 @@ export async function PATCH(req, { params }) {
   }
 }
 
-export async function DELETE(req, { params }) {
+// Submission records are kept permanently (UAT ADM-05 / T3-17), so this
+// endpoint refuses to delete.
+export async function DELETE(req) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;
-
-  try {
-    const id = params.id;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
-    }
-    await connectDB();
-    const softDelete = new URL(req.url).searchParams.get("soft") === "true";
-    let deleted = false;
-    if (softDelete) {
-      const result = await ContactSubmission.collection.updateOne(
-        {
-          _id: new mongoose.Types.ObjectId(id),
-          isDeleted: { $ne: true },
-        },
-        {
-          $set: {
-            isDeleted: true,
-            deletedAt: new Date(),
-            deletedBy: session.email || session.id || "",
-          },
-        },
-      );
-      deleted = result.matchedCount > 0;
-    } else {
-      const doc = await ContactSubmission.findByIdAndDelete(id);
-      deleted = Boolean(doc);
-    }
-    if (!deleted) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-    return NextResponse.json({ deleted: true, softDeleted: softDelete });
-  } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+  return NextResponse.json(
+    {
+      error: "Deleting a submission is not allowed. Submission records are kept permanently.",
+      code: "SUBMISSION_DELETE_DISABLED",
+    },
+    { status: 405, headers: { Allow: "PATCH" } },
+  );
 }

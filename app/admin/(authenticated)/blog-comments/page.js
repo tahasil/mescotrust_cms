@@ -168,14 +168,14 @@ export default function AdminBlogCommentsPage() {
             title: "Actions", key: "actions", width: 150,
             render: (_, r) => (
               <Space>
-                <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewItem(r)} />
+                <Tooltip title="View comment"><Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewItem(r)} aria-label="View comment" /></Tooltip>
                 {r.status === "pending" && (
                   <>
-                    <Button type="link" size="small" icon={<CheckOutlined />} style={{ color: "#52c41a" }} onClick={() => handleStatus(r._id, "approved")} />
-                    <Button type="link" size="small" icon={<CloseOutlined />} style={{ color: "#ff4d4f" }} onClick={() => handleStatus(r._id, "rejected")} />
+                    <Tooltip title="Approve"><Button type="link" size="small" icon={<CheckOutlined />} style={{ color: "#52c41a" }} onClick={() => handleStatus(r._id, "approved")} aria-label="Approve" /></Tooltip>
+                    <Tooltip title="Reject"><Button type="link" size="small" icon={<CloseOutlined />} style={{ color: "#ff4d4f" }} onClick={() => handleStatus(r._id, "rejected")} aria-label="Reject" /></Tooltip>
                   </>
                 )}
-                <Button type="link" size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(r._id)} />
+                <Tooltip title="Delete"><Button type="link" size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(r._id)} aria-label="Delete" /></Tooltip>
               </Space>
             ),
           },

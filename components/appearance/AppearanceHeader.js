@@ -9,6 +9,10 @@ import {
 } from "@/components/site/shared/PdfViewerModal";
 import { PageContainer } from "@/styles/Theme";
 import { sanitizeCssToken, sanitizeUrl } from "@/lib/security/sanitize";
+import {
+  MOBILE_HEADER_MAX_WIDTH,
+  MOBILE_HEADER_MEDIA_QUERY,
+} from "./headerBreakpoint";
 
 const SearchIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -137,11 +141,71 @@ function DesktopMenuItem({ item, openPdf }) {
   );
 }
 
+const SUBMENU_EDGE_GAP = 12;
+
+/**
+ * Sub-menus open downward beside their item. Near the bottom of a long
+ * dropdown (About Us > Institute) that runs off the screen, so measure first:
+ * open upward when there's more room above, flip left near the right edge,
+ * and cap the height with scrolling when neither direction fits.
+ */
+function placeSubmenu(itemEl) {
+  if (typeof window === "undefined" || !itemEl) return;
+  const submenu = itemEl.querySelector(":scope > .appearance-submenu");
+  if (!submenu) return;
+
+  submenu.classList.remove("opens-up", "opens-left", "is-capped");
+  submenu.style.removeProperty("--appearance-submenu-max-height");
+
+  const item = itemEl.getBoundingClientRect();
+  const viewportHeight = window.innerHeight;
+  const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+  const height = submenu.scrollHeight;
+  const width = submenu.offsetWidth;
+
+  // Matches the CSS: top: -8px when opening down, bottom: -8px when opening up.
+  const spaceBelow = viewportHeight - (item.top - 8) - SUBMENU_EDGE_GAP;
+  const spaceAbove = item.bottom + 8 - SUBMENU_EDGE_GAP;
+  let space = spaceBelow;
+  if (height > spaceBelow && spaceAbove > spaceBelow) {
+    submenu.classList.add("opens-up");
+    space = spaceAbove;
+  }
+  // A scrolling box would clip a deeper sub-menu, so only cap the last level.
+  if (height > space && !submenu.querySelector(".appearance-submenu")) {
+    submenu.style.setProperty(
+      "--appearance-submenu-max-height",
+      `${Math.max(120, Math.floor(space))}px`,
+    );
+    submenu.classList.add("is-capped");
+  }
+
+  if (
+    item.right + 8 + width > viewportWidth - SUBMENU_EDGE_GAP &&
+    item.left - 8 - width >= SUBMENU_EDGE_GAP
+  ) {
+    submenu.classList.add("opens-left");
+  }
+}
+
 function DesktopDropdownItem({ item, openPdf }) {
   const hasChildren = item.children.length > 0;
   const target = item.opensPdfModal ? "modal" : item.openInNewTab ? "_blank" : undefined;
   return (
-    <div className={`appearance-dropdown-item${hasChildren ? " has-children" : ""}`}>
+    <div
+      className={`appearance-dropdown-item${hasChildren ? " has-children" : ""}`}
+      onMouseEnter={hasChildren ? (event) => placeSubmenu(event.currentTarget) : undefined}
+      onFocus={
+        hasChildren
+          ? (event) => {
+              // Only when focus arrives from outside, so tabbing through a
+              // scrolled sub-menu doesn't reset it.
+              if (event.currentTarget.contains(event.relatedTarget)) return;
+              placeSubmenu(event.currentTarget);
+            }
+          : undefined
+      }
+    >
       <a
         href={item.url}
         target={target}
@@ -154,7 +218,7 @@ function DesktopDropdownItem({ item, openPdf }) {
         {hasChildren ? <span aria-hidden="true">›</span> : null}
       </a>
       {hasChildren ? (
-        <div className="appearance-submenu">
+        <div className="appearance-submenu" data-lenis-prevent>
           {item.children.map((child, index) => (
             <DesktopDropdownItem
               key={`${child.label}-${index}`}
@@ -332,7 +396,7 @@ export default function AppearanceHeader(props) {
       setScrolled(window.scrollY >= 10);
       setStuck(headerEl.getBoundingClientRect().top <= 0);
 
-      const isMobile = window.matchMedia("(max-width: 1199px)").matches;
+      const isMobile = window.matchMedia(MOBILE_HEADER_MEDIA_QUERY).matches;
       const activeHeader = isMobile
         ? headerEl.querySelector(".current-mobile .site-header-shell")
         : headerEl.querySelector(".appearance-nav");
@@ -341,10 +405,13 @@ export default function AppearanceHeader(props) {
       const headerHeight = Math.max(0, Math.ceil(activeHeader.offsetHeight));
       if (headerHeight > 0) {
         writeVar("--appearance-header-height", `${headerHeight}px`);
+        // Where the header ends at the top of the page. This used to be the
+        // header's live bottom edge, which shrank by the ribbon height as the
+        // ribbon scrolled away, so everything sized from it (slider height,
+        // page top padding) grew or moved during scrolling and on a reload
+        // that restored the scroll position.
+        writeVar("--appearance-header-offset", `${ribbonHeight + headerHeight}px`);
       }
-
-      const offset = Math.max(0, Math.ceil(activeHeader.getBoundingClientRect().bottom));
-      writeVar("--appearance-header-offset", `${offset}px`);
     };
 
     // Scroll events can outnumber frames, and this reads layout.
@@ -694,6 +761,9 @@ export default function AppearanceHeader(props) {
         .appearance-header .appearance-dropdown-item > a:hover, .appearance-header .appearance-dropdown-item > a:focus-visible { color: var(--appearance-donate-bg, #A82D2D) !important; -webkit-text-fill-color: var(--appearance-donate-bg, #A82D2D) !important; background: var(--appearance-volunteer-bg, #FDF1F1); }
         .appearance-header .appearance-submenu { position: absolute; top: -8px; left: calc(100% + 8px); min-width: 240px; padding: 8px; display: flex; flex-direction: column; background: var(--appearance-nav-background); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.12); opacity: 0; visibility: hidden; transform: translateX(8px); transition: opacity .2s, transform .2s, visibility .2s; }
         .appearance-header .appearance-dropdown-item:hover > .appearance-submenu, .appearance-header .appearance-dropdown-item:focus-within > .appearance-submenu { opacity: 1; visibility: visible; transform: translateX(0); }
+        .appearance-header .appearance-submenu.opens-up { top: auto; bottom: -8px; }
+        .appearance-header .appearance-submenu.opens-left { left: auto; right: calc(100% + 8px); transform: translateX(-8px); }
+        .appearance-header .appearance-submenu.is-capped { max-height: var(--appearance-submenu-max-height, calc(100vh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
         .appearance-header .appearance-actions { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
         .appearance-header .appearance-actions a:not(.appearance-search), .appearance-header .appearance-actions button:not(.appearance-search) { position: relative; display: inline-flex; align-items: center; min-height: 46px; padding: 0 52px 0 22px; border-radius: 999px; font-size: 15px; font-weight: 600; line-height: 1.2; text-decoration: none !important; white-space: nowrap; transition: transform .25s, background .25s, color .25s, box-shadow .25s; border: none; cursor: pointer; font-family: inherit; }
         .appearance-header .appearance-actions button.appearance-search,
@@ -739,12 +809,14 @@ export default function AppearanceHeader(props) {
         .appearance-header .appearance-search-result-meta { display: block; margin-top: 4px; color: rgba(42,40,62,.65); -webkit-text-fill-color: rgba(42,40,62,.65); font-size: 13px; }
         .appearance-header .appearance-search-view-all { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; padding: 12px 14px; background: rgba(168,45,45,.06); border: 1px solid rgba(168,45,45,.16); border-radius: 12px; color: #a82d2d !important; -webkit-text-fill-color: #a82d2d !important; font-size: 14px; font-weight: 600; text-decoration: none !important; transition: background .2s, transform .2s; cursor: pointer; }
         .appearance-header .appearance-search-view-all:hover { background: rgba(168,45,45,.12); transform: translateY(-1px); }
-        @media (max-width: 1199px) {
+        @media (max-width: ${MOBILE_HEADER_MAX_WIDTH}px) {
           .appearance-header .appearance-desktop { display: none; }
           .appearance-header .current-mobile { display: block; }
           /* Scrolls with the page until it reaches the top, then locks there. The browser moves it on its own scrolling thread, so it can't lag behind a finger the way a JS-positioned header does. */
           .appearance-header .current-mobile .site-header-shell { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; background: var(--appearance-nav-background) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border-bottom: 1px solid rgba(0,0,0,.06) !important; padding: 0 !important; transition: background .35s, box-shadow .35s, border-color .35s !important; }
           .appearance-header.is-stuck .current-mobile .site-header-shell { position: fixed !important; }
+          /* A reload can restore a scrolled page before React runs. app/layout.js marks <html> once the header reaches the top so it is fixed in place, not left at the top of the page off screen. */
+          html[data-header-stuck] .appearance-header:not(.is-preview) .current-mobile .site-header-shell { position: fixed !important; }
           .appearance-header.is-scrolled .current-mobile .site-header-shell { background: var(--appearance-nav-background-scrolled) !important; border-bottom-color: transparent !important; box-shadow: 0 2px 16px rgba(0,0,0,.08) !important; }
           .appearance-header.is-preview .current-mobile .site-header-shell { position: relative !important; top: auto !important; padding-top: 0 !important; padding-bottom: 0 !important; }
           .appearance-header .current-mobile .site-header-content { padding-top: 0 !important; padding-bottom: 0 !important; }
@@ -762,6 +834,10 @@ export default function AppearanceHeader(props) {
           .appearance-header .current-mobile .site-header-mobile-volunteer .site-header-mobile-quick-action-icon { color: var(--appearance-responsive-volunteer-icon, #A82D2D) !important; background-color: var(--appearance-responsive-volunteer-icon, #A82D2D) !important; }
           .appearance-header .current-mobile .site-header-mobile-donate .site-header-mobile-quick-action-icon { color: var(--appearance-responsive-donate-icon, #fff) !important; background-color: var(--appearance-responsive-donate-icon, #fff) !important; }
           .appearance-header .current-mobile .site-header-mobile-quick-action img { display: none !important; }
+          /* Donate is a text pill; Volunteer stays a round icon. */
+          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { width: auto !important; flex: 0 0 auto !important; padding: 0 16px !important; border-radius: 999px !important; color: var(--appearance-responsive-donate-icon, #fff) !important; -webkit-text-fill-color: var(--appearance-responsive-donate-icon, #fff) !important; }
+          .appearance-header .current-mobile .site-header-mobile-donate .site-header-mobile-quick-action-icon { display: none !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action-label { display: inline-block; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap; }
           .appearance-header .current-mobile .site-header-mobile-quick-action:hover { border-color: var(--appearance-responsive-button-border, #A82D2D) !important; transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,.08) !important; }
           .appearance-header .current-mobile .site-header-search,
           .appearance-header .current-mobile .site-header-volunteer { display: none !important; }
@@ -785,8 +861,16 @@ export default function AppearanceHeader(props) {
           .appearance-header .current-mobile .site-header-mobile-quick-action { width: 38px !important; height: 38px !important; flex: 0 0 38px !important; }
           .appearance-header .current-mobile .site-header-mobile-quick-action-icon { width: 17px !important; height: 17px !important; flex: 0 0 17px !important; }
           .appearance-header .current-mobile .site-header-hamburger { width: 38px !important; height: 38px !important; flex: 0 0 38px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { padding: 0 12px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action-label { font-size: 13px; }
         }
-        @media (min-width: 1200px) {
+        /* 360px phones: leave room for the Donate text next to the logo. */
+        @media (max-width: 400px) {
+          .appearance-header .current-mobile .site-header-logo img { max-width: 124px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { padding: 0 10px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action-label { font-size: 12px; }
+        }
+        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) {
           .appearance-header .appearance-desktop { display: block; }
           .appearance-header .current-mobile { display: none; }
           .appearance-header .current-mobile .site-header-mobile-quick-actions { display: none !important; }

@@ -24,6 +24,7 @@ function EventsSliderEditForm(
   const [themeColorOptions, setThemeColorOptions] = useState(themeColorOptionsProp);
   const themeFetchedForColorsRef = useRef(false);
   const isPageBlock = source === "page";
+  const layout = Form.useWatch("eventsSliderLayout", form);
 
   useEffect(() => {
     if (themeColorOptionsProp?.length > 0) setThemeColorOptions(themeColorOptionsProp);
@@ -37,6 +38,8 @@ function EventsSliderEditForm(
       eventsSliderSubTitleEnabled: data?.eventsSliderSubTitleEnabled !== false,
       eventsSliderLimit: data?.eventsSliderLimit != null ? Number(data.eventsSliderLimit) : 8,
       eventsSliderSort: data?.eventsSliderSort === "recent" ? "recent" : "upcoming",
+      eventsSliderLayout: data?.eventsSliderLayout === "grid" ? "grid" : "slider",
+      eventsSliderGridColumns: [2, 3, 4].includes(Number(data?.eventsSliderGridColumns)) ? Number(data.eventsSliderGridColumns) : 3,
       eventsSliderSubTitleColorKey: data?.eventsSliderSubTitleColorKey != null ? String(data.eventsSliderSubTitleColorKey).trim() : "",
       eventsSliderMainTitleColorKey: data?.eventsSliderMainTitleColorKey != null ? String(data.eventsSliderMainTitleColorKey).trim() : "",
       eventsSliderDateColorKey: data?.eventsSliderDateColorKey != null ? String(data.eventsSliderDateColorKey).trim() : "",
@@ -104,6 +107,8 @@ function EventsSliderEditForm(
         eventsSliderSubTitleEnabled: values.eventsSliderSubTitleEnabled !== false,
         eventsSliderLimit: values.eventsSliderLimit ?? 8,
         eventsSliderSort: values.eventsSliderSort === "recent" ? "recent" : "upcoming",
+        eventsSliderLayout: values.eventsSliderLayout === "grid" ? "grid" : "slider",
+        eventsSliderGridColumns: [2, 3, 4].includes(Number(values.eventsSliderGridColumns)) ? Number(values.eventsSliderGridColumns) : 3,
         eventsSliderSubTitleColorKey: values.eventsSliderSubTitleColorKey ?? "",
         eventsSliderMainTitleColorKey: values.eventsSliderMainTitleColorKey ?? "",
         eventsSliderDateColorKey: values.eventsSliderDateColorKey ?? "",
@@ -172,10 +177,37 @@ function EventsSliderEditForm(
           },
           {
             key: "slider-settings",
-            label: "Slider Settings",
+            label: "Layout & Slider Settings",
             children: (
               <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-                <Form.Item name="eventsSliderLimit" label="Number of slides" rules={[{ required: true }]}>
+                <Form.Item
+                  name="eventsSliderLayout"
+                  label="Layout"
+                  extra="Slider shows one event at a time. Grid shows all events as cards, like the Events section."
+                >
+                  <Select
+                    options={[
+                      { value: "slider", label: "Slider (one event at a time)" },
+                      { value: "grid", label: "Grid (cards)" },
+                    ]}
+                  />
+                </Form.Item>
+                {layout === "grid" ? (
+                  <Form.Item
+                    name="eventsSliderGridColumns"
+                    label="Cards per row on wide screens"
+                    extra="Tablets show 2 per row and phones show 1."
+                  >
+                    <Select
+                      options={[
+                        { value: 2, label: "2" },
+                        { value: 3, label: "3" },
+                        { value: 4, label: "4" },
+                      ]}
+                    />
+                  </Form.Item>
+                ) : null}
+                <Form.Item name="eventsSliderLimit" label="Number of events" rules={[{ required: true }]}>
                   <InputNumber min={1} max={20} style={{ width: "100%" }} />
                 </Form.Item>
                 <Form.Item name="eventsSliderSort" label="Event order" rules={[{ required: true }]}>
@@ -186,6 +218,8 @@ function EventsSliderEditForm(
                     ]}
                   />
                 </Form.Item>
+                {/* Slider-only settings stay mounted (values kept) but are hidden in grid layout. */}
+                <div style={{ display: layout === "grid" ? "none" : "flex", flexDirection: "column", gap: 24 }}>
                 <SwitchSettingsCard items={[
                   { name: "eventsSliderAutoplay", label: "Autoplay", tooltip: "Auto-advance to next slide" },
                   { name: "eventsSliderShowArrows", label: "Show arrows", tooltip: "Show prev/next navigation arrows" },
@@ -217,6 +251,7 @@ function EventsSliderEditForm(
                     </List.Item>
                   )}
                 />
+                </div>
               </div>
             ),
           },

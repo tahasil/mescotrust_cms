@@ -15,6 +15,7 @@ import {
   List,
   Typography,
   Divider,
+  Tooltip,
 } from "antd";
 import {
   MenuFoldOutlined,
@@ -61,11 +62,13 @@ import {
   SolutionOutlined,
   QuestionCircleOutlined,
   ReadOutlined,
+  IdcardOutlined,
 } from "@ant-design/icons";
 import { signOut } from "next-auth/react";
 import { roleLabelFromKey } from "@/lib/rbac/constants";
 import { canAccessMenu } from "@/lib/rbac/clientPermissions";
 import { AdminAuthProvider } from "@/components/admin/AdminAuthContext";
+import AdminGlobalSearch from "@/components/admin/search/AdminGlobalSearch";
 import {
   ADMIN_LOADING_STYLE,
   AdminLoadingSpinner,
@@ -320,6 +323,15 @@ const baseMenuItems = [
         ),
       },
     ],
+  },
+  {
+    key: "/admin/alumni",
+    icon: <IdcardOutlined />,
+    label: (
+      <Link href="/admin/alumni" style={linkStyle}>
+        Alumni
+      </Link>
+    ),
   },
   {
     key: "/admin/media",
@@ -1670,19 +1682,22 @@ export default function AdminLayoutClient({
             logoDisplay
           )}
           {isMobile && (
-            <Button
-              type="text"
-              icon={<CloseOutlined />}
-              onClick={() => setMobileOpen(false)}
-              style={{
-                position: "absolute",
-                right: 4,
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: at.adminSidebarText,
-                fontSize: 16,
-              }}
-            />
+            <Tooltip title="Close menu" placement="bottom">
+              <Button
+                type="text"
+                aria-label="Close menu"
+                icon={<CloseOutlined />}
+                onClick={() => setMobileOpen(false)}
+                style={{
+                  position: "absolute",
+                  right: 4,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: at.adminSidebarText,
+                  fontSize: 16,
+                }}
+              />
+            </Tooltip>
           )}
         </div>
         <div className="admin-sidebar-menu-wrap">
@@ -1732,8 +1747,29 @@ export default function AdminLayoutClient({
             transition: "left 0.2s ease",
           }}
         >
+          <Tooltip
+            title={
+              isMobile
+                ? mobileOpen
+                  ? "Close menu"
+                  : "Open menu"
+                : collapsed
+                  ? "Show sidebar"
+                  : "Hide sidebar"
+            }
+            placement="bottomLeft"
+          >
           <Button
             type="text"
+            aria-label={
+              isMobile
+                ? mobileOpen
+                  ? "Close menu"
+                  : "Open menu"
+                : collapsed
+                  ? "Show sidebar"
+                  : "Hide sidebar"
+            }
             icon={
               isMobile ? (
                 mobileOpen ? (
@@ -1748,9 +1784,15 @@ export default function AdminLayoutClient({
               )
             }
             onClick={toggleSidebar}
-            style={{ fontSize: 18, color: at.adminTextColor }}
+            style={{ fontSize: 18, color: at.adminTextColor, flexShrink: 0 }}
           />
-          <Space size="middle" style={{ marginLeft: "auto" }}>
+          </Tooltip>
+          <Space size={isMobile ? "small" : "middle"} style={{ marginLeft: "auto" }}>
+            <AdminGlobalSearch
+              compact={isMobile}
+              textColor={at.adminTextColor}
+              borderColor={at.adminBorderColor}
+            />
             {roleLabel ? (
               <Typography.Text
                 style={{
@@ -1779,15 +1821,18 @@ export default function AdminLayoutClient({
               }}
             >
               <Badge count={notifications.length} size="small" offset={[-2, 2]}>
-                <Button
-                  type="text"
-                  className={bellShake ? "bell-shake" : ""}
-                  icon={
-                    <BellOutlined
-                      style={{ fontSize: 18, color: at.adminTextColor }}
-                    />
-                  }
-                />
+                <Tooltip title={notifOpen ? "" : "Notifications"}>
+                  <Button
+                    type="text"
+                    aria-label="Notifications"
+                    className={bellShake ? "bell-shake" : ""}
+                    icon={
+                      <BellOutlined
+                        style={{ fontSize: 18, color: at.adminTextColor }}
+                      />
+                    }
+                  />
+                </Tooltip>
               </Badge>
             </Popover>
             <Dropdown menu={userMenu} placement="bottomRight">

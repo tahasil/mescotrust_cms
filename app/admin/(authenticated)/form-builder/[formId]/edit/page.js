@@ -20,6 +20,7 @@ import {
   Space,
   Spin,
   Switch,
+  Tooltip,
   Typography,
   message,
 } from "antd";
@@ -883,20 +884,21 @@ export default function FormBuilderEditorPage() {
       title={(
         <Space size={10} wrap>
           <Link href="/admin/form-builder">
-            <Button icon={<ArrowLeftOutlined />} aria-label="Back" title="Back" />
+            <Tooltip title="Back"><Button icon={<ArrowLeftOutlined />} aria-label="Back" /></Tooltip>
           </Link>
           <Typography.Text strong>{normalizeOptionValue(formName) || "Form"}</Typography.Text>
         </Space>
       )}
       extra={(
         <Space wrap>
-          <Button
-            icon={<CopyOutlined />}
-            onClick={copyShortcode}
-            disabled={!formMeta.shortcode}
-            aria-label="Copy shortcode"
-            title="Copy shortcode"
-          />
+          <Tooltip title="Copy shortcode">
+            <Button
+              icon={<CopyOutlined />}
+              onClick={copyShortcode}
+              disabled={!formMeta.shortcode}
+              aria-label="Copy shortcode"
+            />
+          </Tooltip>
           <Button icon={<EyeOutlined />} onClick={() => setPreviewOpen(true)}>
             Preview
           </Button>
@@ -960,12 +962,15 @@ export default function FormBuilderEditorPage() {
                   size="small"
                   title={(
                     <Space wrap>
-                      <Button
-                        size="small"
-                        icon={<DragOutlined />}
-                        {...attributes}
-                        {...listeners}
-                      />
+                      <Tooltip title="Drag to reorder section">
+                        <Button
+                          size="small"
+                          icon={<DragOutlined />}
+                          {...attributes}
+                          {...listeners}
+                          aria-label="Drag to reorder section"
+                        />
+                      </Tooltip>
                       <Typography.Text strong>Section {sectionIndex + 1}</Typography.Text>
                       <Input
                         style={{ width: 300 }}
@@ -986,18 +991,24 @@ export default function FormBuilderEditorPage() {
                   )}
                   extra={(
                     <Space>
-                      <Button
-                        size="small"
-                        icon={<UpOutlined />}
-                        onClick={() => moveSection(section.sectionId, "up")}
-                        disabled={sectionIndex === 0}
-                      />
-                      <Button
-                        size="small"
-                        icon={<DownOutlined />}
-                        onClick={() => moveSection(section.sectionId, "down")}
-                        disabled={sectionIndex === sortedSections.length - 1}
-                      />
+                      <Tooltip title="Move section up">
+                        <Button
+                          size="small"
+                          icon={<UpOutlined />}
+                          onClick={() => moveSection(section.sectionId, "up")}
+                          disabled={sectionIndex === 0}
+                          aria-label="Move section up"
+                        />
+                      </Tooltip>
+                      <Tooltip title="Move section down">
+                        <Button
+                          size="small"
+                          icon={<DownOutlined />}
+                          onClick={() => moveSection(section.sectionId, "down")}
+                          disabled={sectionIndex === sortedSections.length - 1}
+                          aria-label="Move section down"
+                        />
+                      </Tooltip>
                       <Popconfirm
                         title="Delete this section?"
                         description="All questions in this section will be removed."
@@ -1005,12 +1016,15 @@ export default function FormBuilderEditorPage() {
                         onConfirm={() => deleteSection(section.sectionId)}
                         disabled={sortedSections.length <= 1}
                       >
-                        <Button
-                          size="small"
-                          danger
-                          icon={<DeleteOutlined />}
-                          disabled={sortedSections.length <= 1}
-                        />
+                        <Tooltip title="Delete section">
+                          <Button
+                            size="small"
+                            danger
+                            icon={<DeleteOutlined />}
+                            disabled={sortedSections.length <= 1}
+                            aria-label="Delete section"
+                          />
+                        </Tooltip>
                       </Popconfirm>
                     </Space>
                   )}
@@ -1045,12 +1059,15 @@ export default function FormBuilderEditorPage() {
                               title={question.label || "Untitled question"}
                               extra={(
                                 <Space>
-                                  <Button
-                                    size="small"
-                                    icon={<DragOutlined />}
-                                    {...attributes}
-                                    {...listeners}
-                                  />
+                                  <Tooltip title="Drag to reorder question">
+                                    <Button
+                                      size="small"
+                                      icon={<DragOutlined />}
+                                      {...attributes}
+                                      {...listeners}
+                                      aria-label="Drag to reorder question"
+                                    />
+                                  </Tooltip>
                                   <Select
                                     size="small"
                                     value={normalizeSpan(question.span, 4)}
@@ -1061,16 +1078,22 @@ export default function FormBuilderEditorPage() {
                                       updateQuestion(question.fieldKey, { span: normalizeSpan(value, 4) })
                                     }
                                   />
-                                  <Button
-                                    size="small"
-                                    icon={<UpOutlined />}
-                                    onClick={() => moveQuestion(question.fieldKey, "up")}
-                                  />
-                                  <Button
-                                    size="small"
-                                    icon={<DownOutlined />}
-                                    onClick={() => moveQuestion(question.fieldKey, "down")}
-                                  />
+                                  <Tooltip title="Move question up">
+                                    <Button
+                                      size="small"
+                                      icon={<UpOutlined />}
+                                      onClick={() => moveQuestion(question.fieldKey, "up")}
+                                      aria-label="Move question up"
+                                    />
+                                  </Tooltip>
+                                  <Tooltip title="Move question down">
+                                    <Button
+                                      size="small"
+                                      icon={<DownOutlined />}
+                                      onClick={() => moveQuestion(question.fieldKey, "down")}
+                                      aria-label="Move question down"
+                                    />
+                                  </Tooltip>
                                   <Button
                                     size="small"
                                     onClick={() => duplicateQuestion(question.fieldKey)}
@@ -1082,7 +1105,7 @@ export default function FormBuilderEditorPage() {
                                     okType="danger"
                                     onConfirm={() => deleteQuestion(question.fieldKey)}
                                   >
-                                    <Button size="small" danger icon={<DeleteOutlined />} />
+                                    <Tooltip title="Delete question"><Button size="small" danger icon={<DeleteOutlined />} aria-label="Delete question" /></Tooltip>
                                   </Popconfirm>
                                 </Space>
                               )}

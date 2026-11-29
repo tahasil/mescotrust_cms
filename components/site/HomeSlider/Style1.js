@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { PageContainer } from "@/styles/Theme";
+import { slideHasContent, slideOverlayOpacity } from "./overlay";
 
 const ArrowIcon = () => (
   <svg viewBox="0 0 18 18" width="16" height="16" aria-hidden="true">
@@ -30,7 +31,8 @@ export default function Style1Slide({
   const isVideo = slide.mediaType === "video" && Boolean(slide.videoUrl || slide.verticalVideoUrl);
   const videoUrl = String(slide.videoUrl || "").trim();
   const verticalVideoUrl = String(slide.verticalVideoUrl || "").trim();
-  const overlayOpacity = Math.min(100, Math.max(0, Number(slide.overlayOpacity) || 100)) / 100;
+  const overlayOpacity = slideOverlayOpacity(slide);
+  const isBare = !slideHasContent(slide);
   const videoRef = useRef(null);
 
   const [isMobile, setIsMobile] = useState(false);
@@ -76,7 +78,7 @@ export default function Style1Slide({
 
   return (
     <article
-      className={`home-slider-slide is-style1 is-style-1${isActive ? " is-active" : ""}${wasActive ? " was-active" : ""}${isInitial ? " is-initial" : ""}${isVideo ? " is-video-slide" : " is-image-slide"}`}
+      className={`home-slider-slide is-style1 is-style-1${isActive ? " is-active" : ""}${wasActive ? " was-active" : ""}${isInitial ? " is-initial" : ""}${isVideo ? " is-video-slide" : " is-image-slide"}${isBare ? " is-bare" : ""}`}
       aria-hidden={!isActive}
     >
       {isVideo ? (
@@ -122,7 +124,7 @@ export default function Style1Slide({
         </picture>
       )}
 
-      {!isVideo && (
+      {!isVideo && overlayOpacity > 0 && (
         <div className="home-slider-scrim" style={{ opacity: overlayOpacity }} />
       )}
 

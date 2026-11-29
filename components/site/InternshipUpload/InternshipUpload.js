@@ -26,6 +26,7 @@ import {
   getSubtitleAlignStyles,
 } from "@/components/site/titleUtils";
 import { isValidEmail, isValidPhone, normalizeText } from "@/lib/formValidation";
+import { resolveFormRoles } from "@/lib/careers/openings";
 
 const InternshipSelectDropdownStyles = createGlobalStyle`
   .internship-upload-dropdown.ant-select-dropdown {
@@ -423,9 +424,21 @@ export default function InternshipUpload(props = {}) {
   const buttonTextColor = buttonTextColorKey ? getColor(buttonTextColorKey) : "#ffffff";
 
   /* -- Roles calculation -- */
-  const rawRoles = props?.[PREFIX + "Roles"] ?? props?.roles ?? props?.openings;
+  // T3-10: when this page has a Careers section, its internship cards are the
+  // one list of internship openings, so the dropdown offers exactly those.
+  // The roles saved on this section are only used without a Careers section.
+  const savedRoles = props?.[PREFIX + "Roles"] ?? props?.roles ?? props?.openings;
+  const pageOpenings = props?.pageOpenings;
+  const rolesFromCareersSection = Boolean(pageOpenings?.hasCareersSection);
+  const rawRoles = useMemo(
+    () =>
+      rolesFromCareersSection
+        ? resolveFormRoles(pageOpenings, "internship", savedRoles).roles
+        : savedRoles,
+    [rolesFromCareersSection, pageOpenings, savedRoles]
+  );
   const roleOptions = useMemo(() => {
-    let candidateRoles = DEFAULT_ROLES;
+    let candidateRoles = rolesFromCareersSection ? [] : DEFAULT_ROLES;
     if (Array.isArray(rawRoles) && rawRoles.length > 0) {
       candidateRoles = rawRoles;
     } else if (typeof rawRoles === "string" && rawRoles.trim()) {
@@ -446,7 +459,7 @@ export default function InternshipUpload(props = {}) {
     }
     list.push({ label: "Other", value: "Other" });
     return list;
-  }, [rawRoles]);
+  }, [rawRoles, rolesFromCareersSection]);
 
   /* -- Field visibility toggles -- */
   const showSkills = props?.[PREFIX + "ShowSkills"] !== false;

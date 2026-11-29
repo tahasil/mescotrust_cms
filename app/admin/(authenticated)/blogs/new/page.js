@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { Button, Form, Input, Select, Space, Switch, message, Spin, Row, Col, Card } from "antd";
+import { useState, useEffect, useCallback } from "react";
+import { Button, Form, Input, Select, Space, Switch, message, Spin, Row, Col, Card, Tooltip } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { ThemeAdminCard } from "@/styles/Theme";
+import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/components/admin/forms/SeoFields";
+import { useSaveFeedback } from "@/components/admin/forms/saveFeedback";
+import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
 
 const DESKTOP_REQUIRED_WIDTH = 1200;
 const DESKTOP_REQUIRED_HEIGHT = 1000;
@@ -64,7 +67,6 @@ import { useAdminAuth } from "@/components/admin/AdminAuthContext";
 import { Tag } from "antd";
 
 export default function AdminBlogNewPage() {
-  const router = useRouter();
   const auth = useAdminAuth();
   const normalizedRole = String(auth?.roleKey || auth?.role || "").trim().toLowerCase();
   const isAdmin = normalizedRole === "admin" || normalizedRole === "super_admin";
@@ -74,6 +76,10 @@ export default function AdminBlogNewPage() {
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
   const status = Form.useWatch("status", form);
+  const [dirty, setDirty] = useState(false);
+  const markDirty = useCallback(() => setDirty(true), []);
+  const guard = useUnsavedChangesGuard(dirty);
+  const feedback = useSaveFeedback({ form });
 
   useEffect(() => {
     (async () => {
@@ -89,6 +95,7 @@ export default function AdminBlogNewPage() {
 
   const onFinish = async (values) => {
     setSaving(true);
+    feedback.clear();
     try {
       const res = await fetch("/api/admin/blogs", {
         method: "POST",
@@ -106,13 +113,15 @@ export default function AdminBlogNewPage() {
           },
         }),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        message.error(data.error || "Create failed");
+        await feedback.failFromResponse(res, "Could not create the post");
         return;
       }
+      const data = await res.json().catch(() => ({}));
       message.success("Post created");
-      router.push(`/admin/blogs/${data._id}`);
+      guard.leave(data?._id ? `/admin/blogs/${data._id}` : "/admin/blogs");
+    } catch (err) {
+      feedback.failFromException(err, "Could not create the post");
     } finally {
       setSaving(false);
     }
@@ -125,7 +134,9 @@ export default function AdminBlogNewPage() {
       title={
         <>
           <Link href="/admin/blogs" style={{ marginRight: 8 }}>
-            <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Back to blogs" />
+            <Tooltip title="Back to blogs">
+              <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Back to blogs" />
+            </Tooltip>
           </Link>
           <span>Add post</span>
         </>
@@ -139,7 +150,10 @@ export default function AdminBlogNewPage() {
               checkedChildren="Published"
               unCheckedChildren="Draft"
               onChange={(checked) =>
-                form.setFieldValue("status", checked ? "published" : "draft")
+                {
+                  form.setFieldValue("status", checked ? "published" : "draft");
+                  markDirty();
+                }
               }
             />
           ) : (
@@ -148,16 +162,33 @@ export default function AdminBlogNewPage() {
         </Space>
       }
     >
-      <Form form={form} layout="vertical" size="large" onFinish={onFinish}>
+      {feedback.alert}
+      <Form
+        form={form}
+        layout="vertical"
+        size="large"
+        scrollToFirstError
+        onValuesChange={(changed) => {
+          if (Object.keys(changed).some((key) => key !== "content")) markDirty();
+        }}
+        onFinish={onFinish}
+        onFinishFailed={feedback.onFinishFailed}
+      >
         <Row gutter={[16, 16]}>
           <Form.Item name="status" hidden initialValue="draft">
             <Input />
           </Form.Item>
 
           <Col xs={24} sm={12} xl={6}>
-            <Form.Item name="title" label="Title" rules={[{ required: true }]}>
+            <Form.Item
+              name="title"
+              label="Title"
+              rules={[{ required: true, whitespace: true, message: "Please enter the post title" }]}
+            >
               <Input
                 placeholder="Post title"
+                showCount
+                maxLength={CONTENT_TITLE_MAX}
                 onChange={(e) => {
                   form.setFieldValue("slug", slugify(e.target.value));
                 }}
@@ -168,10 +199,10 @@ export default function AdminBlogNewPage() {
             <Form.Item
               name="slug"
               label="Slug"
-              rules={[{ required: true }]}
+              rules={[{ required: true, whitespace: true, message: "Please enter the slug" }]}
               extra="Auto-generated from title."
             >
-              <Input placeholder="post-slug" />
+              <Input placeholder="post-slug" maxLength={SLUG_MAX} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={6}>
@@ -189,31 +220,13 @@ export default function AdminBlogNewPage() {
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaTitle"
-              label="Meta title"
-              extra="Used for social sharing title (Facebook, X, LinkedIn, WhatsApp, Telegram, Email)."
-            >
-              <Input />
-            </Form.Item>
+            <MetaTitleField />
           </Col>
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaDescription"
-              label="Meta description"
-              extra="Used for social sharing description when available."
-            >
-              <Input.TextArea rows={2} />
-            </Form.Item>
+            <MetaDescriptionField rows={2} />
           </Col>
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaKeywords"
-              label="Meta keywords"
-              extra="Comma separated. Example: education, scholarship, ngo"
-            >
-              <Input />
-            </Form.Item>
+            <MetaKeywordsField />
           </Col>
 
           <Col span={24}>
@@ -223,7 +236,7 @@ export default function AdminBlogNewPage() {
                   <Input.TextArea rows={3} />
                 </Form.Item>
                 <Form.Item name="content" label="Description" style={{ marginBottom: 0 }}>
-                  <RichTextEditor />
+                  <RichTextEditor onUserEdit={markDirty} />
                 </Form.Item>
               </Col>
 

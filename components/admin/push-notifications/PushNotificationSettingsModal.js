@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import {
-  Drawer,
   Form,
   Input,
   Button,
+  Modal,
   Switch,
   Space,
   message,
@@ -76,22 +76,31 @@ export default function PushNotificationSettingsModal({ open, onClose }) {
   };
 
   return (
-    <Drawer
+    <Modal
       title="Notification Settings"
       open={open}
-      onClose={onClose}
-      width={560}
+      onCancel={onClose}
+      width={760}
+      style={{ top: 24 }}
+      styles={{
+        body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
+      }}
       destroyOnClose
-      extra={
-        <Button
-          type="primary"
-          icon={<SaveOutlined />}
-          loading={saving}
-          onClick={handleSave}
-          data-testid="save-card-settings-btn"
-        >
-          Save Settings
-        </Button>
+      footer={
+        <Space wrap style={{ justifyContent: "flex-end" }}>
+          <Button onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            type="primary"
+            icon={<SaveOutlined />}
+            loading={saving || loading}
+            onClick={handleSave}
+            data-testid="save-card-settings-btn"
+          >
+            Save Settings
+          </Button>
+        </Space>
       }
     >
       <Form
@@ -305,6 +314,6 @@ export default function PushNotificationSettingsModal({ open, onClose }) {
           )}
         </div>
       </Form>
-    </Drawer>
+    </Modal>
   );
 }

@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Input, Modal, Popconfirm, Space, Table, Tag, Typography, message } from "antd";
+import { Button, Input, Modal, Popconfirm, Space, Table, Tag, Tooltip, Typography, message } from "antd";
 import {
   CopyOutlined,
   DeleteOutlined,
   EditOutlined,
   FileDoneOutlined,
+  LinkOutlined,
   PlusOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
@@ -27,6 +28,15 @@ function getShortcodeSnippet(shortcode) {
   const value = String(shortcode || "").trim();
   if (!value) return "";
   return `[shortcode="${value}"]`;
+}
+
+// T1-11: every published form has its own public page at /forms/<formId>.
+function getPublicFormUrl(formId) {
+  const id = String(formId || "").trim();
+  if (!id) return "";
+  const configured = String(process.env.NEXT_PUBLIC_SITE_URL || "").trim().replace(/\/+$/, "");
+  const origin = configured || (typeof window !== "undefined" ? window.location.origin : "");
+  return `${origin}/forms/${encodeURIComponent(id)}`;
 }
 
 export default function FormBuilderListPage() {
@@ -156,23 +166,53 @@ export default function FormBuilderListPage() {
           return (
             <Space size={8}>
               <Typography.Text code>{shortCodeValue}</Typography.Text>
-              <Button
-                type="text"
-                size="small"
-                icon={<CopyOutlined />}
-                disabled={!snippet}
-                aria-label="Copy shortcode"
-                title="Copy shortcode"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(snippet);
-                    message.success("Shortcode copied");
-                  } catch {
-                    message.error("Copy failed");
-                  }
-                }}
-              />
+              <Tooltip title="Copy shortcode">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<CopyOutlined />}
+                  disabled={!snippet}
+                  aria-label="Copy shortcode"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(snippet);
+                      message.success("Shortcode copied");
+                    } catch {
+                      message.error("Copy failed");
+                    }
+                  }}
+                />
+              </Tooltip>
             </Space>
+          );
+        },
+      },
+      {
+        title: "Link",
+        key: "publicLink",
+        width: 120,
+        render: (_, record) => {
+          const isPublished = record?.status === "published";
+          const url = getPublicFormUrl(record?.formId);
+          return (
+            <Button
+              type="text"
+              size="small"
+              icon={<LinkOutlined />}
+              disabled={!url || !isPublished}
+              aria-label="Copy link"
+              title={isPublished ? "Copy the form's public link" : "Publish the form to get a link"}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  message.success("Link copied");
+                } catch {
+                  message.error("Copy failed");
+                }
+              }}
+            >
+              Copy link
+            </Button>
           );
         },
       },
@@ -212,14 +252,15 @@ export default function FormBuilderListPage() {
               okType="danger"
               onConfirm={() => onDelete(record.formId)}
             >
-              <Button
-                type="link"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label="Delete form"
-                title="Delete"
-              />
+              <Tooltip title="Delete form">
+                <Button
+                  type="link"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label="Delete form"
+                />
+              </Tooltip>
             </Popconfirm>
           </Space>
         ),

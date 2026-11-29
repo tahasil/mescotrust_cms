@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Button, Drawer, Spin, message } from "antd";
+import { Button, Drawer, Spin, Tooltip, message } from "antd";
 import {
   ArrowLeftOutlined,
   CheckOutlined,
@@ -299,7 +299,7 @@ export default function AppearanceEditor({ moduleKey }) {
     <ThemeAdminCard
       title={
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-          <Link href="/admin"><Button type="text" icon={<ArrowLeftOutlined />} aria-label="Back to dashboard" /></Link>
+          <Link href="/admin"><Tooltip title="Back to dashboard"><Button type="text" icon={<ArrowLeftOutlined />} aria-label="Back to dashboard" /></Tooltip></Link>
           {title}
         </span>
       }

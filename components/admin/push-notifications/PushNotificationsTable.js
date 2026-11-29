@@ -187,13 +187,16 @@ export default function PushNotificationsTable({
                   Send
                 </Button>
               </Popconfirm>
-              <Button
-                size="small"
-                icon={<EditOutlined />}
-                onClick={() => onEdit(record)}
-                disabled={isSending}
-                data-testid="table-edit-btn"
-              />
+              <Tooltip title="Edit draft">
+                <Button
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => onEdit(record)}
+                  disabled={isSending}
+                  aria-label="Edit draft"
+                  data-testid="table-edit-btn"
+                />
+              </Tooltip>
               <Popconfirm
                 title="Delete draft notification?"
                 onConfirm={() => onDelete(record)}
@@ -201,13 +204,16 @@ export default function PushNotificationsTable({
                 okType="danger"
                 cancelText="Cancel"
               >
-                <Button
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  loading={isDeleting}
-                  data-testid="table-delete-btn"
-                />
+                <Tooltip title="Delete draft">
+                  <Button
+                    size="small"
+                    danger
+                    icon={<DeleteOutlined />}
+                    loading={isDeleting}
+                    aria-label="Delete draft"
+                    data-testid="table-delete-btn"
+                  />
+                </Tooltip>
               </Popconfirm>
             </Space>
           );
@@ -228,6 +234,7 @@ export default function PushNotificationsTable({
                 size="small"
                 icon={<CopyOutlined />}
                 onClick={() => onCloneAsDraft(record)}
+                aria-label="Clone as new draft"
                 data-testid="table-clone-btn"
               />
             </Tooltip>
@@ -257,13 +264,16 @@ export default function PushNotificationsTable({
               okType="danger"
               cancelText="Cancel"
             >
-              <Button
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                loading={isDeleting}
-                data-testid="table-delete-btn"
-              />
+              <Tooltip title="Delete">
+                <Button
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  loading={isDeleting}
+                  aria-label="Delete notification"
+                  data-testid="table-delete-btn"
+                />
+              </Tooltip>
             </Popconfirm>
           </Space>
         );

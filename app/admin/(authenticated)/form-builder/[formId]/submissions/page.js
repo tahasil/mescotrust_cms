@@ -12,7 +12,6 @@ import {
   Empty,
   Input,
   Modal,
-  Popconfirm,
   Select,
   Space,
   Table,
@@ -23,7 +22,6 @@ import {
 } from "antd";
 import {
   ArrowLeftOutlined,
-  DeleteOutlined,
   DownloadOutlined,
   EyeOutlined,
   LockOutlined,
@@ -331,23 +329,6 @@ export default function FormSubmissionsPage() {
     [fetchList, formId, page, patchReadState],
   );
 
-  const deleteSubmission = useCallback(async (submissionId) => {
-    try {
-      const res = await fetch(
-        `/api/admin/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionId)}`,
-        { method: "DELETE" },
-      );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || "Failed to delete submission");
-      message.success("Submission deleted");
-      setDetailOpen(false);
-      setDetailItem(null);
-      fetchList(page);
-    } catch (err) {
-      message.error(err?.message || "Failed to delete submission");
-    }
-  }, [fetchList, formId, page]);
-
   const runExport = useCallback(
     async ({ type, columns, dateFrom: exportDateFrom, dateTo: exportDateTo }) => {
       if (!formId) return;
@@ -466,21 +447,11 @@ export default function FormSubmissionsPage() {
             <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => openDetail(row)}>
               View
             </Button>
-            <Popconfirm
-              title="Delete this submission?"
-              description="The record will be soft-deleted and removed from the default listing."
-              okText="Delete"
-              okType="danger"
-              onConfirm={() => deleteSubmission(row._id)}
-            >
-              <Button type="link" size="small" danger icon={<DeleteOutlined />} />
-            </Popconfirm>
           </Space>
         ),
       },
     ],
     [
-      deleteSubmission,
       fetchList,
       openDetail,
       page,
@@ -504,7 +475,7 @@ export default function FormSubmissionsPage() {
       title={
         <Space wrap>
           <Link href={`/admin/form-builder/${encodeURIComponent(formId)}/edit`}>
-            <Button icon={<ArrowLeftOutlined />} aria-label="Back" title="Back" />
+            <Tooltip title="Back"><Button icon={<ArrowLeftOutlined />} aria-label="Back" /></Tooltip>
           </Link>
           <Typography.Text strong>{formName || "Form"}</Typography.Text>
         </Space>
@@ -660,17 +631,6 @@ export default function FormSubmissionsPage() {
                   Mark as Read
                 </Button>
               ) : null}
-              <Popconfirm
-                title="Delete this submission?"
-                description="The record will be soft-deleted and removed from the default listing."
-                okText="Delete"
-                okType="danger"
-                onConfirm={() => deleteSubmission(detailItem._id)}
-              >
-                <Button danger icon={<DeleteOutlined />}>
-                  Delete
-                </Button>
-              </Popconfirm>
             </Space>
           </Space>
         )}

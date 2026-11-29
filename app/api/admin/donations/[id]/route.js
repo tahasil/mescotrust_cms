@@ -25,37 +25,16 @@ export async function GET(req, { params }) {
   }
 }
 
-export async function DELETE(req, { params }) {
+// Submission records are kept permanently (UAT ADM-05 / T3-17), so this
+// endpoint refuses to delete.
+export async function DELETE(req) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;
-
-  try {
-    const id = params.id;
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
-    }
-
-    await connectDB();
-    const now = new Date();
-    const donation = await DonateNowSubmission.findOneAndUpdate(
-      { _id: id, isDeleted: { $ne: true } },
-      {
-        $set: {
-          isDeleted: true,
-          deletedAt: now,
-          deletedBy: session.email || session.id || "",
-          updatedAt: now,
-        },
-      },
-      { new: true },
-    ).lean();
-
-    if (!donation) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({ deleted: true, softDeleted: true });
-  } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+  return NextResponse.json(
+    {
+      error: "Deleting a donation is not allowed. Submission records are kept permanently.",
+      code: "SUBMISSION_DELETE_DISABLED",
+    },
+    { status: 405, headers: { Allow: "GET" } },
+  );
 }

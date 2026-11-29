@@ -9,6 +9,7 @@ import {
 import { Collapse, Col, Form, Input, InputNumber, message, Row, Select, Spin } from "antd";
 import ManageSectionFields from "@/components/admin/ManageSectionFields";
 import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
+import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import SortableFormList from "@/components/admin/SortableFormList";
 import {

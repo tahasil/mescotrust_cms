@@ -294,9 +294,13 @@ export default function LatestImageGallery(inputProps) {
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // T3-11: "featured" shows photos starred Featured in Admin > Gallery;
+  // "latest" shows the newest photos from every album automatically.
+  const photoSource = props.latestImageGallerySource === "latest" ? "latest" : "featured";
+
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/public/latest-image-gallery", {
+    fetch(`/api/public/latest-image-gallery?source=${photoSource}`, {
       cache: "no-store",
       signal: controller.signal,
     })
@@ -307,7 +311,7 @@ export default function LatestImageGallery(inputProps) {
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, []);
+  }, [photoSource]);
 
   const rows = useMemo(
     () => ({ first: images.slice(0, 8), second: images.slice(8, 16) }),

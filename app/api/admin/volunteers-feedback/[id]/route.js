@@ -52,19 +52,16 @@ export async function PATCH(req, { params }) {
   }
 }
 
-export async function DELETE(req, { params }) {
+// Submission records are kept permanently (UAT ADM-05 / T3-17), so this
+// endpoint refuses to delete.
+export async function DELETE(req) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;
-
-  try {
-    const id = params?.id;
-    if (!mongoose.Types.ObjectId.isValid(id)) return invalidIdResponse();
-
-    await connectDB();
-    const doc = await VolunteersFeedbackSubmission.findByIdAndDelete(id);
-    if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    return NextResponse.json({ deleted: true });
-  } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+  return NextResponse.json(
+    {
+      error: "Deleting a feedback submission is not allowed. Submission records are kept permanently.",
+      code: "SUBMISSION_DELETE_DISABLED",
+    },
+    { status: 405, headers: { Allow: "GET, PATCH" } },
+  );
 }

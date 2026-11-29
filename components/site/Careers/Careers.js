@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { Row, Col } from "antd";
 import styled from "styled-components";
 import {
@@ -11,6 +12,10 @@ import {
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
+import { OPENING_KIND_INTERNSHIP, resolveOpeningKind, slugifyRole } from "@/lib/careers/openings";
+
+const DEFAULT_INTERNSHIPS_PATH = "/get-involved/internships";
+const DEFAULT_CAREERS_PATH = "/get-involved/careers";
 
 /* ── Helpers ── */
 function isExternalUrl(url) {
@@ -107,6 +112,18 @@ const JobInfo = styled.div`
     height: 16px;
     flex-shrink: 0;
   }
+  .job-badge {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.6;
+    letter-spacing: 0.02em;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
 `;
 
 const ApplyBtn = styled.a`
@@ -187,7 +204,65 @@ export default function Careers(props) {
   const btnTextColor = btnTextColorKey ? getColor(btnTextColorKey) : "#fff";
 
   /* ── Items ── */
-  const items = Array.isArray(props?.careersItems) ? props.careersItems : [];
+  // T3-10: each card is a Job or an Internship ("Opening type" in the editor).
+  // Untyped cards follow the page: on the Internships page they are internships
+  // (see lib/careers/openings.js). These cards are also the role list of the
+  // application form on the same page (NEW-03).
+  const pageOpenings = props?.pageOpenings;
+  const defaultKind = pageOpenings?.defaultKind;
+  const showInternshipOpenings = props?.careersShowInternshipOpenings === true;
+  const ownItems = useMemo(() => {
+    const list = Array.isArray(props?.careersItems) ? props.careersItems : [];
+    return list
+      .filter((item) => item && item.active !== false)
+      .map((item) => ({ ...item, kind: resolveOpeningKind(item, defaultKind) }));
+  }, [props?.careersItems, defaultKind]);
+
+  // Optionally pull the internship openings from the Internships page so they
+  // are kept in one place and listed here too, marked as internships.
+  const [pulledInternships, setPulledInternships] = useState({ path: "", openings: [] });
+  useEffect(() => {
+    if (!showInternshipOpenings) return undefined;
+    let cancelled = false;
+    fetch("/api/public/internship-upload/openings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setPulledInternships({
+          path: typeof data.path === "string" ? data.path : "",
+          openings: Array.isArray(data.openings) ? data.openings : [],
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showInternshipOpenings]);
+
+  const internshipsPath = pulledInternships.path || DEFAULT_INTERNSHIPS_PATH;
+  const items = useMemo(() => {
+    if (!showInternshipOpenings || pulledInternships.openings.length === 0) return ownItems;
+    const seen = new Set(
+      ownItems.map((item) => `${item.kind}:${(item?.title ?? "").toString().trim().toLowerCase()}`)
+    );
+    const extra = [];
+    for (const opening of pulledInternships.openings) {
+      const title = (opening?.title ?? "").toString().trim();
+      const key = `${OPENING_KIND_INTERNSHIP}:${title.toLowerCase()}`;
+      if (!title || seen.has(key)) continue;
+      seen.add(key);
+      extra.push({
+        title,
+        department: opening?.department || "",
+        location: opening?.location || "",
+        type: opening?.type || "",
+        applyUrl: "",
+        btnText: "Apply Now",
+        kind: OPENING_KIND_INTERNSHIP,
+      });
+    }
+    return [...ownItems, ...extra];
+  }, [ownItems, pulledInternships, showInternshipOpenings]);
 
   /* ── Section bg ── */
   const PREFIX = "careers";
@@ -363,6 +438,8 @@ export default function Careers(props) {
           const type = (item?.type ?? "").toString().trim();
           const applyUrl = (item?.applyUrl ?? "").toString().trim();
           const btnText = (item?.btnText ?? "Apply Now").toString().trim();
+          const isInternship = item.kind === OPENING_KIND_INTERNSHIP;
+          const formAnchor = isInternship ? "#internship-application-form" : "#careers-application-form";
           return (
             <JobCard className="career-job-card" key={idx}>
               <span className="fable-row-icon" aria-hidden="true">↗</span>
@@ -373,6 +450,14 @@ export default function Careers(props) {
                     style={jobTitleColor ? { color: jobTitleColor } : undefined}
                   >
                     {title}
+                    {isInternship && (
+                      <span
+                        className="job-badge career-internship-badge"
+                        style={{ border: `1px solid ${btnBgColor}`, color: btnBgColor }}
+                      >
+                        Internship
+                      </span>
+                    )}
                   </div>
                 )}
                 <div
@@ -471,13 +556,7 @@ export default function Careers(props) {
                 </div>
               </JobInfo>
               <ApplyBtn
-                href={
-                  isExternalUrl(applyUrl)
-                    ? applyUrl
-                    : typeof window !== "undefined" && window.location.pathname.toLowerCase().includes("internship")
-                      ? "#internship-application-form"
-                      : "#careers-application-form"
-                }
+                href={isExternalUrl(applyUrl) ? applyUrl : formAnchor}
                 target={isExternalUrl(applyUrl) ? "_blank" : undefined}
                 rel={isExternalUrl(applyUrl) ? "noopener noreferrer" : undefined}
                 style={{ background: btnBgColor, color: btnTextColor }}
@@ -485,27 +564,23 @@ export default function Careers(props) {
                   if (isExternalUrl(applyUrl)) return;
                   if (typeof window !== "undefined") {
                     e.preventDefault();
-                    let targetRole = applyUrl || title;
-                    if (targetRole.includes("role=")) {
-                      try {
-                        const q = targetRole.includes("?") ? targetRole.split("?")[1] : targetRole;
-                        const sp = new URLSearchParams(q);
-                        const r = sp.get("role");
-                        if (r) targetRole = r;
-                      } catch {}
+                    // The card title is the role in the form's list (NEW-03).
+                    const targetRole = title || applyUrl;
+
+                    if (isInternship) {
+                      window.dispatchEvent(
+                        new CustomEvent("internship-select-role", { detail: { role: targetRole, position: targetRole } })
+                      );
+                    } else {
+                      window.dispatchEvent(
+                        new CustomEvent("careers-select-role", { detail: { role: targetRole, position: targetRole } })
+                      );
                     }
 
-                    window.dispatchEvent(
-                      new CustomEvent("careers-select-role", { detail: { role: targetRole, position: targetRole } })
-                    );
-                    window.dispatchEvent(
-                      new CustomEvent("internship-select-role", { detail: { role: targetRole, position: targetRole } })
-                    );
-
-                    const isInternshipPage = window.location.pathname.toLowerCase().includes("internship");
-                    const formEl = isInternshipPage
-                      ? (document.getElementById("internship-application-form") || document.getElementById("careers-application-form"))
-                      : (document.getElementById("careers-application-form") || document.getElementById("internship-application-form"));
+                    const formEl = isInternship
+                      ? document.getElementById("internship-application-form")
+                      : document.getElementById("careers-application-form") ||
+                        (pageOpenings ? null : document.getElementById("internship-application-form"));
 
                     if (formEl) {
                       const yOffset = -90;
@@ -521,13 +596,10 @@ export default function Careers(props) {
                         }
                       }, 450);
                     } else {
-                      const cleanSlug = targetRole
-                        .toLowerCase()
-                        .replace(/[^a-z0-9]+/g, "-")
-                        .replace(/^-+|-+$/g, "");
-                      const targetPath = isInternshipPage
-                        ? `/get-involved/internships?role=${encodeURIComponent(cleanSlug)}#internship-application-form`
-                        : `/get-involved/careers?role=${encodeURIComponent(cleanSlug)}#careers-application-form`;
+                      const cleanSlug = slugifyRole(targetRole);
+                      const targetPath = isInternship
+                        ? `${internshipsPath}?role=${encodeURIComponent(cleanSlug)}#internship-application-form`
+                        : `${DEFAULT_CAREERS_PATH}?role=${encodeURIComponent(cleanSlug)}#careers-application-form`;
                       window.location.href = targetPath;
                     }
                   }

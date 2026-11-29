@@ -1,4 +1,5 @@
 import { scrubUnsafeUrls } from "@/lib/security/urlScrub";
+import { getPageOpeningContext } from "@/lib/careers/openings";
 import ParagraphBlock from "@/components/cms/blocks/Paragraph";
 import HeadingBlock from "@/components/cms/blocks/Heading";
 import ImageBlock from "@/components/cms/blocks/Image";
@@ -199,6 +200,9 @@ function UnavailableBlock({ baseComponent }) {
 // as `pageTitle`. Kept to a list so the extra prop never reaches components
 // that spread unknown props onto DOM elements.
 const PAGE_TITLE_AWARE_COMPONENTS = new Set(["InnerPageHero"]);
+// The Careers cards and the application forms on the same page share one list
+// of current openings (lib/careers/openings.js), passed as `pageOpenings`.
+const PAGE_OPENINGS_AWARE_COMPONENTS = new Set(["Careers", "CareersUpload", "InternshipUpload"]);
 
 export default function ComponentRenderer({
   layout,
@@ -209,6 +213,9 @@ export default function ComponentRenderer({
   if (!Array.isArray(layout) || layout.length === 0) return null;
 
   const sorted = [...layout].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const pageOpenings = sorted.some((block) => PAGE_OPENINGS_AWARE_COMPONENTS.has(block?.baseComponent))
+    ? getPageOpeningContext(sorted)
+    : null;
   const wrapperClass =
     wrapperContainer === "container-fluid"
       ? "cms-container-fluid"
@@ -310,6 +317,10 @@ export default function ComponentRenderer({
           pageTitle && PAGE_TITLE_AWARE_COMPONENTS.has(baseComponent)
             ? { pageTitle: String(pageTitle) }
             : {};
+        const pageOpeningsProp =
+          pageOpenings && PAGE_OPENINGS_AWARE_COMPONENTS.has(baseComponent)
+            ? { pageOpenings }
+            : {};
 
         const shortcodeRaw = String(allProps.shortcode || allProps.shortCode || "").toLowerCase();
         const isShortcodeFullBleed =
@@ -341,7 +352,7 @@ export default function ComponentRenderer({
               className={`cms-full-bleed${sectionAnchorId ? " cms-section-anchor" : ""}`}
               style={{ width: "100%" }}
             >
-              <Component {...clean} {...elementClickProp} {...pageTitleProp} />
+              <Component {...clean} {...elementClickProp} {...pageTitleProp} {...pageOpeningsProp} />
             </div>
           );
           return useFade ? <FadeInSection key={key}>{inner}</FadeInSection> : inner;
@@ -358,7 +369,7 @@ export default function ComponentRenderer({
             style={hasSectionStyle ? sectionStyle : undefined}
           >
             <>
-              <Component {...clean} {...elementClickProp} {...pageTitleProp} />
+              <Component {...clean} {...elementClickProp} {...pageTitleProp} {...pageOpeningsProp} />
             </>
           </section>
         );

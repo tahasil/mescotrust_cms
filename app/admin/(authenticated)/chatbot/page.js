@@ -6,7 +6,6 @@ import {
   Button,
   Collapse,
   Col,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -855,20 +854,31 @@ export default function AdminChatbotPage() {
         </Row>
       </ThemeAdminCard>
 
-      <Drawer
+      <Modal
         title="Chatbot Settings"
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        onCancel={() => setSettingsOpen(false)}
         destroyOnClose={false}
-        extra={
-          <Button
-            type="primary"
-            icon={<CheckOutlined />}
-            loading={savingSettings}
-            onClick={onSettingsSubmit}
-          >
-            Update
-          </Button>
+        forceRender
+        width={720}
+        style={{ top: 24 }}
+        styles={{
+          body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
+        }}
+        footer={
+          <Space wrap style={{ justifyContent: "flex-end" }}>
+            <Button onClick={() => setSettingsOpen(false)} disabled={savingSettings}>
+              Cancel
+            </Button>
+            <Button
+              type="primary"
+              icon={<CheckOutlined />}
+              loading={savingSettings}
+              onClick={onSettingsSubmit}
+            >
+              Update
+            </Button>
+          </Space>
         }
       >
         <Form layout="vertical" form={settingsForm} size="middle" className="chatbot-settings-form">
@@ -1190,7 +1200,7 @@ export default function AdminChatbotPage() {
             ]}
           />
         </Form>
-      </Drawer>
+      </Modal>
       <style jsx global>{`
         .chatbot-settings-form .ant-form-item {
           margin-bottom: 10px;

@@ -17,6 +17,16 @@ import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAl
 
 gsap.registerPlugin(ScrollTrigger);
 
+const PHONE_QUERY = "(max-width: 767px)";
+
+function readHeaderHeight() {
+  const root = document.querySelector(".public-site") || document.documentElement;
+  const value = parseFloat(
+    getComputedStyle(root).getPropertyValue("--appearance-header-height"),
+  );
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 const WorksSection = styled.div`
   position: relative;
   width: 100%;
@@ -43,7 +53,9 @@ const WorksWrapper = styled.div`
     max-width: none;
     margin-inline: 0;
     padding-inline: 0;
-    padding-top: max(0px, calc(var(--appearance-header-offset, 92px) - 60px));
+    /* Header height, not offset: the offset includes the ribbon, which has
+       scrolled away by the time this section is pinned under the header. */
+    padding-top: max(0px, calc(var(--appearance-header-height, 92px) - 60px));
     padding-bottom: 0;
     margin-bottom: clamp(36px, 5vh, 56px);
     box-sizing: border-box;
@@ -195,10 +207,13 @@ const WorksWrapper = styled.div`
 
   @media (max-width: 767px) {
     .worksHead {
-      margin-bottom: clamp(20px, 3vh, 32px);
+      /* Fixed px, not vh: vh-based spacing can change with the address bar. */
+      margin-bottom: 24px;
       padding-top: 0;
     }
 
+    /* Swipe layout: used before the scroll animation starts, and whenever it
+       can't run (reduced motion, or the cards already fit). */
     .worksTrack {
       width: 100vw;
       max-width: 100vw;
@@ -216,6 +231,22 @@ const WorksWrapper = styled.div`
       aspect-ratio: 4 / 4.4;
       flex: 0 0 auto;
       scroll-snap-align: start;
+    }
+
+    /* Scroll-driven: the section pins and the cards move sideways with the
+       page scroll, like on desktop. Only transform changes, on its own layer. */
+    &[data-scroll-driven="true"] .worksTrack {
+      width: max-content;
+      max-width: none;
+      overflow: visible;
+      scroll-snap-type: none;
+      transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      will-change: transform;
+    }
+
+    &[data-scroll-driven="true"] .workCard {
+      scroll-snap-align: none;
     }
   }
 
@@ -365,38 +396,76 @@ export default function OverviewOfOurWork(props) {
     const initializeScroll = () => {
       if (initialized || !pinRef.current || !trackRef.current) return;
       initialized = true;
+      // Phone address bars show and hide while scrolling, which resizes the
+      // window. Recalculating the pin on each of those made it jump (WEB-04).
+      // GSAP already defaults to this on touch-only devices; set it explicitly.
+      ScrollTrigger.config({ ignoreMobileResize: true });
       media = gsap.matchMedia();
-      // Phones scroll on a separate thread from JavaScript, so a pinned section
-      // always fights the finger. They swipe the cards natively instead.
       media.add(
-        "(min-width: 768px)",
-        () => {
-          if (
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ) {
-            return;
+        {
+          isPhone: PHONE_QUERY,
+          reduceMotion: "(prefers-reduced-motion: reduce)",
+        },
+        (context) => {
+          const { isPhone, reduceMotion } = context.conditions;
+          // Reduced motion keeps the swipe layout on phones and a static row elsewhere.
+          if (reduceMotion) return;
+
+          const wrapper = wrapperRef.current;
+          const track = trackRef.current;
+          if (!wrapper || !track) return;
+
+          // Phones switch the track from the swipe layout to one long row first,
+          // so the distance is measured on the layout that will be animated.
+          if (isPhone) {
+            track.scrollLeft = 0;
+            wrapper.dataset.scrollDriven = "true";
           }
 
           const distance = () =>
-            Math.max(0, trackRef.current.scrollWidth - window.innerWidth);
+            Math.max(0, track.scrollWidth - window.innerWidth);
 
-          if (distance() <= 0) return;
+          if (distance() <= 0) {
+            delete wrapper.dataset.scrollDriven;
+            return;
+          }
 
-          const tween = gsap.to(trackRef.current, {
+          // Desktop is unchanged. Phones differ in three ways:
+          // - the section pins just under the fixed header instead of behind it
+          //   (or bottom-aligned if it's taller than the space left),
+          // - scrub is smoothed, because touch scrolling runs on its own thread
+          //   and an unsmoothed scrub steps with each scroll event,
+          // - anticipatePin applies the pin slightly early on fast flicks so it
+          //   doesn't jump into place a frame late.
+          const tween = gsap.to(track, {
             x: () => -distance(),
             ease: "none",
+            force3D: isPhone ? true : "auto",
             scrollTrigger: {
               trigger: pinRef.current,
-              start: "top top",
+              start: isPhone
+                ? () => {
+                    const header = readHeaderHeight();
+                    const available = window.innerHeight - header;
+                    const height = pinRef.current?.offsetHeight || 0;
+                    return height > available
+                      ? "bottom bottom"
+                      : `top top+=${header}`;
+                  }
+                : "top top",
               end: () => `+=${Math.max(1, distance())}`,
               pin: true,
               pinSpacing: true,
-              scrub: true,
+              scrub: isPhone ? 0.6 : true,
+              anticipatePin: isPhone ? 1 : 0,
               invalidateOnRefresh: true,
             },
           });
 
-          return () => tween.kill();
+          return () => {
+            tween.kill();
+            delete wrapper.dataset.scrollDriven;
+          };
         },
         wrapperRef,
       );

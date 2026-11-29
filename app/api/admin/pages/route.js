@@ -70,7 +70,13 @@ export async function POST(req) {
     const body = scrubUnsafeUrls(await req.json());
     const { title, slug: rawSlug, status, layout, meta, locale } = body;
 
-    const cleanTitle = sanitizePlainText(title) || "Untitled";
+    const cleanTitle = sanitizePlainText(title).trim();
+    if (!cleanTitle) {
+      return NextResponse.json(
+        { error: "Page title is required. Open Page Settings and enter a title." },
+        { status: 400 },
+      );
+    }
     const result = normalizeSlug(rawSlug || cleanTitle);
     if (!result.valid) {
       return NextResponse.json({ error: result.error }, { status: 400 });

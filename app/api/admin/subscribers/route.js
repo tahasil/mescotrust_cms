@@ -44,19 +44,17 @@ export async function GET(req) {
   }
 }
 
+// Submission records are kept permanently (UAT ADM-05 / T3-17), so this
+// endpoint refuses to delete. Subscribers can still opt out themselves through
+// the public unsubscribe flow.
 export async function DELETE(req) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;
-
-  try {
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "ID required" }, { status: 400 });
-
-    await connectDB();
-    await Subscriber.findByIdAndDelete(id);
-    return NextResponse.json({ deleted: true });
-  } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+  return NextResponse.json(
+    {
+      error: "Deleting a subscriber is not allowed. Submission records are kept permanently.",
+      code: "SUBMISSION_DELETE_DISABLED",
+    },
+    { status: 405, headers: { Allow: "GET" } },
+  );
 }

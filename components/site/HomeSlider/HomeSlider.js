@@ -7,6 +7,7 @@ import { HOME_SLIDER_DEFAULT_PROPS, HOME_SLIDER_DEFAULT_SLIDES } from "./default
 import Style1Slide, { style1Css } from "./Style1";
 import Style2Slide, { style2Css } from "./Style2";
 import Style3Slide, { style3Css } from "./Style3";
+import { slideHasContent } from "./overlay";
 
 const clamp = (value, min, max, fallback) => {
   const number = Number(value);
@@ -107,6 +108,8 @@ export default function HomeSlider(props) {
   const transitionSpeed = clamp(settings.homeSliderTransitionSpeed, 200, 2500, 1100);
   const autoplaySpeed = clamp(settings.homeSliderAutoplaySpeed, 1500, 60000, 6000);
   const minHeight = clamp(settings.homeSliderMinHeight, 0, 1400, 0);
+  // Phones only: share of the screen height the slider takes (see the 767px rules below).
+  const mobileHeight = clamp(settings.homeSliderMobileHeight, 30, 100, 60);
   const { sectionClassName, sectionStyle, containerStyle } = getManagedWrapperProps(settings);
 
   useEffect(() => {
@@ -170,15 +173,7 @@ export default function HomeSlider(props) {
 
   const activeSlide = slides[current] || slides[0];
   const align = ["center", "right"].includes(activeSlide.textAlignment) ? activeSlide.textAlignment : "left";
-  const hasSlideContent = Boolean(
-    activeSlide.smallTitle ||
-    activeSlide.headingLine1 ||
-    activeSlide.headingLine2 ||
-    activeSlide.headingHighlight ||
-    activeSlide.description ||
-    activeSlide.primaryButtonLabel ||
-    activeSlide.secondaryButtonLabel
-  );
+  const hasSlideContent = slideHasContent(activeSlide);
   const headingColor = getColor(activeSlide.headingColorKey || "warmWhite") || "#FAF6EF";
   const highlightColor = getColor(activeSlide.highlightColorKey || "primarySoft") || "#F2867F";
   const descriptionColor = getColor(activeSlide.descriptionColorKey || "white") || "#FFFFFF";
@@ -199,12 +194,13 @@ export default function HomeSlider(props) {
       <PageContainer className="home-slider-structure-container" $managedStyle={containerStyle}>
       <section
       ref={rootRef}
-      className={`home-cinematic-slider is-${sliderType} is-${sliderType.replace(/([0-9]+)/, "-$1")}${hasStyle2 ? " has-style-2" : ""}${isCurrentVideo ? " is-video-active" : ""}`}
+      className={`home-cinematic-slider is-${sliderType} is-${sliderType.replace(/([0-9]+)/, "-$1")}${hasStyle2 ? " has-style-2" : ""}${isCurrentVideo ? " is-video-active" : ""}${hasSlideContent ? "" : " is-bare"}`}
       aria-roledescription="carousel"
       aria-label="Home highlights"
       style={{
         "--home-slider-video-aspect": "16 / 9",
         "--home-slider-min-height": `${minHeight}px`,
+        "--home-slider-mobile-height-ratio": String(mobileHeight),
         "--home-slider-transition": `${transitionSpeed}ms`,
         "--home-slider-autoplay": `${autoplaySpeed}ms`,
         "--home-slider-background": background,
@@ -341,6 +337,7 @@ export default function HomeSlider(props) {
           background: radial-gradient(52% 60% at 82% 10%,rgba(224,60,51,.16),transparent 70%),radial-gradient(40% 50% at 8% 92%,rgba(224,60,51,.1),transparent 70%);
           pointer-events: none;
         }
+        .home-cinematic-slider.is-bare::before,
         .home-cinematic-slider.is-video-active::before,
         .home-cinematic-slider:has(.home-slider-slide.is-video-slide.is-active)::before {
           display: none !important;
@@ -359,7 +356,9 @@ export default function HomeSlider(props) {
         .home-slider-slide.is-active { z-index: 1; visibility: visible; clip-path: inset(0); transition: clip-path var(--home-slider-transition) cubic-bezier(.77,0,.18,1); }
         .home-slider-slide.was-active { z-index: 0; visibility: visible; clip-path: inset(0); }
         .home-slider-slide picture { position: absolute; inset: 0; display: block; }
-        .home-slider-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(.85); }
+        .home-slider-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        /* No overlay on slides without hero text, so keep the small chapter caption readable on its own. */
+        .home-slider-slide.is-bare .home-slider-caption p, .home-slider-slide.is-bare .home-slider-caption a { text-shadow: 0 1px 10px rgba(0,0,0,.55); }
         .home-slider-slide.is-active .home-slider-media:not(.home-slider-video-media) { animation: homeSliderSettle 8s ease-out forwards; }
         
         .home-slider-slide.is-video-slide {
@@ -451,12 +450,15 @@ export default function HomeSlider(props) {
         }
         @media (max-width: 767px) {
           .public-site .home-cinematic-slider { --home-slider-viewport-offset: var(--appearance-ribbon-height, 36px); }
+          /* Admin "Mobile height" (% of the screen, default 60) so the next section shows below.
+             svh, not dvh: it doesn't change when the address bar slides away, so nothing
+             below the slider jumps while scrolling. 360px keeps room for the text. */
           .home-cinematic-slider,
           .home-cinematic-slider .home-slider-stage {
-            height: max(560px, calc(100svh - var(--home-slider-viewport-offset, 36px)));
-            height: max(560px, calc(100dvh - var(--home-slider-viewport-offset, 36px)));
-            min-height: max(560px, calc(100svh - var(--home-slider-viewport-offset, 36px)));
-            min-height: max(560px, calc(100dvh - var(--home-slider-viewport-offset, 36px)));
+            height: max(360px, calc(var(--home-slider-mobile-height-ratio, 60) * 1vh));
+            height: max(360px, calc(var(--home-slider-mobile-height-ratio, 60) * 1svh));
+            min-height: max(360px, calc(var(--home-slider-mobile-height-ratio, 60) * 1vh));
+            min-height: max(360px, calc(var(--home-slider-mobile-height-ratio, 60) * 1svh));
           }
           .home-slider-content {
             position: absolute;
@@ -467,7 +469,9 @@ export default function HomeSlider(props) {
             padding-right: 20px;
             justify-content: center !important;
             gap: clamp(14px, 2.6vh, 22px);
-            padding-top: max(var(--home-slider-container-padding-top, 0px), calc(var(--appearance-header-height, 76px) + 16px));
+            /* The slider already starts below the header on phones (margin-top in
+               Style1/2/3), so the content needs no header-sized gap on top. */
+            padding-top: max(var(--home-slider-container-padding-top, 0px), 20px);
             padding-bottom: max(var(--home-slider-container-padding-bottom, 0px), 24px);
           }
           .public-site:has(.appearance-header.is-preview) .home-slider-content { padding-top: max(var(--home-slider-container-padding-top, 0px), 18px); }
@@ -516,7 +520,7 @@ export default function HomeSlider(props) {
           .home-slider-badge { display: none; }
         }
         @media (max-width: 480px) {
-          .home-slider-content { padding-top: max(var(--home-slider-container-padding-top, 0px), calc(var(--appearance-header-height, 66px) + 14px)); padding-bottom: max(var(--home-slider-container-padding-bottom, 0px), 14px); gap: clamp(14px, 2.8vh, 20px); }
+          .home-slider-content { padding-top: max(var(--home-slider-container-padding-top, 0px), 16px); padding-bottom: max(var(--home-slider-container-padding-bottom, 0px), 14px); gap: clamp(14px, 2.8vh, 20px); }
           .home-slider-pill { margin-bottom: 8px !important; padding: 7px 13px; font-size: 11.5px; }
           .home-slider-title { font-size: clamp(26px, 7.4vw, 34px) !important; }
           .home-slider-description { font-size: 13.5px; line-height: 1.55; max-width: 34ch; }

@@ -25,6 +25,7 @@ import {
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 import { isValidEmail, isValidPhone, normalizeText } from "@/lib/formValidation";
+import { resolveFormRoles } from "@/lib/careers/openings";
 
 const CareersSelectDropdownStyles = createGlobalStyle`
   .careers-upload-dropdown.ant-select-dropdown {
@@ -423,7 +424,20 @@ export default function CareersUpload(props = {}) {
   const buttonTextColor = buttonTextColorKey ? getColor(buttonTextColorKey) : "#ffffff";
 
   /* -- Dynamic Active Openings Calculation -- */
-  const rawPositions = props?.careersUploadPositions ?? props?.positions ?? props?.openings;
+  // NEW-03: the role list is the current job openings shown by the Careers
+  // section on this page (passed in as pageOpenings by ComponentRenderer), so
+  // the cards and the dropdown can't drift apart. The positions saved on this
+  // section are only a fallback for a page without a Careers section.
+  // app/api/public/careers-upload checks submissions against the same list.
+  const savedPositions = props?.careersUploadPositions ?? props?.positions ?? props?.openings;
+  const pageOpenings = props?.pageOpenings;
+  const rawPositions = useMemo(
+    () =>
+      pageOpenings?.hasCareersSection
+        ? resolveFormRoles(pageOpenings, "job", savedPositions).roles
+        : savedPositions,
+    [pageOpenings, savedPositions]
+  );
 
   const activeOpenings = useMemo(() => {
     let candidatePositions = [];

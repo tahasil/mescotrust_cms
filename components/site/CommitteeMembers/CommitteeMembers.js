@@ -132,6 +132,15 @@ const TouchActionBtn = styled(Button)`
       background: var(--committee-button-hover-bg) !important;
       border-color: var(--committee-button-hover-border) !important;
     }
+
+    /* Phones show two cards per row, so the button gets smaller too. */
+    @media (max-width: 767px) {
+      height: 36px;
+      margin-top: 8px;
+      padding: 0 8px;
+      border-radius: 20px;
+      font-size: 12.5px;
+    }
   }
 
   /* Hover-capable pointers use the overlay button instead. */

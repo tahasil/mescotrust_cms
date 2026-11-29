@@ -11,6 +11,7 @@ import {
   Modal,
   Checkbox,
   Select,
+  Tooltip,
 } from "antd";
 import {
   PlusOutlined,
@@ -208,16 +209,19 @@ function SortableMenuItem({
               ? "Modal"
               : "Custom Link"}
         </span>
-        <Button
-          type="text"
-          size="small"
-          icon={
-            <DownOutlined
-              style={{ transform: expanded ? "rotate(180deg)" : "none" }}
-            />
-          }
-          onClick={() => onToggleExpand()}
-        />
+        <Tooltip title={expanded ? "Hide item settings" : "Show item settings"}>
+          <Button
+            type="text"
+            size="small"
+            icon={
+              <DownOutlined
+                style={{ transform: expanded ? "rotate(180deg)" : "none" }}
+              />
+            }
+            aria-label={expanded ? "Hide item settings" : "Show item settings"}
+            onClick={() => onToggleExpand()}
+          />
+        </Tooltip>
       </div>
       {expanded && (
         <div
@@ -723,7 +727,7 @@ export default function AdminMenusPage() {
       <ThemeAdminCard
         title="Menu structure"
         extra={
-          <Button type="text" icon={<ArrowLeftOutlined />} onClick={handleBack} aria-label="Back to menus" />
+          <Tooltip title="Back to menus"><Button type="text" icon={<ArrowLeftOutlined />} onClick={handleBack} aria-label="Back to menus" /></Tooltip>
         }
       >
         <div style={{ maxWidth: 720 }}>

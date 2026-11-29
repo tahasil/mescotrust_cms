@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, Descriptions, Input, Modal, Select, Space, Table, Tag, Tooltip, message } from "antd";
-import { CheckOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { CheckOutlined, DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
@@ -99,26 +99,6 @@ export default function AdminCareerSubmissionsPage() {
     } catch (err) {
       message.error(err?.message || "Failed to update");
     }
-  };
-
-  const handleDelete = (id) => {
-    Modal.confirm({
-      title: "Delete Submission",
-      content: "Are you sure you want to permanently delete this career application and attached resume?",
-      okText: "Delete",
-      okType: "danger",
-      onOk: async () => {
-        try {
-          const res = await fetch(`/api/admin/career-submissions/${id}`, { method: "DELETE" });
-          if (!res.ok) throw new Error("Failed to delete");
-          message.success("Submission deleted");
-          if (viewItem?._id === id) setViewItem(null);
-          fetchItems();
-        } catch (err) {
-          message.error(err?.message || "Failed to delete");
-        }
-      },
-    });
   };
 
   const openViewModal = async (record) => {
@@ -258,21 +238,15 @@ export default function AdminCareerSubmissionsPage() {
       key: "actions",
       render: (_, r) => (
         <Space orientation="horizontal" size="small">
-          <Button
-            type="text"
-            icon={<EyeOutlined />}
-            size="small"
-            onClick={() => openViewModal(r)}
-            title="View Details"
-          />
-          <Button
-            type="text"
-            danger
-            icon={<DeleteOutlined />}
-            size="small"
-            onClick={() => handleDelete(r._id)}
-            title="Delete"
-          />
+          <Tooltip title="View details">
+            <Button
+              type="text"
+              icon={<EyeOutlined />}
+              size="small"
+              onClick={() => openViewModal(r)}
+              aria-label="View details"
+            />
+          </Tooltip>
         </Space>
       ),
     },

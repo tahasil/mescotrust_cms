@@ -175,6 +175,8 @@ export const HOME_SLIDER_DEFAULT_PROPS = {
   homeSliderPauseOnHover: true,
   homeSliderSwipeEnabled: true,
   homeSliderMinHeight: 0,
+  // Phones (below 768px): slider height as a % of the screen height.
+  homeSliderMobileHeight: 60,
   homeSliderBackgroundColorKey: "dark",
   homeSliderRailColorKey: "primary",
   homeSliderBadgeEnabled: true,

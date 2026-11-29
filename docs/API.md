@@ -28,9 +28,15 @@ All API routes live under `/api/`. The convention is:
 | GET | `/api/public/blog-categories` | All blog categories |
 | GET | `/api/public/menus?name=header` | Menu by name (e.g. header, footer) |
 | GET | `/api/public/search?q=term` | Search pages and posts by title/slug/excerpt |
+| GET | `/api/public/latest-image-gallery?source=featured\|latest` | Photos for the Latest Image Gallery section, at most 16: `{ images: [{ url, alt }], source }`. `featured` (default, also used for any other value) returns only album photos marked Featured (`feature = 1`) in Admin > Gallery, most recently updated first; `latest` returns the newest photos from every album, starred or not. Reads the most recently updated image gallery (published or draft), falling back to the PhotoGallery component. Not cached. On error: 200 `{ images: [] }`. |
+| GET | `/api/public/internship-upload/openings` | Internship openings the Careers section can list next to its jobs (Careers "Also show internship openings" switch). Taken from the most recently updated published page that has an `InternshipUpload` block: its Careers cards with opening type Internship when the page has a Careers section, otherwise the roles saved on the form block. `{ path, openings: [{ title, kind: "internship", department, location, type }] }`, where `path` is that page's address (`/` for `home`). No such page: `{ path: "", openings: [] }`. Not cached. 500 with the same empty shape on error. |
 | GET | `/api/theme` | Active theme configuration |
 | GET | `/media/[id]?size=original&format=auto` | Stable media delivery endpoint (`format=auto` prefers WebP, then AVIF, then original/JPG). Legacy size names are accepted and resolved to original. |
 | GET | `/api/health` | Database connectivity check (200 or 503) |
+
+### Public form page
+
+`/forms/<formId>` (page route `app/(site)/forms/[formId]/page.js`, not an API) shows one published Form Builder form on its own page, for sharing by link (the "Copy link" button in Admin > Form Builder). The form loads and submits through `/api/public/forms/[formId]` like an embedded form. `formId` is matched as given and upper-cased. Draft, archived and unknown forms return a real 404. The page is `noindex, follow` with a canonical of `/forms/<formId>`. If the database can't be reached it shows a "Service temporarily unavailable" message instead.
 
 ## Donor History (public, UAT DON-05)
 
@@ -67,6 +73,54 @@ their answer. That email goes out at most once per reply every 10 minutes.
 | POST | `/api/public/event-rsvp` | Body `{ slug, attendance, name, email, phone?, token? }`. 201 `{ status: "saved" }`; 200 `{ status: "already_replied" }`; 200 `saved` when a `token` updates a reply; 409 `{ code: "full" \| "closed" }`; 403 `{ code: "invalid_token" }`; 404 when the event is unpublished or RSVP is off; 429 over 60 requests per IP per minute. |
 | GET | `/api/public/event-rsvp/calendar?slug=...` | The published event as an `.ics` file (`METHOD:PUBLISH`). 404 when it has no start date. |
 
+## Alumni Portal (public, UAT3 T3-14)
+
+Plan and decisions: `docs/ALUMNI_PORTAL_PLAN.md`. Members sign in with a
+6-digit emailed code (same rules as donor history: 10 minutes, 5 tries, one
+per minute, 5 per hour per email, own HMAC key). A good code sets the
+httpOnly `mesco_alumni` cookie for 7 days. The cookie only proves the email;
+every route loads the profile again, so archiving or rejecting a member takes
+effect on their next request. A "member" below is an approved profile.
+
+Visibility comes from `AlumniSettings`: the directory and profiles follow
+`directoryVisibility`, jobs, community posts and meetups follow
+`boardVisibility` (default members only). Stories and the showcase are always
+public. A list the viewer can't see answers 200 `{ restricted: true }`.
+Profiles leave the server only through `toPublicProfile` (never the phone,
+the email only to members when the owner shared it) and posts through
+`toPublicPost` (never the author's email).
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/api/public/alumni/auth/request-otp` | `{ email }`. 200 `{ ok, challengeId, sentTo, message, resendAfterSeconds }`; 403 when sign-ups are closed and the email has no profile; 429 cooldown/cap or over 6 requests per IP per minute; 502 mail failed; 503 no secret or mail provider. |
+| POST | `/api/public/alumni/auth/verify-otp` | `{ challengeId, code }`. 200 `{ ok, email, hasProfile, status }` and sets the cookie; 400 one message for every failure. |
+| DELETE | `/api/public/alumni/auth/session` | Sign out. |
+| GET | `/api/public/alumni/config` | `{ settings, viewer: { signedIn, member, status } }`. `settings` is `toPublicSettings` (no contact email). |
+| GET / PUT | `/api/public/alumni/me` | GET `{ signedIn: false }` or `{ signedIn, email, profile, settings }`. PUT creates or updates the profile (`consent: true` required); a new or resent profile is `pending` and emails the alumni contact. 400 with `fieldErrors`; 403 archived or sign-ups closed. |
+| POST / DELETE | `/api/public/alumni/me/photo` | Multipart `photo`, up to 5 MB; re-encoded to a 480 px WebP. |
+| GET | `/api/public/alumni/me/posts` | The member's own posts with status and reason. |
+| GET | `/api/public/alumni/directory` | `?q&institution&batch&country&profession&page&pageSize` (4 to 48). `{ items, total, totalPages, facets }`. 60 requests per IP per minute. |
+| GET | `/api/public/alumni/profiles/[slug]` | `{ profile, posts, own }`; 404 for unknown or unlisted profiles (the owner can always see theirs). |
+| GET / POST | `/api/public/alumni/posts` | GET `?type=job\|story\|community\|meetup&page`. `{ items, totalPages, canPost }`; closed jobs and past meetups drop out. POST (member, JSON or multipart `data` + `image`) is `pending` while "Posts need approval" is on. 6 posts per 10 minutes. |
+| GET | `/api/public/alumni/posts/[id]` | `{ post, replies, canReply, own, postStatus }`; the author can open their own post in any status. |
+| POST | `/api/public/alumni/posts/[id]/replies` | Member only, `{ body }`; published straight away unless "Replies need approval" is on. |
+| GET | `/api/public/alumni/meetups` | `{ events, posts }`: published events tagged with `meetupEventTag` (default `alumni`) from today on, plus member meetups. |
+| GET | `/api/public/alumni/showcase?limit=8` | Featured, listed members with their quote. |
+
+Admin side (module `alumni`; `/settings` needs `alumni.settings_access`,
+`/export` needs `alumni.export_data`):
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/admin/alumni/profiles` | Filters `q, status, institution, batch, country, profession, featured`; returns `counts` per status and filter `options`. |
+| GET / PUT / DELETE | `/api/admin/alumni/profiles/[id]` | PUT `{ action?: approve\|reject\|archive, reason?, fields?, featured?, featuredQuote?, featuredOrder?, adminNotes? }` returns `{ item, emailed }`. DELETE only for archived members (else 409 `ARCHIVE_FIRST`) and removes their photo, posts and replies. |
+| POST | `/api/admin/alumni/profiles/export` | Same modes as the other exports; cells starting with `= + - @` are prefixed so they can't run as formulas. |
+| GET / POST | `/api/admin/alumni/posts` | POST publishes straight away under the organisation's name. |
+| PUT / DELETE | `/api/admin/alumni/posts/[id]` | PUT `{ action?: publish\|reject\|hide, reason?, fields?, removeImage? }` (JSON or multipart with `image`); the author is emailed when a waiting post is published or not. |
+| GET | `/api/admin/alumni/replies` | Filters `q, status`. |
+| PUT / DELETE | `/api/admin/alumni/replies/[id]` | PUT `{ status: published\|hidden }`; reply counts are recounted. |
+| GET / PUT | `/api/admin/alumni/settings` | `{ settings, defaults }`. |
+
 ## Admin APIs
 
 All admin APIs require authentication via JWT and the operation-specific permission resolved by `requireAuth`. The role names below describe the default system-role grants; custom roles can receive the same permissions.
@@ -101,17 +155,19 @@ All admin APIs require authentication via JWT and the operation-specific permiss
 | POST | `/api/admin/forms/[formId]/unpublish` | Admin, Editor | Transition form status `published|archived -> draft` |
 | POST | `/api/admin/forms/[formId]/archive` | Admin, Editor | Transition form status `draft|published -> archived` |
 | GET | `/api/admin/forms/[formId]/submissions` | Admin, Editor | List form submissions with filters (`page`, `limit`, `search`, `isRead`, `dateFrom`, `dateTo`, `sort`) |
-| GET/PATCH/DELETE | `/api/admin/forms/[formId]/submissions/[submissionId]` | Admin, Editor | Read submission detail, mark `isRead`, or delete submission |
+| GET/PATCH | `/api/admin/forms/[formId]/submissions/[submissionId]` | Admin, Editor | Read submission detail or mark `isRead`. DELETE returns 405 `SUBMISSION_DELETE_DISABLED` (see below) |
 | GET | `/api/admin/forms/submissions/unread?limit=10` | Admin, Editor | Latest unread Form Builder submissions across forms |
 | POST | `/api/admin/forms/[formId]/submissions/export` | Roles with `form_builder.export_data` | Export form submissions (`csv_filtered`, `xlsx_all`, `custom`) |
 | GET | `/api/admin/contacts` | Admin, Editor | List contact submissions |
-| DELETE | `/api/admin/contacts/[id]` | Admin, Editor | Delete contact submission |
+| PATCH | `/api/admin/contacts/[id]` | Admin, Editor | Mark a contact/volunteer submission read or unread (`{ isRead }`). DELETE returns 405 `SUBMISSION_DELETE_DISABLED` |
 | POST | `/api/admin/contacts/export` | Roles with `submissions.export_data` | Export contact/volunteer submissions |
 | POST | `/api/admin/subscribers/export` | Roles with `submissions.export_data` | Export subscribers |
 | GET | `/api/admin/event-registrations/summary` | Roles with `submissions.view` | RSVP totals per event: `yes`, `maybe`, `no`, `seatsTaken`, `capacity` |
 | POST | `/api/admin/event-registrations/export` | Roles with `submissions.export_data` | Export event registrations, including the `attendance` reply column and filter |
 | POST | `/api/admin/volunteers-feedback/export` | Roles with `submissions.export_data` | Export volunteers feedback submissions |
 | GET/POST | `/api/admin/donations/export` | Roles with `submissions.export_data` | Export donations/donate-now submissions |
+| GET/PUT | `/api/admin/settings/donation-receipt` | Roles with `settings.settings_access` | Donation receipt email wording, edited from the **Receipt email** button on Admin > Donations (see below) |
+| GET | `/api/admin/search?q=term` | Any signed-in admin user, filtered per module | Global admin search (Ctrl+K / Cmd+K, see below) |
 | GET/POST | `/api/admin/users` | Admin only | List/create users |
 | GET/PUT/DELETE | `/api/admin/users/[id]` | Admin only | Read/update/delete user |
 | GET | `/api/admin/rbac/permissions` | Role Manager | List the active, current-project permission catalog |
@@ -119,6 +175,60 @@ All admin APIs require authentication via JWT and the operation-specific permiss
 | GET/PUT/DELETE | `/api/admin/rbac/roles/[key]` | User Manager / Role Manager | Read, update, or safely delete a role |
 | PUT | `/api/theme` | Admin only | Update theme configuration |
 | GET/POST/DELETE | `/api/admin/fonts` | Admin, Editor | List/upload/delete custom fonts |
+
+### Submission records can't be deleted
+
+Submission records are kept permanently (UAT ADM-05 / T3-17). These DELETE handlers still require auth, then always answer `405` with an `Allow` header listing the methods that remain, and delete nothing:
+
+```json
+{ "error": "Deleting a donation is not allowed. Submission records are kept permanently.", "code": "SUBMISSION_DELETE_DISABLED" }
+```
+
+| DELETE endpoint | `Allow` |
+|-----------------|---------|
+| `/api/admin/donations/[id]` | `GET` |
+| `/api/admin/contacts/[id]` (Contact Us and Volunteer Form) | `PATCH` |
+| `/api/admin/career-submissions/[id]` | `GET, PATCH` |
+| `/api/admin/internship-submissions/[id]` | `GET, PATCH` |
+| `/api/admin/event-registrations/[id]` | `GET, PATCH` |
+| `/api/admin/volunteers-feedback/[id]` | `GET, PATCH` |
+| `/api/admin/subscribers?id=...` | `GET` |
+| `/api/admin/forms/[formId]/submissions/[submissionId]` | `GET, PATCH` |
+
+The `error` text names the record type; `code` is always `SUBMISSION_DELETE_DISABLED`. The admin screens no longer show delete buttons for these records.
+
+### `GET /api/admin/search`
+
+Backs the admin top-bar search (`components/admin/search/AdminGlobalSearch.js`).
+
+Query params:
+- `q` (trimmed, whitespace collapsed, max 80 characters)
+
+Behavior:
+- The RBAC catalog lets the route through for any signed-in admin user; each group is then gated with the permission its own list needs.
+- Admin screens (`components/admin/search/adminSearchScreens.js`) match from the first character and only include screens the user can open (`getPermissionForAdminPage`), up to 8.
+- Content needs 2 or more characters and searches pages, blogs, events, forms, menus, FAQs, team, testimonials, galleries and media, up to 5 per type. Authors only get their own blogs and events.
+- Submission data (donations, contacts, careers, internships, registrations, subscribers, volunteers, form entries) is never searched.
+- Each item links to its editor when the user may open it, otherwise to the list filtered with `?q=`.
+
+Response:
+- `{ query, groups: [{ key, label, items: [{ id, title, subtitle, status?, href }], moreHref? }] }`. Screen results use `key: "screens"`, `label: "Admin screens"`. `moreHref` (list filtered by the query) is set when a type had more matches than shown.
+- Empty `q`: `{ query: "", groups: [] }`.
+- `503` with `{ query, groups, error: "Search is unavailable right now." }` when the database can't be reached (screen results are still included).
+
+### `GET/PUT /api/admin/settings/donation-receipt`
+
+Wording of the donation receipt email (UAT BRD-22), used for the receipt sent after a successful payment and for receipts re-sent from `/my-donations`. Under `/api/admin/settings`, so both methods need `settings.settings_access` (Super Admin and Admin by default). Stored as one `DonationReceiptSettings` document (`key: "default"`).
+
+GET response:
+- `{ subject, openingText, closingText, defaults, limits, updatedAt, updatedBy }`. Empty strings mean the built-in wording in `defaults` is used.
+
+PUT request body:
+- `subject` (max 200, single line), `openingText` (max 2000), `closingText` (max 2000). Any omitted field is saved empty.
+- Placeholders `{donorName}`, `{orderId}`, `{amount}`, `{orgName}` are filled in per donation. Text is treated as plain text and escaped.
+- `400` for a non-string field, text over its limit, or invalid JSON. Returns the same shape as GET.
+
+The sender address is not part of this setting; it comes from the mail configuration (`lib/mailTransport.js`).
 
 ### Media Upload / Replace Contract
 
@@ -206,7 +316,7 @@ Rejected in this endpoint:
 ### `DELETE /api/admin/forms/[formId]`
 
 Delete policy:
-- Returns `409` when one or more submissions exist.
+- Returns `409` `{ error: "This form has submissions. Archive the form instead of deleting.", submissionsCount }` when one or more submissions exist. Because submissions can't be deleted, a form that has had a submission can never be deleted; archive or unpublish it instead.
 - Hard delete allowed only when submission count is zero.
 
 ### `PUT /api/admin/forms/[formId]/schema`
@@ -323,10 +433,7 @@ Behavior:
 
 ### `DELETE /api/admin/forms/[formId]/submissions/[submissionId]`
 
-Behavior:
-- Deletes submission record.
-- Deletes linked `SubmissionFile` records.
-- Attempts to remove linked stored files from disk.
+Disabled. Returns `405` with `code: "SUBMISSION_DELETE_DISABLED"` and `Allow: GET, PATCH`. Submissions and their uploaded files are kept.
 
 ## Component Props Schema Format
 

@@ -10,7 +10,7 @@ import {
   Collapse,
   Row,
   Col,
-  Drawer,
+  Modal,
   Space,
   message,
   Spin,
@@ -416,30 +416,40 @@ export default function AdminTeamEditPage() {
         <TeamEmbed initialTeam={team} />
       </PreviewWrapper>
 
-      {/* Edit Drawer */}
-      <Drawer
+      {/* Edit pop-up. forceRender keeps the form mounted so the top-bar Save
+          reads the loaded values even before the pop-up has been opened. */}
+      <Modal
         title={
           <Space>
             <EditOutlined />
             <span>{team?.name || "CommitteeMembers"}</span>
           </Space>
         }
-        placement="right"
-        width={Math.min(
-          520,
-          typeof window !== "undefined" ? window.innerWidth * 0.9 : 520,
-        )}
+        width={820}
+        style={{ top: 24 }}
+        styles={{
+          body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
+        }}
         open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        extra={
-          <Button
-            type="primary"
-            icon={<CheckOutlined />}
-            loading={saving}
-            onClick={handleSave}
-          >
-            Update
-          </Button>
+        onCancel={() => {
+          if (!saving) setDrawerOpen(false);
+        }}
+        maskClosable={!saving}
+        forceRender
+        footer={
+          <Space wrap style={{ justifyContent: "flex-end" }}>
+            <Button onClick={() => setDrawerOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button
+              type="primary"
+              icon={<CheckOutlined />}
+              loading={saving}
+              onClick={handleSave}
+            >
+              Update
+            </Button>
+          </Space>
         }
       >
         <Form preserve={true} form={form} layout="vertical">
@@ -501,7 +511,7 @@ export default function AdminTeamEditPage() {
                                 />
                               </Form.Item>
                             </Col>
-                            <Col span={12}>
+                            <Col xs={24} sm={12}>
                               <Form.Item
                                 {...restField}
                                 name={[name, "qualification"]}
@@ -510,7 +520,7 @@ export default function AdminTeamEditPage() {
                                 <Input placeholder="e.g. M.Sc., PGDME" />
                               </Form.Item>
                             </Col>
-                            <Col span={12}>
+                            <Col xs={24} sm={12}>
                               <Form.Item
                                 {...restField}
                                 name={[name, "title"]}
@@ -574,7 +584,7 @@ export default function AdminTeamEditPage() {
             ]}
           />
         </Form>
-      </Drawer>
+      </Modal>
     </div>
   );
 }

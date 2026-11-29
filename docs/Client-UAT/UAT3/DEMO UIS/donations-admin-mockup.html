@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Donations Admin Mockup — MESCO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Instrument+Sans:wght@400..700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F4F1;--panel:#fff;--ink:#211E30;--text:#3E3B52;--muted:#6f6c82;--line:#E6E3DD;--line-2:#F0EEEA;
+  --red:#E03C33;--red-d:#B8302A;--blush:#FCEDEA;
+  --ok:#17794B;--ok-bg:#E4F3EA;--warn:#8A5A00;--warn-bg:#FFF1CC;--bad:#A3241D;--bad-bg:#FBE3E1;--off:#5d5a6e;--off-bg:#EEECE8;
+  /* fund colours: validated for colour-blind separation (all pairs) */
+  --zakat:#00897B;--zakat-bg:#E0F2EF;--zakat-t:#00695F;--nz:#4B4FA8;--nz-bg:#ECEDF8;--nz-t:#3D4192;--oth:#C2620A;--oth-bg:#FBEEE2;--oth-t:#924A06;
+  --ease:cubic-bezier(.16,1,.3,1);--ui:"Instrument Sans",system-ui,sans-serif;--display:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:14.5px/1.5 var(--ui);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2.5px solid #F2867F;outline-offset:2px;border-radius:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:0 10px 20px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{height:60px;display:flex;align-items:center;padding:0 8px;border-bottom:1px solid var(--line-2);margin-bottom:10px}
+.brand img{height:36px}
+.grp{font-size:11.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:12px 10px 4px}
+.na{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;font-weight:500}
+.na:hover{background:var(--line-2)}
+.na.on{background:var(--blush);color:var(--red-d);font-weight:650}
+.na .b{margin-left:auto;font-size:11.5px;font-weight:700;background:var(--red);color:#fff;border-radius:999px;padding:0 7px}
+.main{min-width:0}
+.top{height:60px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 24px;position:sticky;top:0;z-index:5}
+.top .sp{flex:1}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:650;font-size:13px}
+.note{background:#FFF6D6;color:#5b4a00;font-size:13px;text-align:center;padding:7px 16px}
+.pg{max-width:1280px;margin:0 auto;padding:24px 28px 60px}
+.pg-h{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.pg-h h1{font:650 28px/1.1 var(--display);color:var(--ink);letter-spacing:-.02em}
+.pg-h p{color:var(--muted);margin-top:4px}
+.pg-h .sp{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 14px;border-radius:9px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{border-color:#c9c5bd}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:#fff}.btn.pri:hover{background:#34304a}
+.btn.sm{height:32px;padding:0 11px;font-size:13.5px;border-radius:8px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.vtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.vtabs button{padding:10px 14px 12px;font-weight:650;color:var(--muted);border-bottom:2.5px solid transparent;margin-bottom:-1px}
+.vtabs button[aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:12px}
+.kpi{padding:16px 18px;text-align:left;display:grid;gap:2px;transition:border-color .15s,box-shadow .2s}
+button.kpi:hover{border-color:var(--ink)}
+.kpi small{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:7px}
+.kpi small i{width:9px;height:9px;border-radius:3px}
+.kpi b{font:680 26px/1.15 var(--display);color:var(--ink);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--muted)}
+.kpi.alert{border-color:#f0d58a;background:#FFFBEF}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.kpis .kpi:first-child{grid-column:1/-1}}
+.split{padding:16px 18px;margin-bottom:18px}
+.split h2{font:650 15px var(--display);color:var(--ink);display:flex;justify-content:space-between;gap:10px}
+.split h2 span{font:500 13px var(--ui);color:var(--muted)}
+.bar{display:flex;gap:2px;height:30px;margin-top:12px;border-radius:6px;overflow:hidden}
+.bar div{display:flex;align-items:center;padding:0 10px;color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0;transition:flex-grow .8s var(--ease)}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:10px;height:10px;border-radius:3px}
+/* table card */
+.ftabs{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.ftab{padding:9px 12px 11px;font-weight:650;color:var(--muted);border-bottom:2.5px solid transparent;margin-bottom:-1px;display:flex;gap:7px;align-items:center;white-space:nowrap}
+.ftab[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.ftab .n{font-size:12px;background:var(--line-2);border-radius:999px;padding:0 7px;color:var(--text)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;padding:12px 14px;align-items:center}
+.in,.sel{height:38px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 11px}
+.in:focus,.sel:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(33,30,48,.1)}
+.tools .q{flex:1;min-width:220px;max-width:340px}
+.bulk{display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--ink);color:#fff;font-weight:600;flex-wrap:wrap}
+.bulk .btn{height:32px;background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.bulk .btn:hover{background:rgba(255,255,255,.12)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:900px}
+th{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:10px 14px;background:#FAF9F7;border-top:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap}
+th button{font-weight:700;letter-spacing:inherit;text-transform:inherit;color:inherit}
+th button::after{content:" ↕";opacity:.4}
+th.num,td.num{text-align:right}
+td{padding:11px 14px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:#FCFBFA}
+tr.sel td{background:#FFF8F6}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--ink);cursor:pointer}
+.dn{font-weight:650;color:var(--ink)}
+.sub{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.amt{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fb{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.fb i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.f-zakat{background:var(--zakat-bg);color:var(--zakat-t)}.f-nonzakat{background:var(--nz-bg);color:var(--nz-t)}.f-other{background:var(--oth-bg);color:var(--oth-t)}
+.f-zakat i{background:var(--zakat)}.f-nonzakat i{background:var(--nz)}.f-other i{background:var(--oth)}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.st::before{font-weight:800}
+.st-Success{background:var(--ok-bg);color:var(--ok)}.st-Success::before{content:"✓"}
+.st-Pending{background:var(--warn-bg);color:var(--warn)}.st-Pending::before{content:"⏱"}
+.st-Failed{background:var(--bad-bg);color:var(--bad)}.st-Failed::before{content:"✕"}
+.st-Cancelled{background:var(--off-bg);color:var(--off)}.st-Cancelled::before{content:"–"}
+.rc{font-size:12.5px;white-space:nowrap}
+.rc.sent{color:var(--ok);font-weight:600}.rc.due{color:var(--warn);font-weight:600}
+.foot{display:flex;align-items:center;gap:10px;padding:12px 14px;color:var(--muted);font-size:13.5px;flex-wrap:wrap}
+.foot .sp{flex:1}
+.pgn{display:flex;gap:4px}
+.pgn button{min-width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:600}
+.pgn button[aria-current]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.empty{text-align:center;padding:50px 20px;color:var(--muted)}
+.empty b{display:block;font:650 18px var(--display);color:var(--ink);margin-bottom:4px}
+/* drawer */
+.ov{position:fixed;inset:0;background:rgba(33,30,48,.4);z-index:40;animation:fade .2s}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:#fff;z-index:41;display:flex;flex-direction:column;box-shadow:-30px 0 60px -30px rgba(0,0,0,.4);animation:slide .35s var(--ease)}
+.dh{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.dh h2{font:650 20px var(--display);color:var(--ink)}
+.db{padding:16px 20px;overflow-y:auto;flex:1;display:grid;gap:16px;align-content:start}
+.df{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.big{font:700 32px var(--display);color:var(--ink);letter-spacing:-.02em}
+dl{display:grid;grid-template-columns:130px 1fr;gap:8px 12px;font-size:14px}
+dt{color:var(--muted)}dd{color:var(--ink);font-weight:550;overflow-wrap:anywhere}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.box h3{font:650 14.5px var(--display);color:var(--ink);margin-bottom:8px}
+.tl{list-style:none;padding:0;display:grid;gap:10px}
+.tl li{display:grid;grid-template-columns:14px 1fr;gap:10px;font-size:13.5px}
+.tl li::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink);margin-top:5px}
+.tl li.muted::before{background:var(--line)}
+.tl small{display:block;color:var(--muted)}
+.ib{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--muted);font-size:18px}
+.ib:hover{background:var(--line-2);color:var(--ink)}
+textarea.in{height:auto;padding:9px 11px;width:100%;resize:vertical}
+/* modal */
+.mw{position:fixed;inset:0;display:grid;place-items:start center;padding:8vh 16px;z-index:50;background:rgba(33,30,48,.45);animation:fade .2s}
+.modal{background:#fff;border-radius:16px;width:100%;max-width:520px;box-shadow:0 40px 80px -30px rgba(0,0,0,.5);animation:pop .3s var(--ease)}
+.mh{padding:16px 18px 4px;display:flex;justify-content:space-between;align-items:center}
+.mh h2{font:650 20px var(--display);color:var(--ink)}
+.mb{padding:10px 18px 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mb .full{grid-column:1/-1}
+.fl{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--ink)}
+.fl .in,.fl .sel{width:100%}
+.mf{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+/* settings */
+.set{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+@media(max-width:1100px){.set{grid-template-columns:1fr}}
+.set .card{padding:0}
+.set h2{font:650 17px var(--display);color:var(--ink);padding:16px 18px 4px}
+.set .hint{color:var(--muted);font-size:13.5px;padding:0 18px 12px}
+.set table{min-width:760px}
+.set td{cursor:default}
+.set tbody tr{cursor:default}
+.pin{width:110px;text-align:right}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chipb{font-size:12.5px;font-weight:650;padding:4px 10px;border-radius:999px;border:1.5px solid var(--line);color:var(--muted);background:#fff}
+.chipb[aria-pressed=true].z{background:var(--zakat-bg);border-color:var(--zakat);color:var(--zakat-t)}
+.chipb[aria-pressed=true].n{background:var(--nz-bg);border-color:var(--nz);color:var(--nz-t)}
+.chipb[aria-pressed=true].o{background:var(--oth-bg);border-color:var(--oth);color:var(--oth-t)}
+.tog{appearance:none;width:38px;height:22px;border-radius:999px;background:#d5d1c9;position:relative;cursor:pointer;transition:background .2s;vertical-align:middle}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .25s var(--ease)}
+.tog:checked{background:var(--ok)}.tog:checked::after{transform:translateX(16px)}
+input[type=checkbox].tog{width:38px;height:22px;flex:none;accent-color:auto}
+.set .card.sidebox{padding:18px 20px}
+.sidebox .fl .in{width:100%}
+.sidebox .togrow{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600;color:var(--ink)}
+.sidebox{padding:16px 18px;display:grid;gap:12px}
+.savebar{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;align-items:center;padding:12px 0;background:linear-gradient(transparent,var(--bg) 30%)}
+.dirty{color:var(--warn);font-weight:650;font-size:13.5px}
+#toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:grid;gap:8px;z-index:60}
+.toast{background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;font-weight:550;box-shadow:0 16px 30px -14px rgba(0,0,0,.5);animation:pop .35s var(--ease);display:flex;gap:14px;align-items:center}
+.toast button{color:#ffb3ad;font-weight:700;text-decoration:underline}
+@keyframes fade{from{opacity:0}}@keyframes slide{from{transform:translateX(40px);opacity:0}}@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{display:none}.pg{padding:18px 14px 50px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Admin menu">
+    <div class="brand"><img src="https://mesco-demo.aiolos.cloud/media/6ad8a53980db89a10e02e2fd?size=original&format=auto" alt="MESCO Trust"></div>
+    <a class="na" href="#">Dashboard</a>
+    <div class="grp">Content</div><a class="na" href="admin-panel-mockup.html">Pages</a><a class="na" href="#">Blog posts</a><a class="na" href="#">Events</a>
+    <div class="grp">Inbox</div><a class="na on" href="#" aria-current="page">Donations <span class="b" id="navpend"></span></a><a class="na" href="#">Contact messages</a><a class="na" href="#">Volunteer forms</a><a class="na" href="#">Subscribers</a>
+    <div class="grp">System</div><a class="na" href="#">Users</a><a class="na" href="#">Settings</a>
+  </aside>
+  <div class="main">
+    <div class="note"><b>Mockup with sample data.</b> These are made-up donations, not real records. Nothing here is connected to the real site.</div>
+    <header class="top"><b style="color:var(--ink)">MESCO Admin</b><span class="sp"></span><a class="btn sm" href="donate-now-mockup.html" target="_blank" rel="noopener">View donate page ↗</a><span class="avatar" aria-label="Signed in as Admin">A</span></header>
+    <div class="pg">
+      <div class="pg-h"><div><h1>Donations</h1><p>Every donation made through the website.</p></div><span class="sp"></span>
+        <button class="btn" id="exportAll">Export CSV</button></div>
+      <div class="vtabs" role="tablist"><button role="tab" aria-selected="true" data-v="list">Donations</button><button role="tab" aria-selected="false" data-v="settings">Donate page settings</button></div>
+
+      <div id="v-list">
+        <div class="kpis" id="kpis"></div>
+        <div class="card split"><h2>Received by fund <span id="splitcap"></span></h2><div class="bar" id="bar" role="img"></div><div class="legend" id="legend"></div></div>
+        <div class="card">
+          <div class="ftabs" role="tablist" id="ftabs"></div>
+          <div class="tools">
+            <label class="q"><span class="sr">Search</span><input class="in q" id="q" type="search" placeholder="Search name, mobile, receipt no. or scheme…" style="width:100%"></label>
+            <label><span class="sr">Status</span><select class="sel" id="fst"><option value="">All statuses</option><option>Success</option><option>Pending</option><option>Failed</option><option>Cancelled</option></select></label>
+            <label><span class="sr">Scheme</span><select class="sel" id="fsc"><option value="">All schemes</option></select></label>
+            <label><span class="sr">Date range</span><select class="sel" id="fdt"><option value="0">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></label>
+            <button class="btn sm" id="clear" hidden>Clear filters</button>
+          </div>
+          <div id="bulk"></div>
+          <div class="tw"><table><thead><tr><th style="width:40px"><input type="checkbox" id="all" aria-label="Select all shown"></th><th><button data-sort="d">Date</button></th><th>Donor</th><th>Fund</th><th>Purpose</th><th class="num"><button data-sort="a">Amount</button></th><th>Status</th><th>80G receipt</th></tr></thead><tbody id="rows"></tbody></table></div>
+          <div class="foot" id="foot"></div>
+        </div>
+      </div>
+
+      <div id="v-settings" hidden>
+        <div class="set">
+          <div class="card"><h2>Schemes shown on the donate page</h2><p class="hint">Change a price, choose which fund types can use it, or hide it. Donors see changes after you save.</p>
+            <div class="tw"><table><thead><tr><th>Scheme</th><th class="num">Price (₹)</th><th>Unit</th><th>Allowed for</th><th>Shown</th></tr></thead><tbody id="srows"></tbody></table></div></div>
+          <div class="card sidebox">
+            <h2 style="padding:0">Quick amounts</h2><p class="hint" style="padding:0">Amount buttons shown when a donor picks Any Amount.</p>
+            <div id="qamts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+            <h2 style="padding:0;margin-top:6px">Receipts</h2>
+            <label class="togrow">Email 80G receipt automatically <input type="checkbox" class="tog" checked data-set></label>
+            <label class="togrow">Ask for PAN before payment <input type="checkbox" class="tog" checked data-set></label>
+            <label class="fl">Receipt number prefix<input class="in" value="MESCO/26-27/" data-set></label>
+          </div>
+        </div>
+        <div class="savebar"><span class="dirty" id="dirty" hidden>● Unsaved changes</span><button class="btn" id="reset">Discard</button><button class="btn pri" id="save" disabled>Save changes</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="layer"></div>
+<div id="toasts" aria-live="polite"></div>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const FT={zakat:['Zakat','var(--zakat)'],nonzakat:['Donation','var(--nz)'],other:['Any Amount','var(--oth)']};
+/* schemes and prices from the live donate page */
+let SCHEMES=[['Education Adoption Scheme',30000,'per student'],['Educational Aid',10000,'per student'],['Educational Aid Professional',20000,'per student'],['Educate An Orphan',30000,'per student'],['High Cost Education Scholarship',60000,'per student'],['Adopted Municipal Schools Students',2500,'per student'],['Sewing Machine Sponsorship',9000,'per machine'],['Ration Support',28000,'per year'],['Life Saving Medical Aid',50000,'per patient'],['6 Months Dialysis Support Scheme',40000,'per patient'],['Medical Aid',15000,'per patient'],['Nayi Roshni (Cataract Surgery)',2000,'per patient'],['Dialysis Support',7200,'per month'],['Payroll Giving',500,'per month']]
+ .map(([n,p,u],i)=>({id:i,n,p,u,ft:{zakat:!/^(High Cost Education Scholarship|Payroll Giving)$/.test(n),nonzakat:true,other:n!=='Payroll Giving'},show:true}));
+let QAMTS=[1000,5000,10000,25000];
+/* ---- sample data (made up, deterministic) ---- */
+const TODAY=new Date('2026-11-13T12:00:00');
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const pick=a=>a[Math.floor(rnd()*a.length)];
+const NAMES=['Ayesha K.','Rahul M.','Farhan S.','Sana Q.','Imran P.','Neha D.','Zubair A.','Priya R.','Yusuf B.','Meera J.','Arif H.','Fatima N.','Kabir T.','Rukhsar I.','Sameer L.','Anjali V.','Bilal C.','Huma F.'];
+const METHODS=['UPI','Card','Net banking','Bank transfer'];
+let uid=1;
+let D=Array.from({length:42},(_,i)=>{const ft=pick(['zakat','zakat','nonzakat','nonzakat','nonzakat','other']);const sc=ft==='other'?(rnd()<.4?null:pick(SCHEMES.filter(s=>s.ft.other))):pick(SCHEMES.filter(s=>s.ft[ft]));const q=sc?(rnd()<.8?1:2):0;
+ const amt=sc?sc.p*q:pick([1000,2500,5000,10000,25000,500]);const m=pick(METHODS);const st=m==='Bank transfer'&&rnd()<.6?'Pending':pick(['Success','Success','Success','Success','Success','Pending','Failed','Cancelled']);
+ const d=new Date(TODAY-Math.floor(rnd()*80)*864e5-Math.floor(rnd()*36e6));const g80=rnd()<.8;
+ return {id:uid++,d,name:pick(NAMES),mob:'9'+String(Math.floor(rnd()*1e9)).padStart(9,'0'),email:'sample'+i+'@example.com',ft,sub:'',purpose:sc?sc.n:'Where most needed',qty:q,amt,st,m,
+  txn:st==='Success'?'TXN'+Math.floor(rnd()*1e10):'',g80,pan:g80?'ABCDE'+String(1000+i).slice(-4)+'F':'',receipt:st==='Success'&&g80?(rnd()<.85?'sent':'due'):'none',rno:st==='Success'?'MESCO/26-27/'+String(100+i):'',notes:[]}}).sort((a,b)=>b.d-a.d);
+/* ---- state ---- */
+const S={ft:'all',q:'',st:'',sc:'',days:0,sort:'d',dir:-1,pg:1,per:12,sel:new Set()};
+const mask=m=>m.slice(0,2)+'•••••'+m.slice(-3);
+const fdate=d=>d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+const ftime=d=>d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+const fb=r=>`<span class="fb f-${r.ft}"><i></i>${r.ft==='other'&&r.sub?esc(r.sub):FT[r.ft][0]}</span>`;
+function toast(m,undo){const t=document.createElement('div');t.className='toast';t.innerHTML=`<span>${esc(m)}</span>`;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{undo();t.remove()};t.append(b)}$('#toasts').append(t);setTimeout(()=>t.remove(),undo?6000:3000)}
+/* ---- list ---- */
+function base(){const q=S.q.toLowerCase(),lim=S.days?TODAY-S.days*864e5:0;return D.filter(r=>(!S.st||r.st===S.st)&&(!S.sc||r.purpose===S.sc)&&(!lim||r.d>=lim)&&(!q||[r.name,r.mob,r.rno,r.purpose,r.sub,r.txn].join(' ').toLowerCase().includes(q)))}
+function view(){return base().filter(r=>S.ft==='all'||r.ft===S.ft).sort((a,b)=>S.sort==='a'?(a.amt-b.amt)*S.dir:(a.d-b.d)*S.dir)}
+function renderTop(){const ok=D.filter(r=>r.st==='Success'),sum=a=>a.reduce((s,r)=>s+r.amt,0),pend=D.filter(r=>r.st==='Pending');
+ const by=k=>ok.filter(r=>r.ft===k);
+ $('#kpis').innerHTML=`<div class="card kpi"><small>Received (all time)</small><b>${inr(sum(ok))}</b><span>${ok.length} successful donations</span></div>`+
+  Object.entries(FT).map(([k,[l,c]])=>`<button class="card kpi" data-kft="${k}"><small><i style="background:${c}"></i>${l}</small><b>${inr(sum(by(k)))}</b><span>${by(k).length} donations</span></button>`).join('')+
+  `<button class="card kpi ${pend.length?'alert':''}" data-kst="Pending"><small>To confirm</small><b>${pend.length}</b><span>pending, mostly bank transfers</span></button>`;
+ $('#navpend').textContent=pend.length||'';
+ const tot=sum(ok)||1;
+ $('#bar').innerHTML=Object.entries(FT).map(([k,[l,c]])=>{const v=sum(by(k)),p=Math.round(v/tot*100);return `<div style="flex-grow:${v};background:${c}" title="${l}: ${inr(v)} (${p}%)">${p>=8?l+' '+p+'%':''}</div>`}).join('');
+ $('#bar').setAttribute('aria-label','Received by fund: '+Object.entries(FT).map(([k,[l]])=>`${l} ${inr(sum(by(k)))}`).join(', '));
+ $('#legend').innerHTML=Object.entries(FT).map(([k,[l,c]])=>`<span><i style="background:${c}"></i>${l} · ${inr(sum(by(k)))}</span>`).join('');
+ $('#splitcap').textContent='successful donations only';
+ const b=base();$('#ftabs').innerHTML=[['all','All'],...Object.entries(FT).map(([k,[l]])=>[k,l])].map(([k,l])=>`<button class="ftab" role="tab" data-ft="${k}" aria-selected="${S.ft===k}">${l}<span class="n">${k==='all'?b.length:b.filter(r=>r.ft===k).length}</span></button>`).join('');
+}
+function renderRows(){const v=view(),n=v.length,max=Math.max(1,Math.ceil(n/S.per));S.pg=Math.min(S.pg,max);const a=(S.pg-1)*S.per,sl=v.slice(a,a+S.per);
+ $('#rows').innerHTML=sl.map(r=>`<tr class="${S.sel.has(r.id)?'sel':''}" data-id="${r.id}"><td onclick="event.stopPropagation()"><input type="checkbox" data-sel="${r.id}" ${S.sel.has(r.id)?'checked':''} aria-label="Select donation from ${esc(r.name)}"></td>
+  <td><div>${fdate(r.d)}</div><div class="sub">${ftime(r.d)}</div></td><td><div class="dn">${esc(r.name)}</div><div class="sub">${mask(r.mob)}</div></td><td>${fb(r)}</td>
+  <td><div>${esc(r.purpose)}${r.qty>1?' × '+r.qty:''}</div><div class="sub">${r.m}</div></td><td class="num amt">${inr(r.amt)}</td><td><span class="st st-${r.st}">${r.st}</span></td>
+  <td class="rc ${r.receipt}">${r.receipt==='sent'?'Sent':r.receipt==='due'?'Not sent yet':r.g80?'After payment':'Not requested'}</td></tr>`).join('')||`<tr><td colspan="8"><div class="empty"><b>No donations match</b>Try another search or clear the filters.</div></td></tr>`;
+ $('#all').checked=sl.length&&sl.every(r=>S.sel.has(r.id));
+ $('#foot').innerHTML=n?`<span>Showing ${a+1}–${a+sl.length} of ${n} · total ${inr(v.reduce((s,r)=>s+r.amt,0))}</span><span class="sp"></span><div class="pgn">${Array.from({length:max},(_,i)=>`<button data-pg="${i+1}" ${S.pg===i+1?'aria-current="page"':''}>${i+1}</button>`).join('')}</div>`:'';
+ const sel=[...S.sel].map(id=>D.find(r=>r.id===id)).filter(Boolean);
+ $('#bulk').innerHTML=sel.length?`<div class="bulk"><span>${sel.length} selected · ${inr(sel.reduce((s,r)=>s+r.amt,0))}</span><span style="flex:1"></span><button class="btn" data-bulk="received">Mark as received</button><button class="btn" data-bulk="receipt">Send 80G receipts</button><button class="btn" data-bulk="export">Export selected</button><button class="btn" data-bulk="clear">Clear</button></div>`:'';
+ $('#clear').hidden=!(S.q||S.st||S.sc||S.days);
+}
+const render=()=>{renderTop();renderRows()};
+/* ---- drawer ---- */
+function openDrawer(id){const r=D.find(x=>x.id===id);if(!r)return;
+ $('#layer').innerHTML=`<div class="ov" data-close></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Donation details">
+  <div class="dh"><div><div class="sub">${r.rno||'No receipt number yet'}</div><h2>${esc(r.name)}</h2></div><button class="ib" data-close aria-label="Close">✕</button></div>
+  <div class="db">
+   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="big">${inr(r.amt)}</span>${fb(r)}<span class="st st-${r.st}">${r.st}</span></div>
+   <dl><dt>Purpose</dt><dd>${esc(r.purpose)}${r.qty>1?' × '+r.qty:''}</dd><dt>Date</dt><dd>${fdate(r.d)}, ${ftime(r.d)}</dd><dt>Paid by</dt><dd>${r.m}${r.txn?' · '+r.txn:''}</dd>
+    <dt>Mobile</dt><dd>${r.mob}</dd><dt>Email</dt><dd>${esc(r.email)}</dd><dt>80G receipt</dt><dd>${r.g80?'Requested · PAN '+r.pan:'Not requested'}</dd></dl>
+   <div class="box"><h3>Fund</h3><div style="display:flex;gap:8px;align-items:center"><select class="sel" id="dft" style="flex:1">${Object.entries(FT).map(([k,[l]])=>`<option value="${k}" ${r.ft===k?'selected':''}>${l}</option>`).join('')}</select><button class="btn sm" id="dftsave">Move</button></div><p class="sub" style="margin-top:6px">Moving a donation to another fund is logged with your name.</p></div>
+   <div class="box"><h3>History</h3><ul class="tl"><li><span>Donation started on website<small>${fdate(r.d)} ${ftime(r.d)}</small></span></li>
+    <li class="${r.st==='Success'?'':'muted'}"><span>${r.st==='Success'?'Payment received':r.st==='Pending'?'Waiting for payment':'Payment '+r.st.toLowerCase()}</span></li>
+    <li class="${r.receipt==='sent'?'':'muted'}"><span>${r.receipt==='sent'?'80G receipt emailed':'80G receipt not sent'}</span></li>
+    ${r.notes.map(n=>`<li><span>${esc(n.t)}<small>Admin · ${n.w}</small></span></li>`).join('')}</ul></div>
+   <div class="box"><h3>Internal note</h3><textarea class="in" id="dnote" rows="2" placeholder="Only admins can see this"></textarea><div style="margin-top:8px;text-align:right"><button class="btn sm" id="dnoteadd">Add note</button></div></div>
+  </div>
+  <div class="df">${r.st==='Pending'?'<button class="btn pri" id="drecv">Mark as received</button>':''}${r.st==='Success'&&r.g80?`<button class="btn ${r.st==='Pending'?'':'pri'}" id="drcpt">${r.receipt==='sent'?'Resend':'Send'} 80G receipt</button>`:''}<button class="btn" id="dprint">Download receipt</button></div>
+ </aside>`;
+ $('#layer .ib').focus();
+ $('#dftsave').onclick=()=>{const v=$('#dft').value;if(v===r.ft)return;const old=r.ft;r.ft=v;r.notes.push({t:`Moved from ${FT[old][0]} to ${FT[v][0]}`,w:'just now'});render();openDrawer(id);toast('Moved to '+FT[v][0],()=>{r.ft=old;r.notes.pop();render();openDrawer(id)})};
+ $('#dnoteadd').onclick=()=>{const t=$('#dnote').value.trim();if(!t)return;r.notes.push({t,w:'just now'});openDrawer(id);toast('Note added')};
+ const rv=$('#drecv');rv&&(rv.onclick=()=>{markReceived([r]);openDrawer(id)});
+ const rc=$('#drcpt');rc&&(rc.onclick=()=>{r.receipt='sent';render();openDrawer(id);toast('80G receipt emailed to '+r.email)});
+ $('#dprint').onclick=()=>toast('Receipt download is not built in this mockup');
+}
+const closeLayer=()=>{$('#layer').innerHTML=''};
+function markReceived(list){const p=list.filter(r=>r.st==='Pending');if(!p.length){toast('Only pending donations can be marked as received');return}
+ const snap=p.map(r=>[r,{...r,notes:[...r.notes]}]);p.forEach(r=>{r.st='Success';r.rno=r.rno||'MESCO/26-27/'+(500+r.id);r.receipt=r.g80?'due':'none';r.notes.push({t:'Marked as received',w:'just now'})});render();
+ toast(`${p.length} donation${p.length>1?'s':''} marked as received`,()=>{snap.forEach(([r,o])=>Object.assign(r,o));render()})}
+/* ---- csv ---- */
+function csv(list,name){const head=['Date','Time','Donor','Mobile','Email','Fund','Purpose','Qty','Amount','Status','Method','Transaction','Receipt no','PAN','80G'];
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const body=list.map(r=>[fdate(r.d),ftime(r.d),r.name,r.mob,r.email,r.ft==='other'&&r.sub?r.sub:FT[r.ft][0],r.purpose,r.qty||'',r.amt,r.st,r.m,r.txn,r.rno,r.pan,r.g80?'Yes':'No'].map(q).join(','));
+ const blob=new Blob(['﻿'+[head.map(q).join(','),...body].join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast(`Exported ${list.length} rows`)}
+/* ---- offline donation ---- */
+function offline(){$('#layer').innerHTML=`<div class="mw" data-close><div class="modal" role="dialog" aria-modal="true" aria-label="Record offline donation">
+ <div class="mh"><h2>Record offline donation</h2><button class="ib" data-close aria-label="Close">✕</button></div>
+ <form class="mb" id="of">
+  <label class="fl full">Fund<select class="sel" name="ft">${Object.entries(FT).map(([k,[l]])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
+  <label class="fl">Donor name<input class="in" name="name" required></label><label class="fl">Mobile<input class="in" name="mob" type="tel" required pattern="[0-9]{10}"></label>
+  <label class="fl full">Purpose<select class="sel" name="purpose"><option>General donation</option>${SCHEMES.map(s=>`<option>${esc(s.n)}</option>`).join('')}</select></label>
+  <label class="fl">Amount (₹)<input class="in" name="amt" type="number" min="1" required></label><label class="fl">Received by<select class="sel" name="m"><option>Bank transfer</option><option>Cheque</option><option>Cash</option></select></label>
+  <label class="fl">Date<input class="in" name="d" type="date" value="2026-11-13" required></label><label class="fl">Cheque / UTR no.<input class="in" name="txn"></label>
+  <label class="fl full" style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="g80"> Donor wants an 80G receipt</label>
+ </form><div class="mf"><button class="btn" data-close type="button">Cancel</button><button class="btn pri" id="ofsave">Save donation</button></div></div></div>`;
+ $('#of [name=name]').focus();
+ $('#ofsave').onclick=()=>{const f=$('#of');if(!f.reportValidity())return;const v=Object.fromEntries(new FormData(f));
+  const r={id:uid++,d:new Date(v.d+'T10:00:00'),name:v.name,mob:v.mob,email:'—',ft:v.ft,sub:'',purpose:v.purpose,qty:0,amt:+v.amt,st:'Success',m:v.m,txn:v.txn,g80:!!v.g80,pan:'',receipt:v.g80?'due':'none',rno:'MESCO/26-27/'+(700+uid),notes:[{t:'Recorded offline',w:'just now'}]};
+  D.unshift(r);closeLayer();render();toast('Offline donation saved',()=>{D=D.filter(x=>x!==r);render()})}}
+/* ---- settings ---- */
+let saved=null;const recVals=()=>$$('[data-set]').map(e=>e.type==='checkbox'?e.checked:e.value);const snapSet=()=>JSON.stringify({SCHEMES,QAMTS,REC:recVals()});
+function renderSettings(){
+ $('#srows').innerHTML=SCHEMES.map(s=>`<tr data-sid="${s.id}"><td style="font-weight:600;color:var(--ink)">${esc(s.n)}</td><td class="num"><input class="in pin" type="number" min="0" step="100" value="${s.p}" data-k="p" aria-label="Price for ${esc(s.n)}"></td>
+  <td><select class="sel" data-k="u" aria-label="Unit for ${esc(s.n)}">${['per student','per patient','per machine','per month','per year'].map(u=>`<option ${u===s.u?'selected':''}>${u}</option>`).join('')}</select></td>
+  <td><div class="chips">${[['zakat','z','Zakat'],['nonzakat','n','Donation'],['other','o','Any Amount']].map(([k,c,l])=>`<button type="button" class="chipb ${c}" data-ftk="${k}" aria-pressed="${s.ft[k]}">${l}</button>`).join('')}</div></td>
+  <td><input type="checkbox" class="tog" data-k="show" ${s.show?'checked':''} aria-label="Show ${esc(s.n)} on the donate page"></td></tr>`).join('');
+ $('#qamts').innerHTML=QAMTS.map((a,i)=>`<label class="fl"><span class="sr">Quick amount ${i+1}</span><input class="in" type="number" min="100" step="100" value="${a}" data-q="${i}"></label>`).join('');
+ dirtyCheck()}
+function dirtyCheck(){const d=snapSet()!==saved;$('#dirty').hidden=!d;$('#save').disabled=!d}
+$('#srows').addEventListener('input',e=>{const t=e.target,s=SCHEMES[t.closest('tr').dataset.sid];if(t.dataset.k==='p')s.p=+t.value||0;if(t.dataset.k==='u')s.u=t.value;if(t.dataset.k==='show')s.show=t.checked;dirtyCheck()});
+$('#srows').addEventListener('change',e=>{const t=e.target,s=SCHEMES[t.closest('tr').dataset.sid];if(t.dataset.k==='u')s.u=t.value;if(t.dataset.k==='show')s.show=t.checked;dirtyCheck()});
+$('#srows').addEventListener('click',e=>{const b=e.target.closest('[data-ftk]');if(!b)return;const s=SCHEMES[b.closest('tr').dataset.sid];s.ft[b.dataset.ftk]=!s.ft[b.dataset.ftk];
+ if(!Object.values(s.ft).some(Boolean)){s.ft[b.dataset.ftk]=true;toast('A scheme needs at least one fund type');return}b.setAttribute('aria-pressed',s.ft[b.dataset.ftk]);dirtyCheck()});
+$('#qamts').addEventListener('input',e=>{QAMTS[+e.target.dataset.q]=+e.target.value||0;dirtyCheck()});
+$$('[data-set]').forEach(e=>e.addEventListener(e.type==='checkbox'?'change':'input',dirtyCheck));
+$('#save').onclick=()=>{saved=snapSet();dirtyCheck();toast('Donate page settings saved')};
+$('#reset').onclick=()=>{const o=JSON.parse(saved);SCHEMES=o.SCHEMES;QAMTS=o.QAMTS;$$('[data-set]').forEach((e,i)=>{if(e.type==='checkbox')e.checked=o.REC[i];else e.value=o.REC[i]});renderSettings();toast('Changes discarded')};
+/* ---- events ---- */
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.closest('[data-close]')&&(t.matches('[data-close]')||t.closest('button[data-close]')))return closeLayer();
+ const tab=t.closest('.vtabs [data-v]');if(tab){$$('.vtabs [data-v]').forEach(b=>b.setAttribute('aria-selected',b===tab));$('#v-list').hidden=tab.dataset.v!=='list';$('#v-settings').hidden=tab.dataset.v!=='settings';return}
+ const ft=t.closest('[data-ft]');if(ft&&ft.closest('#ftabs')){S.ft=ft.dataset.ft;S.pg=1;return render()}
+ const k=t.closest('[data-kft]');if(k){S.ft=k.dataset.kft;S.st='Success';$('#fst').value='Success';S.pg=1;render();$('#ftabs').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+ const ks=t.closest('[data-kst]');if(ks){S.ft='all';S.st=ks.dataset.kst;$('#fst').value=S.st;S.pg=1;return render()}
+ const pg=t.closest('[data-pg]');if(pg){S.pg=+pg.dataset.pg;return renderRows()}
+ const so=t.closest('[data-sort]');if(so){if(S.sort===so.dataset.sort)S.dir*=-1;else{S.sort=so.dataset.sort;S.dir=-1}return renderRows()}
+ const bk=t.closest('[data-bulk]');if(bk){const list=[...S.sel].map(id=>D.find(r=>r.id===id)).filter(Boolean);
+  if(bk.dataset.bulk==='clear'){S.sel.clear();return renderRows()}
+  if(bk.dataset.bulk==='export')return csv(list,'mesco-donations-selected.csv');
+  if(bk.dataset.bulk==='received')return markReceived(list);
+  if(bk.dataset.bulk==='receipt'){const ok=list.filter(r=>r.st==='Success'&&r.g80);ok.forEach(r=>r.receipt='sent');render();return toast(ok.length?`${ok.length} receipt${ok.length>1?'s':''} emailed`:'None of the selected donations need an 80G receipt')}}
+ const tr=t.closest('#rows tr[data-id]');if(tr&&!t.closest('input'))return openDrawer(+tr.dataset.id);
+});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.sel){const id=+t.dataset.sel;S.sel.has(id)?S.sel.delete(id):S.sel.add(id);return renderRows()}
+ if(t.id==='all'){const ids=view().slice((S.pg-1)*S.per,S.pg*S.per).map(r=>r.id),on=t.checked;ids.forEach(id=>on?S.sel.add(id):S.sel.delete(id));return renderRows()}
+ if(t.id==='fst'){S.st=t.value;S.pg=1;return render()}if(t.id==='fsc'){S.sc=t.value;S.pg=1;return render()}if(t.id==='fdt'){S.days=+t.value;S.pg=1;return render()}});
+$('#q').oninput=e=>{S.q=e.target.value;S.pg=1;render()};
+$('#clear').onclick=()=>{Object.assign(S,{q:'',st:'',sc:'',days:0,pg:1});$('#q').value='';$('#fst').value='';$('#fsc').value='';$('#fdt').value='0';render()};
+$('#exportAll').onclick=()=>csv(view(),'mesco-donations.csv');
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#layer').innerHTML)closeLayer()});
+$('#fsc').innerHTML+=['Where most needed','General donation',...SCHEMES.map(s=>s.n)].map(n=>`<option>${esc(n)}</option>`).join('');
+saved=snapSet();renderSettings();render();
+</script>
+</body>
+</html>

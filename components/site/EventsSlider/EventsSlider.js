@@ -339,15 +339,188 @@ const SliderWrapper = styled.div`
     }
   }
 
+  /* Grid layout (T3-12): same events, shown as cards instead of one slide. */
+  .events-grid-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(16px, 2vw, 24px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .events-grid-list.is-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .events-grid-list.is-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .events-grid-list > li {
+    display: flex;
+    min-width: 0;
+  }
+
+  .event-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--events-border);
+    border-radius: 16px;
+    background: var(--events-surface);
+    transition:
+      transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+  .event-card:hover {
+    transform: translateY(-5px);
+    border-color: color-mix(in srgb, var(--events-primary) 42%, var(--events-border));
+    box-shadow: 0 22px 44px rgba(42, 40, 62, 0.1);
+  }
+  .event-card__image {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-bottom: 1px solid var(--events-border);
+    background: rgba(42, 40, 62, 0.05);
+    color: var(--events-ink-muted);
+    font-size: 13px;
+    text-decoration: none;
+    picture,
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    img {
+      object-fit: cover;
+      transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+  .event-card:hover .event-card__image img {
+    transform: scale(1.05);
+  }
+  .event-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: clamp(16px, 1.8vw, 22px);
+  }
+  .event-card__date {
+    margin: 0;
+    color: var(--events-date, var(--events-primary));
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+  .event-card__title {
+    margin: 0;
+    color: var(--events-ink);
+    font-family: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
+    font-size: clamp(17px, 1.4vw, 20px);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.22;
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+  }
+  .event-card__location {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+    color: var(--events-ink-muted);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    .anticon {
+      flex: 0 0 auto;
+      margin-top: 2px;
+      color: var(--events-primary);
+      font-size: 13px;
+    }
+  }
+  .event-card__desc {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    margin: 2px 0 0;
+    color: var(--events-description, var(--events-ink-soft));
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .event-card__link {
+    align-self: flex-start;
+    margin-top: auto;
+    padding-top: 10px;
+    border-bottom: 1.5px solid currentColor;
+    color: var(--events-cta-link, var(--events-ink));
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s ease;
+    &:hover {
+      color: var(--events-primary);
+    }
+  }
+  .event-card__title a:focus-visible,
+  .event-card__image:focus-visible,
+  .event-card__link:focus-visible {
+    outline: 2px solid var(--events-primary);
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 1199px) {
+    .events-grid-list.is-cols-4 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 900px) {
+    .events-grid-list.is-cols-3,
+    .events-grid-list.is-cols-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 600px) {
+    .events-grid-list,
+    .events-grid-list.is-cols-2,
+    .events-grid-list.is-cols-3,
+    .events-grid-list.is-cols-4 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .slide-image img,
     .events-all-link,
     .slide-cta,
-    .nav-btn {
+    .nav-btn,
+    .event-card,
+    .event-card__image img {
       transition-duration: 0.01ms !important;
+    }
+    .event-card:hover {
+      transform: none;
     }
   }
 `;
+
+function stripMarkup(value) {
+  return String(value ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 function padSlideNumber(value) {
   return String(value).padStart(2, "0");
@@ -498,6 +671,11 @@ export default function EventsSlider(props) {
       : 999;
   const buttonSize = (props?.eventsSliderButtonSize ?? "md").toString().trim();
 
+  // "slider" (default, one event at a time) or "grid" (cards, like Events Listing).
+  const layout = props?.eventsSliderLayout === "grid" ? "grid" : "slider";
+  const gridColumns = [2, 3, 4].includes(Number(props?.eventsSliderGridColumns))
+    ? Number(props.eventsSliderGridColumns)
+    : 3;
   const autoplay = props?.eventsSliderAutoplay !== false;
   const showArrows = props?.eventsSliderShowArrows !== false;
   const showDots = props?.eventsSliderShowDots !== false;
@@ -629,6 +807,71 @@ export default function EventsSlider(props) {
             </Link>
           </div>
 
+          {layout === "grid" ? (
+            <ul
+              className={`events-grid-list is-cols-${gridColumns}`}
+              aria-label="Featured events"
+            >
+              {items.map((ev) => {
+                const { desktop, mobile } = getEventImageSources(ev);
+                const href = `/events/${ev.slug}`;
+                const dateLabel = formatEventDateRange(ev?.startDate, ev?.endDate);
+                const location = formatLocationLine(ev);
+                const desc = stripMarkup(ev?.description);
+                return (
+                  <li key={ev._id || ev.slug}>
+                    <article className="event-card">
+                      <Link
+                        href={href}
+                        className="event-card__image"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      >
+                        {desktop || mobile ? (
+                          <MediaImage
+                            src={desktop || mobile}
+                            mobileSrc={mobile && mobile !== desktop ? mobile : ""}
+                            alt=""
+                            width={800}
+                            height={450}
+                            sizes={`(max-width: 600px) 100vw, (max-width: 900px) 50vw, ${Math.round(100 / gridColumns)}vw`}
+                            imgStyle={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                              display: "block",
+                            }}
+                          />
+                        ) : (
+                          <span>Image unavailable</span>
+                        )}
+                      </Link>
+                      <div className="event-card__body">
+                        {dateLabel ? <p className="event-card__date">{dateLabel}</p> : null}
+                        <h3 className="event-card__title">
+                          <Link href={href}>{ev.title}</Link>
+                        </h3>
+                        {location ? (
+                          <p className="event-card__location">
+                            <EnvironmentOutlined aria-hidden="true" />
+                            <span>{location}</span>
+                          </p>
+                        ) : null}
+                        {desc ? <p className="event-card__desc">{desc}</p> : null}
+                        <Link
+                          href={href}
+                          className="event-card__link"
+                          aria-label={`View details: ${ev.title || "event"}`}
+                        >
+                          View Details
+                        </Link>
+                      </div>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
           <div
             className="carousel-shell"
             role="region"
@@ -744,6 +987,7 @@ export default function EventsSlider(props) {
               </div>
             )}
           </div>
+          )}
         </SliderWrapper>
         </PageContainer>
     </FullWidthBackground>

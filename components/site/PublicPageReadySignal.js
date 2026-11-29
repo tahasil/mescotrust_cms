@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { MOBILE_HEADER_MEDIA_QUERY } from "@/components/appearance/headerBreakpoint";
 
 function isVisibleMedia(element) {
   if (element.closest?.("[aria-hidden='true']")) return false;
@@ -92,7 +93,9 @@ function criticalLayoutStylesReady() {
   const desktopStyle = getComputedStyle(desktopHeader);
   const mobileStyle = getComputedStyle(mobileHeader);
   const footerStyle = getComputedStyle(footerGrid);
-  const expectsMobileHeader = window.matchMedia("(max-width: 991px)").matches;
+  // Same breakpoint the header itself switches at. With 991px here, screens
+  // 992-1199px wide never matched and the loader sat out its 20s fail-safe.
+  const expectsMobileHeader = window.matchMedia(MOBILE_HEADER_MEDIA_QUERY).matches;
   const headerReady = expectsMobileHeader
     ? mobileStyle.display !== "none" && desktopStyle.display === "none"
     : mobileStyle.display === "none" && desktopStyle.display !== "none";

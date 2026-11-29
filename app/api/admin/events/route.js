@@ -106,7 +106,10 @@ export async function POST(req) {
       );
     }
 
-    const cleanTitle = sanitizePlainText(title) || "Untitled";
+    const cleanTitle = sanitizePlainText(title).trim();
+    if (!cleanTitle) {
+      return NextResponse.json({ error: "Event title is required." }, { status: 400 });
+    }
     const result = normalizeSlug(rawSlug || cleanTitle);
     if (!result.valid) {
       return NextResponse.json({ error: result.error }, { status: 400 });

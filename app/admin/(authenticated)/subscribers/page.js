@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Table, Button, Space, Tag, Input, Select, Modal, message } from "antd";
-import { DeleteOutlined, SearchOutlined, MailOutlined, ReloadOutlined } from "@ant-design/icons";
+import { Table, Button, Space, Tag, Input, Select, message } from "antd";
+import { SearchOutlined, MailOutlined, ReloadOutlined } from "@ant-design/icons";
 import { formatDate } from "@/lib/formatDate";
 import { ThemeAdminCard } from "@/styles/Theme";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
@@ -75,24 +75,6 @@ export default function AdminSubscribersPage() {
     fetchSubscribers(1, search, statusFilter);
     setPage(1);
   }, [statusFilter, search]);
-
-  const handleDelete = (id, email) => {
-    Modal.confirm({
-      title: "Delete subscriber?",
-      content: `Remove "${email}" from subscribers?`,
-      okText: "Delete",
-      okType: "danger",
-      onOk: async () => {
-        const res = await fetch(`/api/admin/subscribers?id=${id}`, { method: "DELETE" });
-        if (res.ok) {
-          message.success("Subscriber deleted");
-          fetchSubscribers(page, search, statusFilter);
-        } else {
-          message.error("Delete failed");
-        }
-      },
-    });
-  };
 
   return (
     <ThemeAdminCard
@@ -177,20 +159,6 @@ export default function AdminSubscribersPage() {
             key: "date",
             width: 140,
             render: (d) => formatDate(d),
-          },
-          {
-            title: "",
-            key: "actions",
-            width: 60,
-            render: (_, record) => (
-              <Button
-                type="link"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => handleDelete(record._id, record.email)}
-              />
-            ),
           },
         ]}
       />

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useCallback } from "react";
 import {
   Button,
   DatePicker,
@@ -14,6 +13,7 @@ import {
   Row,
   Col,
   Card,
+  Tooltip,
 } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import Link from "next/link";
@@ -23,6 +23,10 @@ import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import EventRsvpFields from "@/components/admin/events/EventRsvpFields";
 import { ThemeAdminCard } from "@/styles/Theme";
+import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/components/admin/forms/SeoFields";
+import { useSaveFeedback } from "@/components/admin/forms/saveFeedback";
+import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
 
 const { RangePicker } = DatePicker;
 const DESKTOP_REQUIRED_WIDTH = 800;
@@ -90,7 +94,6 @@ import { useAdminAuth } from "@/components/admin/AdminAuthContext";
 import { Tag } from "antd";
 
 export default function AdminEventNewPage() {
-  const router = useRouter();
   const auth = useAdminAuth();
   const normalizedRole = String(auth?.roleKey || auth?.role || "").trim().toLowerCase();
   const isAdmin = normalizedRole === "admin" || normalizedRole === "super_admin";
@@ -100,6 +103,10 @@ export default function AdminEventNewPage() {
   const [form] = Form.useForm();
   const isOnline = Form.useWatch("isOnline", form);
   const status = Form.useWatch("status", form);
+  const [dirty, setDirty] = useState(false);
+  const markDirty = useCallback(() => setDirty(true), []);
+  const guard = useUnsavedChangesGuard(dirty);
+  const feedback = useSaveFeedback({ form });
 
   useEffect(() => {
     form.setFieldsValue({ status: "draft", isOnline: false, featured: false, rsvpEnabled: false });
@@ -108,6 +115,7 @@ export default function AdminEventNewPage() {
 
   const onFinish = async (values) => {
     setSaving(true);
+    feedback.clear();
     try {
       const [startDateValue, endDateValue] = Array.isArray(values.eventDateRange)
         ? values.eventDateRange
@@ -139,13 +147,16 @@ export default function AdminEventNewPage() {
           },
         }),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        message.error(data.error || "Create failed");
+        await feedback.failFromResponse(res, "Could not create the event");
         return;
       }
+      const data = await res.json().catch(() => ({}));
       message.success("Event created");
-      router.push(`/admin/events/${data._id}`);
+      if (data?._id) guard.leave(`/admin/events/${data._id}`);
+      else guard.leave("/admin/events");
+    } catch (err) {
+      feedback.failFromException(err, "Could not create the event");
     } finally {
       setSaving(false);
     }
@@ -158,11 +169,13 @@ export default function AdminEventNewPage() {
       title={
         <>
           <Link href="/admin/events" style={{ marginRight: 8 }}>
-            <Button
-              icon={<ArrowLeftOutlined />}
-              type="text"
-              aria-label="Back to events"
-            />
+            <Tooltip title="Back to events">
+              <Button
+                icon={<ArrowLeftOutlined />}
+                type="text"
+                aria-label="Back to events"
+              />
+            </Tooltip>
           </Link>
           <span>Add Event</span>
         </>
@@ -176,7 +189,10 @@ export default function AdminEventNewPage() {
               checkedChildren="Published"
               unCheckedChildren="Draft"
               onChange={(checked) =>
-                form.setFieldValue("status", checked ? "published" : "draft")
+                {
+                  form.setFieldValue("status", checked ? "published" : "draft");
+                  markDirty();
+                }
               }
             />
           ) : (
@@ -185,15 +201,32 @@ export default function AdminEventNewPage() {
         </Space>
       }
     >
-      <Form form={form} layout="vertical" size="large" onFinish={onFinish}>
+      {feedback.alert}
+      <Form
+        form={form}
+        layout="vertical"
+        size="large"
+        scrollToFirstError
+        onValuesChange={(changed) => {
+          if (Object.keys(changed).some((key) => key !== "content")) markDirty();
+        }}
+        onFinish={onFinish}
+        onFinishFailed={feedback.onFinishFailed}
+      >
         <Row gutter={[16, 16]}>
           <Form.Item name="status" hidden initialValue="draft">
             <Input />
           </Form.Item>
 
           <Col xs={24} sm={12} xl={6}>
-            <Form.Item name="title" label="Title" rules={[{ required: true }]}>
+            <Form.Item
+              name="title"
+              label="Title"
+              rules={[{ required: true, whitespace: true, message: "Please enter the event title" }]}
+            >
               <Input
+                showCount
+                maxLength={CONTENT_TITLE_MAX}
                 onChange={(e) => {
                   form.setFieldValue("slug", slugify(e.target.value));
                 }}
@@ -204,10 +237,10 @@ export default function AdminEventNewPage() {
             <Form.Item
               name="slug"
               label="Slug"
-              rules={[{ required: true }]}
+              rules={[{ required: true, whitespace: true, message: "Please enter the slug" }]}
               extra="Auto-generated from title."
             >
-              <Input />
+              <Input maxLength={SLUG_MAX} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={6}>
@@ -259,31 +292,13 @@ export default function AdminEventNewPage() {
           </Col>
 
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaTitle"
-              label="Meta title"
-              extra="Used for social sharing title (Facebook, X, LinkedIn, WhatsApp, Telegram, Email)."
-            >
-              <Input />
-            </Form.Item>
+            <MetaTitleField />
           </Col>
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaDescription"
-              label="Meta description"
-              extra="Used for social sharing description when available."
-            >
-              <Input.TextArea rows={2} />
-            </Form.Item>
+            <MetaDescriptionField rows={2} />
           </Col>
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaKeywords"
-              label="Meta keywords"
-              extra="Comma separated. Example: education, scholarship, ngo"
-            >
-              <Input />
-            </Form.Item>
+            <MetaKeywordsField />
           </Col>
 
           <Col span={24}>
@@ -300,7 +315,7 @@ export default function AdminEventNewPage() {
                   label="Description"
                   style={{ marginBottom: 0 }}
                 >
-                  <RichTextEditor />
+                  <RichTextEditor onUserEdit={markDirty} />
                 </Form.Item>
               </Col>
 

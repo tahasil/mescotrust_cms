@@ -9,6 +9,8 @@ const adminRoleSchema = new mongoose.Schema(
     isSystem: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     catalogVersion: { type: String, default: "", trim: true },
+    // One-time permission grants already applied (ADDITIVE_PERMISSION_GRANTS in lib/rbac/catalog.js).
+    appliedPermissionGrants: [{ type: String, trim: true }],
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
     deletedBy: { type: String, default: "", trim: true },

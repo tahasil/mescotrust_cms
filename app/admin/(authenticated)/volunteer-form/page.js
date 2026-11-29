@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Table, Button, Space, Tag, Modal, Descriptions, message } from "antd";
-import { CheckOutlined, DeleteOutlined, EyeOutlined, ReloadOutlined } from "@ant-design/icons";
+import { Table, Button, Space, Tag, Modal, Descriptions, message, Tooltip } from "antd";
+import { CheckOutlined, EyeOutlined, ReloadOutlined } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
 import { ThemeAdminCard } from "@/styles/Theme";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
@@ -51,29 +51,6 @@ export default function AdminVolunteerFormPage() {
     fetchList();
   };
 
-  const handleDelete = (id) => {
-    Modal.confirm({
-      title: "Delete this volunteer submission?",
-      content: "Are you sure you want to remove this submission?",
-      okText: "Delete",
-      okType: "danger",
-      cancelText: "Cancel",
-      onOk: async () => {
-        const res = await fetch(`/api/admin/contacts/${id}?soft=true`, {
-          method: "DELETE",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          message.error(data.error || "Delete failed");
-          throw new Error(data.error || "Delete failed");
-        }
-        setList((current) => current.filter((item) => item._id !== id));
-        setViewItem((current) => (current?._id === id ? null : current));
-        message.success("Volunteer submission deleted");
-      },
-    });
-  };
-
   return (
     <ThemeAdminCard
       title="Volunteer form submissions"
@@ -117,8 +94,7 @@ export default function AdminVolunteerFormPage() {
             key: "actions",
             render: (_, record) => (
               <Space>
-                <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewItem(record)} />
-                <Button type="link" size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(record._id)} />
+                <Tooltip title="View details"><Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewItem(record)} aria-label="View details" /></Tooltip>
               </Space>
             ),
           },

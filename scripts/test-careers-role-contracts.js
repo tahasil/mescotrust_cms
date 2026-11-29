@@ -297,32 +297,170 @@ test("13. Careers card hover animation is smooth and light without jerky padding
   assert.match(source, /padding-left:\s*32px/);
 });
 
-test("14. Careers EditForm Apply URL is a dropdown connected to CareersUpload positions", () => {
+test("14. Careers EditForm cards are the openings: opening type select, optional external link, no positions dropdown", () => {
   const source = readFile("components/site/Careers/EditForm.js");
 
-  // Select component imported and used for Apply URL
   assert.match(source, /import\s*\{[^}]*Select[^}]*\}\s*from\s*"antd"/);
-  assert.match(source, /<Select[^>]*placeholder="Select position from Careers Upload\.\.\."/);
-
-  // Extracts positions from CareersUpload and fetches /api/theme/CareersUpload
-  assert.match(source, /extractPositionsFromData/);
-  assert.match(source, /\/api\/theme\/CareersUpload/);
-  assert.match(source, /Refresh Positions/);
-
-  // Accepts allPageBlocks prop for cross-block sibling sync in PageBuilder
+  assert.match(source, /name=\{\[name, "openingType"\]\}/);
+  assert.match(source, /\{ label: "Job", value: "job" \}/);
+  assert.match(source, /\{ label: "Internship", value: "internship" \}/);
+  assert.match(source, /External apply link \(optional\)/);
+  assert.match(source, /careersShowInternshipOpenings/);
+  // The old reverse link (cards picking from CareersUpload positions) is gone.
+  assert.doesNotMatch(source, /Select position from Careers Upload/);
+  assert.doesNotMatch(source, /\/api\/theme\/CareersUpload/);
+  // Still page-aware so untyped cards on the Internships page become internships.
   assert.match(source, /allPageBlocks/);
-  assert.match(source, /findMatchingPosition/);
+  assert.match(source, /getDefaultOpeningKind/);
 });
 
 test("15. Frontend Apply button scrolls to CareersUpload form and preselects the configured role", () => {
   const careersSource = readFile("components/site/Careers/Careers.js");
   const uploadSource = readFile("components/site/CareersUpload/CareersUpload.js");
 
-  // Careers dispatches targetRole from applyUrl or title with smooth scroll offset
+  // Careers dispatches the card title as targetRole with smooth scroll offset
   assert.match(careersSource, /detail:\s*\{\s*role:\s*targetRole/);
   assert.match(careersSource, /window\.scrollTo\(\{\s*top:\s*Math\.max\(0,\s*y\),\s*behavior:\s*"smooth"\s*\}\)/);
 
   // CareersUpload listens and selects the position in the Ant Design form
   assert.match(uploadSource, /window\.addEventListener\("careers-select-role"/);
   assert.match(uploadSource, /form\.setFieldsValue\(\{\s*position:\s*matched\.value\s*\}\)/);
+});
+
+/* ── NEW-03 / T3-10: one list of current openings (lib/careers/openings.js) ── */
+const openings = require("../lib/careers/openings.js");
+
+const careersPageLayout = [
+  { baseComponent: "InnerPageHero", props: {} },
+  {
+    baseComponent: "Careers",
+    props: {
+      careersItems: [
+        { title: "Programme Coordinator", type: "Full-time", applyUrl: "Programme Coordinator" },
+        { title: "Medical Officer", type: "Full-time" },
+        { title: "Accounts Executive (Closed)", type: "Full-time" },
+        { title: "Design Intern", type: "Internship" },
+        { title: "Research Assistant", openingType: "internship", type: "3 months" },
+        { title: "Old Role", active: false },
+        { title: "" },
+      ],
+    },
+  },
+  {
+    baseComponent: "CareersUpload",
+    props: {
+      careersUploadPositions: [
+        "General Application",
+        "Programme Coordinator",
+        "Medical Officer",
+        "Accounts Executive",
+        "Social Worker",
+        "IT Support Specialist",
+      ],
+    },
+  },
+];
+
+test("16. Careers form roles come from the Careers job cards on the page, not the saved positions", () => {
+  const context = openings.getPageOpeningContext(careersPageLayout);
+  assert.equal(context.hasCareersSection, true);
+  assert.equal(context.defaultKind, "job");
+  assert.deepEqual(context.jobs, ["Programme Coordinator", "Medical Officer"]);
+  assert.deepEqual(context.internships, ["Design Intern", "Research Assistant"]);
+
+  const { roles, source } = openings.resolveFormRoles(
+    context,
+    "job",
+    careersPageLayout[2].props.careersUploadPositions,
+  );
+  assert.equal(source, "careers-section");
+  assert.deepEqual(roles, ["Programme Coordinator", "Medical Officer"]);
+
+  // The dropdown is those roles plus Other, nothing stale from the saved list.
+  const { positionOptions } = computeActiveOpenings(roles);
+  assert.deepEqual(
+    positionOptions.map((o) => o.value),
+    ["Programme Coordinator", "Medical Officer", "Other"],
+  );
+
+  // Server check uses the same list.
+  assert.equal(openings.isRoleAllowed(roles, "medical officer"), true);
+  assert.equal(openings.isRoleAllowed(roles, "Social Worker"), false);
+  assert.equal(openings.isRoleAllowed(roles, "Accounts Executive"), false);
+});
+
+test("17. Without a Careers section the saved positions are the fallback", () => {
+  const layout = careersPageLayout.filter((b) => b.baseComponent !== "Careers");
+  const context = openings.getPageOpeningContext(layout);
+  assert.equal(context.hasCareersSection, false);
+  const { roles, source } = openings.resolveFormRoles(
+    context,
+    "job",
+    "General Application\nSocial Worker\nIT Support Specialist (Closed)",
+  );
+  assert.equal(source, "saved");
+  assert.deepEqual(roles, ["Social Worker"]);
+});
+
+test("18. A Careers section with no job cards leaves only Other", () => {
+  const layout = [
+    { baseComponent: "Careers", props: { careersItems: [{ title: "Design Intern", openingType: "internship" }] } },
+    { baseComponent: "CareersUpload", props: { careersUploadPositions: ["Social Worker"] } },
+  ];
+  const { roles, source } = openings.resolveFormRoles(openings.getPageOpeningContext(layout), "job", ["Social Worker"]);
+  assert.equal(source, "careers-section");
+  assert.deepEqual(roles, []);
+  assert.deepEqual(computeActiveOpenings(roles).positionOptions.map((o) => o.value), ["Other"]);
+});
+
+test("19. On the Internships page untyped cards are internships and feed the internship form", () => {
+  const layout = [
+    {
+      baseComponent: "Careers",
+      props: {
+        careersItems: [
+          { title: "Social Media and Digital Marketing", type: "Full-time" },
+          { title: "Graphic Design and Video Editing", type: "Full-time" },
+          { title: "Accounts Officer", openingType: "job" },
+        ],
+      },
+    },
+    { baseComponent: "InternshipUpload", props: { internshipUploadRoles: ["Stale Role"] } },
+  ];
+  const context = openings.getPageOpeningContext(layout);
+  assert.equal(context.defaultKind, "internship");
+  const { roles } = openings.resolveFormRoles(context, "internship", ["Stale Role"]);
+  assert.deepEqual(roles, ["Social Media and Digital Marketing", "Graphic Design and Video Editing"]);
+  assert.deepEqual(context.jobs, ["Accounts Officer"]);
+  // Apply links pre-select by slug.
+  assert.equal(openings.slugifyRole("Graphic Design and Video Editing"), "graphic-design-and-video-editing");
+  assert.equal(
+    resolveInitialSelection({
+      activeOpenings: computeActiveOpenings(roles).activeOpenings,
+      searchParam: "graphic-design-and-video-editing",
+    }),
+    "Graphic Design and Video Editing",
+  );
+});
+
+test("20. Renderer, forms, Careers cards and API all use the shared openings list", () => {
+  const renderer = readFile("components/cms/ComponentRenderer.js");
+  assert.match(renderer, /getPageOpeningContext/);
+  assert.match(renderer, /PAGE_OPENINGS_AWARE_COMPONENTS = new Set\(\["Careers", "CareersUpload", "InternshipUpload"\]\)/);
+
+  const upload = readFile("components/site/CareersUpload/CareersUpload.js");
+  assert.match(upload, /resolveFormRoles\(pageOpenings, "job"/);
+  const internship = readFile("components/site/InternshipUpload/InternshipUpload.js");
+  assert.match(internship, /resolveFormRoles\(pageOpenings, "internship"/);
+
+  const route = readFile("app/api/public/careers-upload/route.js");
+  assert.match(route, /getPageOpeningContext\(pageDoc\.layout\)/);
+  assert.match(route, /resolveFormRoles\(context, "job"/);
+  assert.match(route, /isRoleAllowed\(allowed\.roles, position\)/);
+
+  const careers = readFile("components/site/Careers/Careers.js");
+  assert.match(careers, /career-internship-badge/);
+  assert.match(careers, /#internship-application-form/);
+  assert.match(careers, /internship-select-role/);
+  assert.match(careers, /\/api\/public\/internship-upload\/openings/);
 });

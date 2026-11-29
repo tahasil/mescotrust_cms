@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import { Button, Form, Input, Select, Space, message, Drawer, Collapse } from "antd";
-import { ArrowLeftOutlined, SettingOutlined, SaveOutlined, FolderOutlined } from "@ant-design/icons";
+import { Button, Form, Input, Select, Space, message, Modal, Collapse, Tooltip } from "antd";
+import { ArrowLeftOutlined, SettingOutlined, SaveOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import PageBuilder from "@/components/admin/PageBuilder";
 import { ThemeAdminCard } from "@/styles/Theme";
+import SeoFields from "@/components/admin/forms/SeoFields";
+import { SaveErrorAlert, useSaveFeedback } from "@/components/admin/forms/saveFeedback";
+import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
 
 function toUrlSlug(value) {
   return String(value || "")
@@ -16,18 +19,41 @@ function toUrlSlug(value) {
     .replace(/^-+|-+$/g, "");
 }
 
+/** Which Page Settings section holds each field, so errors can open it. */
+const FIELD_SECTION = {
+  title: "page-settings",
+  slug: "page-settings",
+  status: "page-settings",
+  metaTitle: "seo",
+  metaDescription: "seo",
+  metaKeywords: "seo",
+};
+
 /** New page: same UI as edit page (Page Builder, Layers, drag-and-drop). Save creates the page via POST then redirects to edit. */
 export default function AdminPageNewPage() {
-  const router = useRouter();
   const [layout, setLayout] = useState([]);
   const layoutRef = useRef([]);
   const [saving, setSaving] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSections, setSettingsSections] = useState(["page-settings"]);
   const [form] = Form.useForm();
   const [parentFolders, setParentFolders] = useState([]);
   const [selectedParent, setSelectedParent] = useState("");
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const watchedSlug = Form.useWatch("slug", form);
+
+  const [dirty, setDirty] = useState(false);
+  const [builderEditing, setBuilderEditing] = useState(false);
+  const markDirty = useCallback(() => setDirty(true), []);
+  const guard = useUnsavedChangesGuard(dirty || builderEditing);
+
+  const revealField = useCallback((namePath) => {
+    const key = FIELD_SECTION[Array.isArray(namePath) ? namePath[0] : namePath];
+    setSettingsOpen(true);
+    if (key) setSettingsSections((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    return true;
+  }, []);
+  const feedback = useSaveFeedback({ form, revealField });
 
   useEffect(() => {
     Promise.all([
@@ -63,18 +89,26 @@ export default function AdminPageNewPage() {
     const nextLayout = typeof next === "function" ? next(layoutRef.current) : next;
     layoutRef.current = Array.isArray(nextLayout) ? nextLayout : [];
     setLayout(layoutRef.current);
+    setDirty(true);
   }, []);
 
   const handleSave = async () => {
+    feedback.clear();
+    let values;
     try {
-      const values = await form.validateFields();
-      setSaving(true);
+      values = await form.validateFields();
+    } catch (e) {
+      if (e?.errorFields) feedback.onFinishFailed(e);
+      return;
+    }
+    setSaving(true);
+    try {
       const layoutToSave = layoutRef.current;
       const res = await fetch("/api/admin/pages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: values.title || "Untitled",
+          title: String(values.title || "").trim(),
           slug: selectedParent
             ? `${selectedParent}/${toUrlSlug(values.slug || "")}`
             : toUrlSlug(values.slug || ""),
@@ -87,19 +121,15 @@ export default function AdminPageNewPage() {
           },
         }),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        message.error(data.error || "Create failed");
+        await feedback.failFromResponse(res, "Could not create the page");
         return;
       }
+      const data = await res.json().catch(() => ({}));
       message.success("Page created");
-      router.push(`/admin/pages/${data._id}`);
+      guard.leave(data?._id ? `/admin/pages/${data._id}` : "/admin/pages");
     } catch (e) {
-      if (e.errorFields) {
-        setSettingsOpen(true);
-        return;
-      }
-      message.error(e.message || "Error");
+      feedback.failFromException(e, "Could not create the page");
     } finally {
       setSaving(false);
     }
@@ -110,7 +140,9 @@ export default function AdminPageNewPage() {
       title={
         <>
           <Link href="/admin/pages" style={{ textDecoration: "none", marginRight: 8 }}>
-            <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Back to pages" />
+            <Tooltip title="Back to pages">
+              <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Back to pages" />
+            </Tooltip>
           </Link>
           <span>New Page</span>
         </>
@@ -126,25 +158,46 @@ export default function AdminPageNewPage() {
         </Space>
       }
     >
+      {feedback.alert}
       <p style={{ fontSize: 12, color: "#666", marginBottom: 16 }}>
         Reorder: drag blocks on canvas or use the Layers panel (click Layers) → Save to create page.
       </p>
-      <PageBuilder layout={layout} onChange={setLayoutAndRef} showLayers={true} />
+      <PageBuilder
+        layout={layout}
+        onChange={setLayoutAndRef}
+        showLayers={true}
+        onUnsavedEditsChange={setBuilderEditing}
+      />
 
-      <Drawer
+      <Modal
         title="Page Settings"
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        width={420}
-        extra={
-          <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
+        onCancel={() => setSettingsOpen(false)}
+        width={640}
+        forceRender
+        centered
+        styles={{ body: { maxHeight: "calc(100vh - 220px)", overflowY: "auto", paddingRight: 4 } }}
+        footer={[
+          <Button key="close" onClick={() => setSettingsOpen(false)}>
+            Close
+          </Button>,
+          <Button key="save" type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
             Save
-          </Button>
-        }
+          </Button>,
+        ]}
       >
-        <Form form={form} layout="vertical" size="large" preserve={true} initialValues={{ title: "", slug: "", status: "draft" }}>
+        <SaveErrorAlert error={feedback.error} onClose={feedback.clear} />
+        <Form
+          form={form}
+          layout="vertical"
+          size="large"
+          preserve={true}
+          initialValues={{ title: "", slug: "", status: "draft" }}
+          onValuesChange={markDirty}
+        >
           <Collapse
-            defaultActiveKey={[]}
+            activeKey={settingsSections}
+            onChange={(keys) => setSettingsSections(Array.isArray(keys) ? keys : [keys])}
             destroyInactivePanel={false}
             style={{ border: "1px solid #e8e8e8", borderRadius: 8, overflow: "hidden" }}
             items={[
@@ -154,9 +207,15 @@ export default function AdminPageNewPage() {
                 forceRender: true,
                 children: (
                   <>
-                    <Form.Item name="title" label="Title" rules={[{ required: true }]}>
+                    <Form.Item
+                      name="title"
+                      label="Title"
+                      rules={[{ required: true, whitespace: true, message: "Please enter a page title" }]}
+                    >
                       <Input
                         placeholder="Page title"
+                        showCount
+                        maxLength={CONTENT_TITLE_MAX}
                         onChange={(e) => {
                           const nextTitle = e.target.value;
                           if (!slugManuallyEdited) {
@@ -171,7 +230,10 @@ export default function AdminPageNewPage() {
                         allowClear
                         placeholder="None (root level)"
                         value={selectedParent || undefined}
-                        onChange={(val) => setSelectedParent(val || "")}
+                        onChange={(val) => {
+                          setSelectedParent(val || "");
+                          markDirty();
+                        }}
                         onSearch={() => {}}
                         options={parentFolders.map((f) => ({ label: f, value: f }))}
                       />
@@ -195,6 +257,7 @@ export default function AdminPageNewPage() {
                     >
                       <Input
                         placeholder="e.g. home, about"
+                        maxLength={SLUG_MAX}
                         onChange={(e) => {
                           setSlugManuallyEdited(true);
                           form.setFieldValue("slug", toUrlSlug(e.target.value));
@@ -212,28 +275,12 @@ export default function AdminPageNewPage() {
                 key: "seo",
                 label: "SEO & Advanced",
                 forceRender: true,
-                children: (
-                  <>
-                    <Form.Item name="metaTitle" label="Meta title">
-                      <Input />
-                    </Form.Item>
-                    <Form.Item name="metaDescription" label="Meta description">
-                      <Input.TextArea rows={2} />
-                    </Form.Item>
-                    <Form.Item
-                      name="metaKeywords"
-                      label="Meta keywords"
-                      extra="Comma separated. Example: education, scholarship, ngo"
-                    >
-                      <Input />
-                    </Form.Item>
-                  </>
-                ),
+                children: <SeoFields descriptionProps={{ rows: 3 }} />,
               },
             ]}
           />
         </Form>
-      </Drawer>
+      </Modal>
     </ThemeAdminCard>
   );
 }

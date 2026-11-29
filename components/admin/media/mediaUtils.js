@@ -124,3 +124,46 @@ export function mergeById(current, incomingItems) {
 export async function readJson(res) {
   return res.json().catch(() => ({}));
 }
+
+const UPLOAD_STATUS_MESSAGES = {
+  401: "Your session has expired. Sign in again and retry the upload.",
+  403: "You do not have permission to upload files.",
+  408: "The upload timed out on the server. Try again, or use a smaller file.",
+  413: "File is too large for the server upload limit.",
+  502: "The server could not be reached while uploading. Try again in a moment.",
+  503: "The server is temporarily unavailable. Try again in a moment.",
+  504: "The upload timed out on the server. Try again, or use a smaller file.",
+};
+
+/**
+ * Explain a failed upload response. Uses the API's own `error` text when it
+ * sent JSON; otherwise (e.g. an HTML error page from nginx) describes the
+ * HTTP status so the admin never sees a bare "Upload failed".
+ */
+export function uploadErrorMessage(res, data, file) {
+  const apiError = data && typeof data === "object" ? String(data.error || "").trim() : "";
+  if (apiError) return apiError;
+  const status = Number(res?.status) || 0;
+  const known = UPLOAD_STATUS_MESSAGES[status];
+  if (status === 413) {
+    const sizeText = file?.size ? ` This file is ${formatBytes(file.size)}.` : "";
+    return `File is too large for the server upload limit (HTTP 413).${sizeText}`;
+  }
+  if (known) return `${known} (HTTP ${status})`;
+  if (status >= 500) return `The server hit an error while saving the upload. (HTTP ${status})`;
+  return status ? `Upload failed. (HTTP ${status})` : "Upload failed.";
+}
+
+/** Explain an upload that never got a response (network drop, timeout, abort). */
+export function uploadExceptionMessage(err) {
+  if (!err) return "Upload failed.";
+  if (err.name === "AbortError" || err.name === "TimeoutError") {
+    return "The upload timed out before the server answered. Try again, or use a smaller file.";
+  }
+  if (err instanceof TypeError) {
+    // fetch() rejects with a TypeError when the connection drops or the
+    // server/proxy closes it mid-upload (often a size limit on large files).
+    return "The upload was interrupted: the connection to the server was lost. Check your internet connection; for large files the server's upload limit may also be too low.";
+  }
+  return String(err.message || "").trim() || "Upload failed.";
+}

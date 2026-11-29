@@ -39,7 +39,22 @@ function mediaDates(media, fallback) {
   };
 }
 
-export async function GET() {
+const MAX_IMAGES = 16;
+
+// T3-11: the section's "Photos to show" setting.
+//   featured (default) - photos starred Featured in Admin > Gallery, newest first.
+//   latest             - the newest photos from every album, starred or not.
+function getSource(req) {
+  try {
+    const value = new URL(req.url).searchParams.get("source");
+    return value === "latest" ? "latest" : "featured";
+  } catch {
+    return "featured";
+  }
+}
+
+export async function GET(req) {
+  const source = getSource(req);
   try {
     await connectDB();
 
@@ -69,11 +84,12 @@ export async function GET() {
     const collected = [];
 
     items.forEach((item, sourceIndex) => {
-      // The Gallery is the single source of truth: only images explicitly
-      // marked as Featured (feature = 1) are published to this feed.
+      // The Gallery is the single source of truth. In "featured" mode only
+      // images explicitly marked as Featured (feature = 1) are published to
+      // this feed; in "latest" mode every image counts and the newest win.
       if (Array.isArray(item?.images)) {
         item.images.forEach((img) => {
-          if (!isFeatured(img?.feature)) return;
+          if (source === "featured" && !isFeatured(img?.feature)) return;
           const imgUrl = text(img?.urlDesktop || img?.url || img?.src || img?.urlMobile);
           if (imgUrl && !seen.has(imgUrl)) {
             seen.add(imgUrl);
@@ -134,18 +150,23 @@ export async function GET() {
           sourceIndex: item.sourceIndex,
         };
       })
-      .sort(
-        (a, b) =>
-          b.updatedAt - a.updatedAt ||
-          b.createdAt - a.createdAt ||
-          b.legacyTimestamp - a.legacyTimestamp ||
-          a.sourceIndex - b.sourceIndex,
+      .sort((a, b) =>
+        source === "latest"
+          ? // Newest upload first.
+            b.createdAt - a.createdAt ||
+            b.legacyTimestamp - a.legacyTimestamp ||
+            b.updatedAt - a.updatedAt ||
+            a.sourceIndex - b.sourceIndex
+          : b.updatedAt - a.updatedAt ||
+            b.createdAt - a.createdAt ||
+            b.legacyTimestamp - a.legacyTimestamp ||
+            a.sourceIndex - b.sourceIndex,
       )
-      .slice(0, 16)
+      .slice(0, MAX_IMAGES)
       .map(({ url, alt }) => ({ url, alt }));
 
     return NextResponse.json(
-      { images },
+      { images, source },
       {
         headers: {
           "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",

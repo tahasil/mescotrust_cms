@@ -937,7 +937,6 @@ export default function Header({
                         ? "noopener noreferrer"
                         : undefined
                     }
-                    aria-label={donateLabel || "Donate Now"}
                     style={{
                       "--mobile-quick-action-icon-url": `url("${donateIconSrc}")`,
                     }}
@@ -946,6 +945,10 @@ export default function Header({
                       className="site-header-mobile-quick-action-icon"
                       aria-hidden="true"
                     />
+                    {/* Shown as a text pill on phones (see AppearanceHeader). */}
+                    <span className="site-header-mobile-quick-action-label">
+                      {donateLabel || "Donate Now"}
+                    </span>
                   </MobileQuickActionBtn>
                 ) : null}
               </MobileQuickActions>

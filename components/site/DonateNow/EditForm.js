@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import {
+  Alert,
   Col,
   Collapse,
   Form,
@@ -29,6 +30,7 @@ import {
   normalizeDonateNowConfig,
   PAN_REQUIRED_MIN_AMOUNT,
 } from "@/lib/donateNowConfig";
+import { findTrustedScheme } from "@/lib/donations/trustedSchemePrices";
 
 const API_PATH = "/api/theme/DonateNow";
 const PREFIX = "donateNow";
@@ -72,6 +74,24 @@ function ensureUniquePurposeIds(purposes = []) {
     if (nextCount === 1) return purpose;
     return { ...purpose, id: `${baseId}-${nextCount}` };
   });
+}
+
+// OWN-02: the payment route charges the built-in price for each scheme, so the
+// editor shows that price read-only and saves it back, instead of letting a
+// different price be typed in. Schemes the payment route doesn't know are
+// hidden on the website (see lib/donations/trustedSchemePrices.js).
+function withTrustedPrice(purpose = {}) {
+  if (!purpose || purpose.id === DONATE_NOW_OTHER_PURPOSE_ID) return purpose;
+  const trusted = findTrustedScheme(purpose);
+  if (!trusted) return { ...purpose, notChargeable: true };
+  return {
+    ...purpose,
+    amount: trusted.fixedAmount,
+    defaultAmount: trusted.fixedAmount,
+    fixedAmount: trusted.fixedAmount,
+    cardAmountText: trusted.cardAmountText,
+    notChargeable: false,
+  };
 }
 
 function getPurposeSelectOptions(values = []) {
@@ -283,7 +303,7 @@ function DonateNowEditForm(
         },
         donateNowPaymentSettings: normalized.paymentSettings,
         donateNowHistoryLink: normalized.historyLink,
-        donateNowPurposes: normalized.purposes,
+        donateNowPurposes: normalized.purposes.map(withTrustedPrice),
         donateNowDefaultPurposeId: normalized.defaultPurposeId,
       });
 
@@ -392,7 +412,7 @@ function DonateNowEditForm(
         const purposes = ensureUniquePurposeIds(
           Array.isArray(values.donateNowPurposes)
             ? values.donateNowPurposes.map((purpose, index) =>
-                normalizePurposeForSave(purpose, index),
+                normalizePurposeForSave(withTrustedPrice(purpose), index),
               )
             : [],
         );
@@ -859,6 +879,13 @@ function DonateNowEditForm(
             label: "Donation Purposes",
             children: (
               <>
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                  message="Scheme prices are fixed in the system"
+                  description="The price shown for each scheme is the amount donors are charged, so it can't be changed here, and new schemes can't be added yet. You can still edit the name, icon, description, order and whether a scheme is shown. Editable prices come with the new Donate Now design."
+                />
                 <Form.Item
                   shouldUpdate={(prev, next) =>
                     prev.donateNowPurposes !== next.donateNowPurposes ||
@@ -889,6 +916,7 @@ function DonateNowEditForm(
                       move={move}
                       itemLabel="Purpose"
                       addButtonText="Add Purpose"
+                      hideAdd
                       defaultAddPayload={{
                         name: "",
                         cardIcon: "",
@@ -924,13 +952,25 @@ function DonateNowEditForm(
                             </Form.Item>
                           </Col>
                           <Col xs={24} md={12}>
-                            <Form.Item
-                              {...restField}
-                              name={[name, "amount"]}
-                              label="Amount"
-                              rules={[{ required: true, message: "Amount is required" }]}
-                            >
-                              <InputNumber min={0} style={{ width: "100%" }} />
+                            <Form.Item noStyle shouldUpdate>
+                              {({ getFieldValue }) => {
+                                const notChargeable = getFieldValue(["donateNowPurposes", name, "notChargeable"]) === true;
+                                return (
+                                  <Form.Item
+                                    {...restField}
+                                    name={[name, "amount"]}
+                                    label="Amount (fixed)"
+                                    extra={
+                                      notChargeable
+                                        ? "This scheme isn't set up for payment, so it's hidden on the website."
+                                        : "Fixed in the system. This is the amount donors are charged."
+                                    }
+                                    validateStatus={notChargeable ? "warning" : undefined}
+                                  >
+                                    <InputNumber min={0} style={{ width: "100%" }} disabled />
+                                  </Form.Item>
+                                );
+                              }}
                             </Form.Item>
                           </Col>
                           <Col span={24}>

@@ -6,7 +6,6 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   Button,
-  Drawer,
   Input,
   Modal,
   Select,
@@ -324,8 +323,9 @@ export default function AdminGalleryEditPage() {
         )}
       </PreviewWrapper>
 
-      {/* Right Settings Drawer */}
-      <Drawer
+      {/* Settings pop-up. forceRender keeps the edit form mounted so the
+          top-bar Save works even before the pop-up has been opened. */}
+      <Modal
         title={
           <Space>
             {galleryType === "video" ? (
@@ -339,16 +339,17 @@ export default function AdminGalleryEditPage() {
             </span>
           </Space>
         }
-        placement="right"
-        width={Math.min(
-          580,
-          typeof window !== "undefined" ? window.innerWidth * 0.95 : 580,
-        )}
+        width={820}
+        style={{ top: 24 }}
+        styles={{
+          body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
+        }}
         open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        onCancel={() => setDrawerOpen(false)}
         destroyOnClose={false}
-        extra={
-          <Space>
+        forceRender
+        footer={
+          <Space wrap style={{ justifyContent: "flex-end" }}>
             <Button onClick={() => setDrawerOpen(false)}>Cancel</Button>
             <Button
               type="primary"
@@ -376,7 +377,7 @@ export default function AdminGalleryEditPage() {
             onSaveToPage={handleSaveToPage}
           />
         )}
-      </Drawer>
+      </Modal>
 
       {/* Shortcode Warning & Edit Modal */}
       <Modal

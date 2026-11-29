@@ -479,14 +479,15 @@ export default function TestimonialEntriesTable() {
                     okType="danger"
                     onConfirm={() => handleDelete(record)}
                   >
-                    <Button
-                      type="link"
-                      size="small"
-                      danger
-                      icon={<DeleteOutlined />}
-                      aria-label={`Delete testimonial from ${record.name}`}
-                      title="Delete"
-                    />
+                    <Tooltip title="Delete">
+                      <Button
+                        type="link"
+                        size="small"
+                        danger
+                        icon={<DeleteOutlined />}
+                        aria-label={`Delete testimonial from ${record.name}`}
+                      />
+                    </Tooltip>
                   </Popconfirm>
                 ) : null}
               </Space>

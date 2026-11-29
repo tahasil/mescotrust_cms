@@ -53,6 +53,7 @@ Core rendering flow:
   - `lib/rbac/catalog.js` maps the current admin modules/pages/APIs to generated permissions
   - `lib/rbac/resolver.js` resolves active database-backed role permissions
   - middleware, the authenticated admin layout, and `requireAuth` enforce permissions
+  - a new module goes at the END of `ADMIN_MODULES` (existing bitmask positions stay put) with an entry in `ADDITIVE_PERMISSION_GRANTS`; `lib/rbac/bootstrap.js` then gives the system roles their defaults for it once (recorded in `AdminRole.appliedPermissionGrants`) and bumps `permissionVersion` only, so nobody is signed out and customised roles aren't reset. Only bump `PERMISSION_CATALOG_VERSION` when removing or reordering permissions
 
 Security notes currently implemented:
 - Login rate limiting in middleware for auth POST.
@@ -80,7 +81,13 @@ Models in `models/`:
 - `Subscriber`
 - `Donation`
 - `DonateNowSubmission`
+- `DonationReceiptSettings` (collection: `donation_receipt_settings`; single document with the admin-edited receipt email subject, opening and closing text)
 - `DonorHistoryOtp` (collection: `donor_history_otps`; hashed one-time codes for the public donation history page, TTL-purged)
+- `AlumniProfile` (collection: `alumni_profiles`; one alumni member: private email/phone, institution, batch, country, profession, photo, privacy choices, status `pending`/`approved`/`rejected`/`archived`, featured for the Showcase)
+- `AlumniPost` (collection: `alumni_posts`; `job`/`story`/`community`/`meetup` posts by members or MESCO, moderated)
+- `AlumniReply` (collection: `alumni_replies`; members' replies to posts)
+- `AlumniSettings` (collection: `alumni_settings`; one document: sign-ups open, institution and profession lists, who can see the directory and board, moderation, meetup event tag, alumni contact email, portal page)
+- `AlumniOtp` (collection: `alumni_otps`; hashed sign-in codes for the alumni portal, TTL-purged)
 - `Event`
 - `EventRegistration`
 - `VolunteersFeedbackSubmission`
@@ -121,6 +128,10 @@ Key public groups:
 - Pages, blogs, categories, menus, search, theme, social wall, event registrations, faqs
 - Event RSVP under `/api/public/event-rsvp` (Yes/Maybe/No replies, capacity, signed change links) and `/api/public/event-rsvp/calendar` (.ics)
 - Donor history under `/api/public/donor-history/*` (email OTP, signed session cookie, donor's own successful donations, receipt re-send)
+- Internship openings for the Careers section under `/api/public/internship-upload/openings`
+- Home gallery under `/api/public/latest-image-gallery` (`?source=featured|latest`)
+- Public form pages at `/forms/<formId>` (published forms only, noindex), shared from Form Builder "Copy link"
+- Alumni portal under `/api/public/alumni/*` (email-code sign in with a 7-day `mesco_alumni` cookie, own profile and photo, directory, profiles, board posts and replies, meetups, showcase, config). Fixed public pages `/alumni/account`, `/alumni/profile/<slug>` (never indexed) and `/alumni/posts/<id>` (only stories indexed); every other `/alumni/...` path is still a Page Builder page. Rules and public field whitelists live in `lib/alumni/alumniRules.js`; plan in `docs/ALUMNI_PORTAL_PLAN.md`
 
 Key admin groups:
 - Pages, blogs, categories, comments, components, site-components, menus, faqs
@@ -128,6 +139,10 @@ Key admin groups:
 - Sitemap and robots management under `/api/admin/settings/*`
 - Media, contacts, users, subscribers, donations, events, event-registrations, volunteers-feedback, fonts
 - Roles and permissions under `/api/admin/rbac/*`
+- Global admin search `GET /api/admin/search?q=` (Ctrl/Cmd + K). Results are filtered per module permission on the server, Authors only see their own blogs/events, and submissions, donations and contacts are never searched. `lib/rbac/catalog.js` maps the `search` segment to no module (like `workflow`), so only sign-in is checked there.
+- Donation receipt email settings under `/api/admin/settings/donation-receipt` (maps to `settings.settings_access`)
+- Alumni under `/api/admin/alumni/*` (members, posts, replies, settings, member export) on `/admin/alumni`, module `alumni`. Members are archived rather than deleted; permanent delete (for erasure requests) only works on archived members and also removes their photo, posts and replies
+- Submission records can't be deleted: the DELETE handlers for donations, contacts, career/internship submissions, event registrations, volunteers feedback, subscribers and form submissions return 405 `SUBMISSION_DELETE_DISABLED`. `submissions.delete` still exists in the catalog because removing it needs a `PERMISSION_CATALOG_VERSION` bump (permissions are a bitmask over catalog order in the session JWT).
 
 Use `docs/API.md` for endpoint behavior and request/response contracts.
 
@@ -161,7 +176,7 @@ NPM scripts:
 - `npm run dev` -> start development server
 - `npm run build` -> production build
 - `npm run start` -> start production server
-- `npm run lint` -> ESLint
+- `npm run lint` -> ESLint (`no-undef` is an error, so a missing import fails lint instead of crashing an admin Edit screen at runtime)
 - `npm run seed` -> initial admin + baseline CMS setup
 - `npm run check-db` -> DB connectivity check script
 - `npm run seed-subscribe` -> seed subscribers from source data
@@ -177,11 +192,12 @@ NPM scripts:
 - `npm run test:donate-categories` -> 10-scenario contract test suite for unified donation category dropdown and Non-Zakat scheme allocation rules (DON-04)
 - `npm run test:donate-pan` -> 12-scenario offline contract test suite for the PAN rule (mandatory at ₹50,000 or more, optional below)
 - `npm run test:membership-button` -> 7-scenario contract test suite for Admin CMS management and frontend integration of Membership Header Button
-- `npm run test:careers-role` -> 12-scenario contract test suite for Careers application form active openings and Other conditional input (NEW-03)
-- `npm run test:internships` -> 10-scenario contract test suite for Internship Upload component and Internship Submissions admin management
+- `npm run test:careers-role` -> 20-scenario offline contract test suite for Careers: the application form lists the Careers cards' current openings plus Other, server-side role validation, and Job/Internship opening types (NEW-03, T3-09, T3-10)
+- `npm run test:internships` -> 14-scenario contract test suite for Internship Upload component and Internship Submissions admin management (including no delete on submissions)
 - `npm run test:donor-history` -> donation history (DON-05) contract tests: offline OTP/session/PII checks, plus HTTP scenarios when `npm run dev` is running (set `DONOR_HISTORY_TEST_EMAIL` to also exercise real code and receipt emails)
 - `npm run test:faqs` -> 10-scenario contract test suite for FAQ management, document section 6 requirements, admin sidebar, and shortcode integration
 - `npm run test:event-rsvp` -> 19-scenario offline contract test suite for event RSVP (NEW-06): seat rules, closing rules, change links, calendar files and emails
+- `npm run test:alumni` -> 18-scenario offline contract test suite for the alumni portal (T3-14): profile and post rules, private-field whitelists, visibility settings, session keys, emails, permission mapping, the one-time permission grant, and section registration
 - `npm run test:dashboard` -> offline contract tests for the admin dashboard: permission filtering, real links, and no decorative data
 - `npm run test:documentation` -> 10-scenario contract test suite for the Documentation sidebar link, RBAC route access, the in-app documentation hub, 24-module guide coverage, real screen links, and plain writing
 
@@ -411,6 +427,8 @@ Key implementation files:
 - `app/api/public/donor-history/` (request-otp, verify-otp, list/sign-out, receipt re-send routes)
 - `app/(site)/my-donations/page.js` + `components/donations/DonationHistoryClient.js` (Public donation history page)
 - `scripts/test-donor-history-contracts.js` (Donation history contract tests)
+- `lib/alumni/alumniRules.js` (Alumni portal rules: field limits, profile/post/settings normalising, visibility, public field whitelists; pure, safe in client components) + `lib/alumni/alumniAuth.js` (sign-in codes and session cookie, own key) + `lib/alumni/alumniServer.js` (session lookup, settings, photo re-encoding with sharp, emails) + `lib/alumni/alumniQueries.js` (profile/post reads shared by API routes and the server pages)
+- `components/alumni/` (alumni account, profile and post pages plus the shared `AlumniUi.js` kit used by the Alumni Directory, Alumni Board and Alumni Showcase sections in `components/site/`)
 - `lib/events/rsvp.js` (Event RSVP rules: attendance values, seat rules, open/full state, .ics builder; pure and safe to import in client components)
 - `lib/events/rsvpToken.js` (Signed "change your reply" links; server only, keeps `crypto` out of client bundles)
 - `app/api/public/event-rsvp/` (Public RSVP status, reply and calendar routes)
@@ -429,6 +447,20 @@ Key implementation files:
 - `components/admin/documentation/DocumentationHub.js` (Documentation page: search, common tasks and guides grouped by topic)
 - `app/admin/(authenticated)/documentation/page.js` (Admin documentation hub route `/admin/documentation`)
 - `scripts/test-documentation-contracts.js` (Automated 10-scenario contract test suite for the Documentation link, RBAC route access, guide coverage, and plain writing)
+- `components/admin/search/AdminGlobalSearch.js` (Ctrl/Cmd + K admin search pop-up in the header) + `components/admin/search/adminSearchScreens.js` (list of admin screens it can find; add new sidebar pages here) + `app/api/admin/search/route.js` (permission-filtered search API)
+- `components/admin/forms/useUnsavedChangesGuard.js` (warns before leaving an editor with unsaved changes: reload/close, in-app links and browser Back; use `guard.leave(url)` after a successful create)
+- `components/admin/forms/saveFeedback.js` (`useSaveFeedback`: one consistent error toast + top-of-editor Alert for failed saves, scrolls to and opens the first invalid field)
+- `components/admin/forms/SeoFields.js` + `lib/admin/fieldLimits.js` (meta title/description fields with counters and Google-length warnings; shared field limits)
+- `components/admin/RichTextEditor.js` (Quill editor; toolbar buttons get hover labels; `onUserEdit` fires only for real user edits, for dirty tracking) and `components/admin/PageBuilder.js` `onUnsavedEditsChange` (reports unapplied block edits)
+- `components/cms/SafeHtml.js` (normalises Quill's flat `<ol><li data-list>` markup into real nested `<ul>`/`<ol>` before sanitising)
+- `components/appearance/headerBreakpoint.js` (single header desktop/mobile breakpoint shared by the header and `PublicPageReadySignal`); `--appearance-header-offset` is a fixed ribbon + header height, and `app/layout.js` sets `html[data-header-stuck]` before hydration so the mobile header doesn't snap in on a restored scroll
+- `components/site/HomeSlider/overlay.js` (slide overlay rules: 0% really means no overlay; slides without text or buttons get none)
+- `components/site/BarChart/` and `components/site/DataTable/` (CSS-only bar charts and row-by-row tables for the Page Builder)
+- `components/site/shared/PdfDocumentViewer.js` (continuous scroll with lazy page rendering, text layer, search and go-to-page)
+- `lib/careers/openings.js` (Careers cards are the one list of current openings for the careers and internship forms; passed by `ComponentRenderer` as `pageOpenings`) + `app/api/public/internship-upload/openings/route.js`
+- `lib/donations/trustedSchemePrices.js` (Donate Now shows the same built-in scheme prices that `app/api/payment/initiate` charges; prices are read-only in the editor)
+- `models/DonationReceiptSettings.js` + `app/api/admin/settings/donation-receipt/route.js` + `components/admin/donations/ReceiptEmailSettingsModal.js` (admin-edited receipt email text used by `lib/emailTemplates/donationReceipt.js`)
+- `app/(site)/forms/[formId]/page.js` (shareable public page for one published form)
 
 ---
 

@@ -5,10 +5,10 @@ import {
   Button,
   Collapse,
   Col,
-  Drawer,
   Form,
   Input,
   InputNumber,
+  Modal,
   Row,
   Select,
   Space,
@@ -16,6 +16,7 @@ import {
   Table,
   Tabs,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from "antd";
@@ -196,32 +197,38 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
   };
 
   return (
-    <Drawer
+    <Modal
       title={
         <Space>
           <EditOutlined />
           <span>{isEdit ? record?.name || "Edit Testimonial" : "Edit Testimonial"}</span>
         </Space>
       }
-      placement="right"
-      width={Math.min(
-        640,
-        typeof window !== "undefined" ? window.innerWidth * 0.94 : 640,
-      )}
+      width={760}
+      style={{ top: 24 }}
+      styles={{
+        body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
+      }}
       open={open}
-      onClose={() => {
+      maskClosable={!saving}
+      onCancel={() => {
         if (saving) return;
         onClose();
       }}
-      extra={
-        <Button
-          type="primary"
-          icon={<CheckOutlined />}
-          loading={saving}
-          onClick={handleSave}
-        >
-          {isEdit ? "Update" : "Create"}
-        </Button>
+      footer={
+        <Space wrap style={{ justifyContent: "flex-end" }}>
+          <Button onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            type="primary"
+            icon={<CheckOutlined />}
+            loading={saving}
+            onClick={handleSave}
+          >
+            {isEdit ? "Update" : "Create"}
+          </Button>
+        </Space>
       }
     >
       {loadingDetail ? (
@@ -365,7 +372,7 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
           />
         </Form>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -523,22 +530,23 @@ export default function AdminTestimonialsListPage() {
               <Typography.Text code copyable={false}>
                 {snippet}
               </Typography.Text>
-              <Button
-                type="text"
-                size="small"
-                icon={<CopyOutlined />}
-                disabled={!snippet}
-                aria-label="Copy shortcode"
-                title="Copy shortcode"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(snippet);
-                    message.success("Shortcode copied");
-                  } catch {
-                    message.error("Copy failed");
-                  }
-                }}
-              />
+              <Tooltip title="Copy shortcode">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<CopyOutlined />}
+                  disabled={!snippet}
+                  aria-label="Copy shortcode"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(snippet);
+                      message.success("Shortcode copied");
+                    } catch {
+                      message.error("Copy failed");
+                    }
+                  }}
+                />
+              </Tooltip>
             </Space>
           );
         },

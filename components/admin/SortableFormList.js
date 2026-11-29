@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Collapse } from "antd";
+import { Button, Collapse, Tooltip } from "antd";
 import { DeleteOutlined, PlusOutlined, ArrowUpOutlined, ArrowDownOutlined, HolderOutlined } from "@ant-design/icons";
 import {
   DndContext,
@@ -142,39 +142,46 @@ function SortableRow({
           marginLeft: 4,
         }}
       >
-        <Button
-          type="text"
-          size="small"
-          icon={<ArrowUpOutlined />}
-          disabled={itemIndex === 0}
-          onClick={(e) => {
-            e.stopPropagation();
-            onMoveUp?.();
-          }}
-          title="Move up"
-        />
-        <Button
-          type="text"
-          size="small"
-          icon={<ArrowDownOutlined />}
-          disabled={itemIndex === totalItems - 1}
-          onClick={(e) => {
-            e.stopPropagation();
-            onMoveDown?.();
-          }}
-          title="Move down"
-        />
-        {!hideRemove && (allowDeleteLast ? totalItems >= 1 : totalItems > 1) && (
+        <Tooltip title="Move up">
           <Button
             type="text"
-            danger
             size="small"
-            icon={<DeleteOutlined />}
+            icon={<ArrowUpOutlined />}
+            disabled={itemIndex === 0}
             onClick={(e) => {
               e.stopPropagation();
-              onRemove?.();
+              onMoveUp?.();
             }}
+            aria-label="Move up"
           />
+        </Tooltip>
+        <Tooltip title="Move down">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowDownOutlined />}
+            disabled={itemIndex === totalItems - 1}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveDown?.();
+            }}
+            aria-label="Move down"
+          />
+        </Tooltip>
+        {!hideRemove && (allowDeleteLast ? totalItems >= 1 : totalItems > 1) && (
+          <Tooltip title="Remove">
+            <Button
+              type="text"
+              danger
+              size="small"
+              icon={<DeleteOutlined />}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemove?.();
+              }}
+              aria-label="Remove"
+            />
+          </Tooltip>
         )}
       </div>
     </div>
@@ -303,14 +310,16 @@ export default function SortableFormList({
       </DndContext>
       {!hideAdd && (
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
-          <Button
-            type="primary"
-            shape="circle"
-            size="large"
-            icon={<PlusOutlined />}
-            onClick={() => add(defaultAddPayload)}
-            title="Add New"
-          />
+          <Tooltip title="Add new">
+            <Button
+              type="primary"
+              shape="circle"
+              size="large"
+              icon={<PlusOutlined />}
+              onClick={() => add(defaultAddPayload)}
+              aria-label="Add new"
+            />
+          </Tooltip>
         </div>
       )}
     </>

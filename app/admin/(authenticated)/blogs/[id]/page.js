@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Button,
@@ -16,6 +16,7 @@ import {
   Tag,
   Alert,
   Modal,
+  Tooltip,
 } from "antd";
 import {
   ArrowLeftOutlined,
@@ -31,6 +32,10 @@ import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { useAdminAuth } from "@/components/admin/AdminAuthContext";
 import { CONTENT_STATUSES, getContentStatusMeta } from "@/lib/workflow/constants";
+import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/components/admin/forms/SeoFields";
+import { useSaveFeedback } from "@/components/admin/forms/saveFeedback";
+import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
 
 const DESKTOP_REQUIRED_WIDTH = 1200;
 const DESKTOP_REQUIRED_HEIGHT = 1000;
@@ -90,6 +95,10 @@ export default function AdminBlogEditPage() {
   const [saving, setSaving] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [form] = Form.useForm();
+  const [dirty, setDirty] = useState(false);
+  const markDirty = useCallback(() => setDirty(true), []);
+  useUnsavedChangesGuard(dirty);
+  const feedback = useSaveFeedback({ form });
 
   const isOwner = () => {
     if (!post) return false;
@@ -131,13 +140,13 @@ export default function AdminBlogEditPage() {
         excerpt: initialSource.excerpt,
         featuredImage: initialSource.featuredImage,
         featuredImageMobile: initialSource.featuredImageMobile,
-        status: postData.status,
         category: initialSource.category?._id || initialSource.category || undefined,
         tags: Array.isArray(initialSource.tags) ? initialSource.tags : [],
         metaTitle: initialSource.meta?.metaTitle,
         metaDescription: initialSource.meta?.metaDescription,
         metaKeywords: initialSource.meta?.metaKeywords,
       });
+      setDirty(false);
     } catch {
       message.error("Failed to load post");
     } finally {
@@ -152,12 +161,16 @@ export default function AdminBlogEditPage() {
 
   const onFinish = async (values, submitForReview = false) => {
     setSaving(true);
+    feedback.clear();
     try {
+      // Status only changes through the workflow actions (Publish, Approve,
+      // Submit for Review...), never from a normal save.
+      const { status: _ignoredStatus, ...fields } = values;
       const res = await fetch(`/api/admin/blogs/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...values,
+          ...fields,
           featuredImage: values.featuredImage || "",
           featuredImageMobile: values.featuredImageMobile || "",
           category: values.category || null,
@@ -170,13 +183,16 @@ export default function AdminBlogEditPage() {
           submitForReview: Boolean(submitForReview),
         }),
       });
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        message.error(data.error || "Save failed");
+        await feedback.failFromResponse(res, "Could not save the post");
         return;
       }
+      const data = await res.json().catch(() => ({}));
+      setDirty(false);
       message.success(data.message || (submitForReview ? "Submitted for Admin review" : "Saved"));
       loadPost();
+    } catch (err) {
+      feedback.failFromException(err, "Could not save the post");
     } finally {
       setSaving(false);
     }
@@ -276,11 +292,13 @@ export default function AdminBlogEditPage() {
       title={
         <>
           <Link href="/admin/blogs" style={{ marginRight: 8 }}>
-            <Button
-              icon={<ArrowLeftOutlined />}
-              type="text"
-              aria-label="Back to blogs"
-            />
+            <Tooltip title="Back to blogs">
+              <Button
+                icon={<ArrowLeftOutlined />}
+                type="text"
+                aria-label="Back to blogs"
+              />
+            </Tooltip>
           </Link>
           <span>Edit Post</span>
         </>
@@ -314,6 +332,8 @@ export default function AdminBlogEditPage() {
         </Space>
       }
     >
+      {feedback.alert}
+
       {/* Workflow Status Banners */}
       {post.status === CONTENT_STATUSES.CHANGES_REQUESTED && post.reviewComments && (
         <Alert
@@ -363,31 +383,34 @@ export default function AdminBlogEditPage() {
         layout="vertical"
         size="large"
         disabled={isLocked}
+        scrollToFirstError
+        onValuesChange={(changed) => {
+          // Rich text "content" counts only when the user edits it (see onUserEdit).
+          if (Object.keys(changed).some((key) => key !== "content")) markDirty();
+        }}
         onFinish={(values) => onFinish(values, false)}
+        onFinishFailed={feedback.onFinishFailed}
       >
         <Row gutter={[16, 16]}>
-          <Form.Item name="status" hidden initialValue="draft">
-            <Input />
-          </Form.Item>
 
           <Col xs={24} sm={12} xl={6}>
             <Form.Item
               name="title"
               label="Title"
-              rules={[{ required: true }]}
+              rules={[{ required: true, whitespace: true, message: "Please enter the post title" }]}
               className="mb-0"
             >
-              <Input />
+              <Input showCount maxLength={CONTENT_TITLE_MAX} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={6}>
             <Form.Item
               name="slug"
               label="Slug"
-              rules={[{ required: true }]}
+              rules={[{ required: true, whitespace: true, message: "Please enter the slug" }]}
               className="mb-0"
             >
-              <Input />
+              <Input maxLength={SLUG_MAX} />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={6}>
@@ -417,34 +440,13 @@ export default function AdminBlogEditPage() {
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaTitle"
-              label="Meta title"
-              extra="Used for social sharing title (Facebook, X, LinkedIn, WhatsApp, Telegram, Email)."
-              className="mb-0"
-            >
-              <Input />
-            </Form.Item>
+            <MetaTitleField className="mb-0" />
           </Col>
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaDescription"
-              label="Meta description"
-              extra="Used for social sharing description when available."
-              className="mb-0"
-            >
-              <Input.TextArea rows={2} />
-            </Form.Item>
+            <MetaDescriptionField rows={2} className="mb-0" />
           </Col>
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item
-              name="metaKeywords"
-              label="Meta keywords"
-              extra="Comma separated. Example: education, scholarship, ngo"
-              className="mb-0"
-            >
-              <Input />
-            </Form.Item>
+            <MetaKeywordsField className="mb-0" />
           </Col>
 
           <Col span={24}>
@@ -458,7 +460,7 @@ export default function AdminBlogEditPage() {
                   <Input.TextArea rows={3} />
                 </Form.Item>
                 <Form.Item name="content" label="Description" className="mb-0">
-                  <RichTextEditor />
+                  <RichTextEditor onUserEdit={markDirty} />
                 </Form.Item>
               </Col>
 
@@ -523,7 +525,12 @@ export default function AdminBlogEditPage() {
                         icon={<SendOutlined />}
                         loading={saving}
                         onClick={() => {
-                          form.validateFields().then((vals) => onFinish(vals, true));
+                          form
+                            .validateFields()
+                            .then((vals) => onFinish(vals, true))
+                            .catch((err) => {
+                              if (err?.errorFields) feedback.onFinishFailed(err);
+                            });
                         }}
                         style={{ backgroundColor: "#fa8c16", borderColor: "#fa8c16" }}
                       >

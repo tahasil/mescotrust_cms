@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, Descriptions, Input, Modal, Select, Space, Table, Tag, message } from "antd";
-import { CheckOutlined, DeleteOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { Button, Descriptions, Input, Modal, Select, Space, Table, Tag, Tooltip, message } from "antd";
+import { CheckOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
 import { ThemeAdminCard } from "@/styles/Theme";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
@@ -129,26 +129,6 @@ export default function AdminVolunteersFeedbackPage() {
     }
     message.success("Marked as read");
     fetchList(page, search, statusFilter, sourceFilter);
-  };
-
-  const handleDelete = (id) => {
-    Modal.confirm({
-      title: "Delete this feedback?",
-      content: "This action cannot be undone.",
-      okText: "Delete",
-      okType: "danger",
-      onOk: async () => {
-        const res = await fetch(`/api/admin/volunteers-feedback/${id}`, {
-          method: "DELETE",
-        });
-        if (!res.ok) {
-          message.error("Delete failed");
-          return;
-        }
-        message.success("Deleted");
-        fetchList(page, search, statusFilter, sourceFilter);
-      },
-    });
   };
 
   const sourceSelectOptions = useMemo(
@@ -282,22 +262,18 @@ export default function AdminVolunteersFeedbackPage() {
             width: 95,
             render: (_, record) => (
               <Space>
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<EyeOutlined />}
-                  onClick={() => {
-                    setViewItem(record);
-                    if (!record.isRead) markRead(record._id);
-                  }}
-                />
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  onClick={() => handleDelete(record._id)}
-                />
+                <Tooltip title="View details">
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<EyeOutlined />}
+                    aria-label="View details"
+                    onClick={() => {
+                      setViewItem(record);
+                      if (!record.isRead) markRead(record._id);
+                    }}
+                  />
+                </Tooltip>
               </Space>
             ),
           },

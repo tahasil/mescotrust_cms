@@ -7,6 +7,7 @@ import {
   Select,
   Button,
   ColorPicker,
+  Tooltip,
 } from "antd";
 import {
   PlusOutlined,
@@ -128,33 +129,40 @@ export function ArrayEditor({ field, themeColorOptions }) {
                     {itemLabel} #{name + 1}
                   </span>
                   <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<ArrowUpOutlined />}
-                      onClick={() => {
-                        if (name > 0) move(name, name - 1);
-                      }}
-                      disabled={name <= 0}
-                      aria-label={`Move ${itemLabel} ${name + 1} up`}
-                    />
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<ArrowDownOutlined />}
-                      onClick={() => {
-                        if (name < fields.length - 1) move(name, name + 1);
-                      }}
-                      disabled={name >= fields.length - 1}
-                      aria-label={`Move ${itemLabel} ${name + 1} down`}
-                    />
-                    <Button
-                      type="text"
-                      size="small"
-                      danger
-                      icon={<DeleteOutlined />}
-                      onClick={() => remove(name)}
-                    />
+                    <Tooltip title="Move up">
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<ArrowUpOutlined />}
+                        onClick={() => {
+                          if (name > 0) move(name, name - 1);
+                        }}
+                        disabled={name <= 0}
+                        aria-label={`Move ${itemLabel} ${name + 1} up`}
+                      />
+                    </Tooltip>
+                    <Tooltip title="Move down">
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<ArrowDownOutlined />}
+                        onClick={() => {
+                          if (name < fields.length - 1) move(name, name + 1);
+                        }}
+                        disabled={name >= fields.length - 1}
+                        aria-label={`Move ${itemLabel} ${name + 1} down`}
+                      />
+                    </Tooltip>
+                    <Tooltip title="Remove">
+                      <Button
+                        type="text"
+                        size="small"
+                        danger
+                        icon={<DeleteOutlined />}
+                        onClick={() => remove(name)}
+                        aria-label={`Remove ${itemLabel} ${name + 1}`}
+                      />
+                    </Tooltip>
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
@@ -272,14 +280,16 @@ export function ArrayEditor({ field, themeColorOptions }) {
               <div
                 style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}
               >
-                <Button
-                  type="primary"
-                  shape="circle"
-                  size="large"
-                  icon={<PlusOutlined />}
-                  onClick={() => add(defaultItem)}
-                  title={addButtonTitle || `Add ${itemLabel}`}
-                />
+                <Tooltip title={addButtonTitle || `Add ${itemLabel}`}>
+                  <Button
+                    type="primary"
+                    shape="circle"
+                    size="large"
+                    icon={<PlusOutlined />}
+                    onClick={() => add(defaultItem)}
+                    aria-label={addButtonTitle || `Add ${itemLabel}`}
+                  />
+                </Tooltip>
               </div>
             ) : (
               <Button

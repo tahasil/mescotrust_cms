@@ -1,71 +1,24 @@
 "use client";
 
 import { useState, useEffect, useRef, forwardRef, useImperativeHandle } from "react";
-import { Form, Input, Row, Col, Collapse, message, Spin, Select } from "antd";
+import { Alert, Form, Input, Row, Col, Collapse, message, Spin, Select, Switch } from "antd";
 import ManageSectionFields from "@/components/admin/ManageSectionFields";
 import SortableFormList from "@/components/admin/SortableFormList";
 import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { getBlockName, getDefaultOpeningKind, resolveOpeningKind } from "@/lib/careers/openings";
 
 const API_PATH = "/api/theme/Careers";
 const PREFIX = "careers";
 
-const DEFAULT_CAREERS_UPLOAD_POSITIONS = [
-  "Programme Coordinator",
-  "Medical Officer",
-  "Accounts Executive",
-  "Content & Communications Executive",
+const OPENING_TYPE_OPTIONS = [
+  { label: "Job", value: "job" },
+  { label: "Internship", value: "internship" },
 ];
 
-function extractPositionsFromData(data) {
-  if (!data || typeof data !== "object") return [];
-  const raw =
-    data?.internshipUploadRoles ??
-    data?.careersUploadPositions ??
-    data?.positions ??
-    data?.roles;
-  if (Array.isArray(raw) && raw.length > 0) {
-    return raw
-      .map((s) => (typeof s === "object" ? String(s?.title || s?.name || "").trim() : String(s).trim()))
-      .filter(Boolean);
-  }
-  const text =
-    data?.internshipUploadRolesText ??
-    data?.careersUploadPositionsText ??
-    data?.positionsText;
-  if (typeof text === "string" && text.trim()) {
-    return text
-      .split("\n")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-  return [];
-}
-
-function findMatchingPosition(val, positions) {
-  if (!val || typeof val !== "string" || !Array.isArray(positions) || positions.length === 0) {
-    return null;
-  }
-  const raw = val.trim();
-  const exact = positions.find((p) => p.toLowerCase() === raw.toLowerCase());
-  if (exact) return exact;
-
-  let rolePart = raw;
-  if (raw.includes("role=")) {
-    try {
-      const q = raw.includes("?") ? raw.split("?")[1] : raw;
-      const sp = new URLSearchParams(q);
-      if (sp.get("role")) rolePart = sp.get("role");
-    } catch {}
-  }
-  const cleanRole = rolePart.toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (!cleanRole) return null;
-  const match = positions.find((p) => {
-    const cleanPos = p.toLowerCase().replace(/[^a-z0-9]/g, "");
-    return cleanPos === cleanRole;
-  });
-  return match || null;
+function isExternalUrl(url) {
+  return /^(https?:\/\/|mailto:)/i.test(String(url || "").trim());
 }
 
 const DEFAULT_ITEMS = [
@@ -74,13 +27,18 @@ const DEFAULT_ITEMS = [
   { title: "Content & Communications Executive", department: "Media", location: "Mumbai", type: "Full-time", applyUrl: "Content & Communications Executive", btnText: "Apply Now" },
 ];
 
-function normalizeItem(it) {
+// The card title is the role offered in the application form on the page
+// (NEW-03), so the old "Apply URL" role name is no longer needed. Only a real
+// external link (https:// or mailto:) is kept; anything else is dropped.
+function normalizeItem(it, defaultKind = "job") {
+  const applyUrl = it?.applyUrl != null ? String(it.applyUrl).trim() : "";
   return {
     title: it?.title != null ? String(it.title).trim() : "",
+    openingType: resolveOpeningKind(it, defaultKind),
     department: it?.department != null ? String(it.department).trim() : "",
     location: it?.location != null ? String(it.location).trim() : "",
     type: it?.type != null ? String(it.type).trim() : "",
-    applyUrl: it?.applyUrl != null ? String(it.applyUrl).trim() : "",
+    applyUrl: isExternalUrl(applyUrl) ? applyUrl : "",
     btnText: it?.btnText != null ? String(it.btnText).trim() : "Apply Now",
   };
 }
@@ -92,50 +50,15 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
   const [themeColorOptions, setThemeColorOptions] = useState(themeColorOptionsProp);
   const [reorderMovedIndex, setReorderMovedIndex] = useState(-1);
   const [reorderDirection, setReorderDirection] = useState("up");
-  const [careersUploadPositions, setCareersUploadPositions] = useState(DEFAULT_CAREERS_UPLOAD_POSITIONS);
-  const [fetchingPositions, setFetchingPositions] = useState(false);
   const themeFetchedForColorsRef = useRef(false);
   const isPageBlock = source === "page";
-
-  const loadPositions = () => {
-    let fromBlocks = [];
-    if (Array.isArray(allPageBlocks)) {
-      const cuBlock = allPageBlocks.find(
-        (b) => b?.baseComponent === "CareersUpload" || b?.componentId === "CareersUpload" || b?.baseComponent === "InternshipUpload" || b?.componentId === "InternshipUpload"
-      );
-      if (cuBlock?.props) {
-        fromBlocks = extractPositionsFromData(cuBlock.props);
-      }
-    }
-
-    if (fromBlocks.length > 0) {
-      setCareersUploadPositions(fromBlocks);
-    }
-
-    setFetchingPositions(true);
-    fetch("/api/theme/CareersUpload", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : {}))
-      .then((themeData) => {
-        const fromTheme = extractPositionsFromData(themeData);
-        if (fromBlocks.length > 0) {
-          setCareersUploadPositions(fromBlocks);
-        } else if (fromTheme.length > 0) {
-          setCareersUploadPositions(fromTheme);
-        } else {
-          setCareersUploadPositions(DEFAULT_CAREERS_UPLOAD_POSITIONS);
-        }
-      })
-      .catch(() => {
-        if (fromBlocks.length === 0) {
-          setCareersUploadPositions(DEFAULT_CAREERS_UPLOAD_POSITIONS);
-        }
-      })
-      .finally(() => setFetchingPositions(false));
-  };
-
-  useEffect(() => {
-    loadPositions();
-  }, [allPageBlocks]);
+  const pageBlockNames = Array.isArray(allPageBlocks) ? allPageBlocks.map(getBlockName) : [];
+  const pageHasCareersForm = pageBlockNames.includes("CareersUpload");
+  const pageHasInternshipForm = pageBlockNames.includes("InternshipUpload");
+  const defaultKind = getDefaultOpeningKind({
+    hasCareersForm: pageHasCareersForm,
+    hasInternshipForm: pageHasInternshipForm,
+  });
 
   useEffect(() => {
     if (themeColorOptionsProp?.length > 0) setThemeColorOptions(themeColorOptionsProp);
@@ -145,14 +68,7 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
     setLoading(true);
     const setFormAndColors = (data, theme) => {
       const items = Array.isArray(data?.careersItems)
-        ? data.careersItems.map((it) => {
-            const normalized = normalizeItem(it);
-            const matched = findMatchingPosition(normalized.applyUrl, careersUploadPositions);
-            if (matched) {
-              normalized.applyUrl = matched;
-            }
-            return normalized;
-          })
+        ? data.careersItems.map((it) => normalizeItem(it, defaultKind))
         : [];
       form.setFieldsValue({
         ...getManageSectionInitialValues(PREFIX, data),
@@ -167,7 +83,8 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
         careersMetaTextColorKey: data?.careersMetaTextColorKey != null ? String(data.careersMetaTextColorKey).trim() : "",
         careersBtnBgColorKey: data?.careersBtnBgColorKey != null ? String(data.careersBtnBgColorKey).trim() : "",
         careersBtnTextColorKey: data?.careersBtnTextColorKey != null ? String(data.careersBtnTextColorKey).trim() : "",
-        careersItems: items.length > 0 ? items : DEFAULT_ITEMS.map(normalizeItem),
+        careersShowInternshipOpenings: data?.careersShowInternshipOpenings === true,
+        careersItems: items.length > 0 ? items : DEFAULT_ITEMS.map((it) => normalizeItem(it, defaultKind)),
       });
       if (theme) {
         const palette = theme?.themePalette || {};
@@ -199,13 +116,13 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
       .then(([data, theme]) => setFormAndColors(data, theme))
       .catch(() => message.error("Failed to load Careers"))
       .finally(() => setLoading(false));
-  }, [form, isPageBlock, initialDataProp]);
+  }, [form, isPageBlock, initialDataProp, defaultKind]);
 
   const handleUpdate = () => {
     form.validateFields().then(() => {
       const values = form.getFieldsValue(true);
       const rawItems = values.careersItems ?? [];
-      const items = Array.isArray(rawItems) ? rawItems.map(normalizeItem) : [];
+      const items = Array.isArray(rawItems) ? rawItems.map((it) => normalizeItem(it, defaultKind)) : [];
       const payload = {
         ...getManageSectionPayload(PREFIX, values),
         mainTitle: values.mainTitle != null ? String(values.mainTitle).trim() : "",
@@ -219,6 +136,7 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
         careersMetaTextColorKey: values.careersMetaTextColorKey != null ? String(values.careersMetaTextColorKey).trim() : "",
         careersBtnBgColorKey: values.careersBtnBgColorKey != null ? String(values.careersBtnBgColorKey).trim() : "",
         careersBtnTextColorKey: values.careersBtnTextColorKey != null ? String(values.careersBtnTextColorKey).trim() : "",
+        careersShowInternshipOpenings: values.careersShowInternshipOpenings === true,
         careersItems: items,
       };
       if (isPageBlock && onSaveToPage) {
@@ -240,7 +158,7 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
     }).catch(() => {});
   };
 
-  useImperativeHandle(ref, () => ({ update: handleUpdate }), []);
+  useImperativeHandle(ref, () => ({ update: handleUpdate }), [defaultKind]);
 
   if (loading) {
     return <div style={{ padding: 48, textAlign: "center" }}><Spin /></div>;
@@ -266,6 +184,29 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
             key: "items",
             label: "Manage Jobs",
             children: (
+              <>
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 16 }}
+                message="These cards are the current openings"
+                description={
+                  <>
+                    The application form on this page lists exactly these openings, plus Other: the Careers
+                    form shows the Job cards and the Internship form shows the Internship cards. To close a
+                    role, remove its card. Internship cards get an Internship label, and Apply takes people to
+                    the internship form.
+                  </>
+                }
+              />
+              <Form.Item
+                name="careersShowInternshipOpenings"
+                label="Also show internship openings from the Internships page"
+                valuePropName="checked"
+                extra="Lists the openings from the page that has the internship application form, marked Internship, so they are kept in one place. Leave this off on the Internships page itself."
+              >
+                <Switch />
+              </Form.Item>
               <Form.List name="careersItems">
                 {(fields, { add, remove, move }) => (
                   <SortableFormList
@@ -277,10 +218,11 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
                     addButtonText="Add job"
                     defaultAddPayload={{
                       title: "",
+                      openingType: defaultKind,
                       department: "",
                       location: "",
-                      type: "Full-time",
-                      applyUrl: careersUploadPositions[0] || "",
+                      type: defaultKind === "internship" ? "Internship" : "Full-time",
+                      applyUrl: "",
                       btnText: "Apply Now",
                     }}
                     reorderMovedIndex={reorderMovedIndex}
@@ -292,14 +234,20 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
                     }}
                     renderItemContent={(name, restField) => (
                       <Row gutter={[16, 16]}>
-                        <Col span={24}>
+                        <Col span={16}>
                           <Form.Item
                             {...restField}
                             name={[name, "title"]}
                             label="Job Title"
+                            extra="Shown on the card and offered as a role in the application form."
                             rules={[{ required: true, message: "Title is required" }]}
                           >
                             <Input placeholder="e.g. Programme Coordinator" size="large" />
+                          </Form.Item>
+                        </Col>
+                        <Col span={8}>
+                          <Form.Item {...restField} name={[name, "openingType"]} label="Opening type">
+                            <Select size="large" options={OPENING_TYPE_OPTIONS} />
                           </Form.Item>
                         </Col>
                         <Col span={12}>
@@ -324,63 +272,20 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
                         </Col>
                         <Col span={24}>
                           <Form.Item
-                            noStyle
-                            shouldUpdate={(prev, cur) =>
-                              prev?.careersItems?.[name]?.applyUrl !== cur?.careersItems?.[name]?.applyUrl
-                            }
+                            {...restField}
+                            name={[name, "applyUrl"]}
+                            label="External apply link (optional)"
+                            extra="Leave empty so Apply opens the application form with this role selected. Only use this for a link to another site (https://...) or an email (mailto:...)."
+                            rules={[
+                              {
+                                validator: (_, value) =>
+                                  !value || isExternalUrl(value)
+                                    ? Promise.resolve()
+                                    : Promise.reject(new Error("Use a full https:// or mailto: link, or leave it empty")),
+                              },
+                            ]}
                           >
-                            {() => {
-                              const curVal = form.getFieldValue(["careersItems", name, "applyUrl"]);
-                              const baseOptions = careersUploadPositions.map((pos) => ({
-                                label: pos,
-                                value: pos,
-                              }));
-                              const matched = findMatchingPosition(curVal, careersUploadPositions);
-                              if (curVal && !careersUploadPositions.includes(curVal) && !matched) {
-                                baseOptions.push({
-                                  label: `${curVal} (Custom / External)`,
-                                  value: curVal,
-                                });
-                              }
-                              return (
-                                <Form.Item
-                                  {...restField}
-                                  name={[name, "applyUrl"]}
-                                  label={
-                                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
-                                      <span>Apply URL</span>
-                                      <span
-                                        onClick={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          loadPositions();
-                                          message.info("Positions refreshed from Careers Upload");
-                                        }}
-                                        style={{
-                                          fontSize: 12,
-                                          color: "#1890ff",
-                                          cursor: "pointer",
-                                          fontWeight: "normal",
-                                          marginLeft: 8,
-                                        }}
-                                      >
-                                        ↻ Refresh Positions
-                                      </span>
-                                    </div>
-                                  }
-                                  extra="Select the position from Careers Upload. Clicking Apply on the job card will scroll to the form and auto-select this role."
-                                >
-                                  <Select
-                                    size="large"
-                                    showSearch
-                                    allowClear
-                                    placeholder="Select position from Careers Upload..."
-                                    loading={fetchingPositions}
-                                    options={baseOptions}
-                                  />
-                                </Form.Item>
-                              );
-                            }}
+                            <Input placeholder="https://..." size="large" allowClear />
                           </Form.Item>
                         </Col>
                       </Row>
@@ -388,6 +293,7 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
                   />
                 )}
               </Form.List>
+              </>
             ),
           },
         ]}

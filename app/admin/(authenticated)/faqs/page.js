@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Button,
   Col,
-  Drawer,
   Form,
   Input,
   InputNumber,
+  Modal,
   Popconfirm,
   Row,
   Select,
@@ -37,6 +37,11 @@ import { DEFAULT_FAQ_CATEGORIES } from "@/lib/faqDefaults";
 import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
 import RichTextEditor from "@/components/admin/RichTextEditor";
+
+// Pop-up editors scroll inside the body so the footer buttons stay in view.
+const MODAL_SCROLL_STYLES = {
+  body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
+};
 
 const { Text, Paragraph } = Typography;
 
@@ -611,20 +616,24 @@ export default function AdminFaqsPage() {
         }}
       />
 
-      {/* Add / Edit FAQ Drawer */}
-      <Drawer
+      {/* Add / Edit FAQ pop-up */}
+      <Modal
         title={editingFaq ? "Edit FAQ" : "Add New FAQ"}
         open={drawerOpen}
-        onClose={() => {
+        onCancel={() => {
           if (!saving) {
             setDrawerOpen(false);
             setEditingFaq(null);
             form.resetFields();
           }
         }}
-        width={680}
-        extra={
-          <Space>
+        width={760}
+        style={{ top: 24 }}
+        styles={MODAL_SCROLL_STYLES}
+        maskClosable={!saving}
+        forceRender
+        footer={
+          <Space wrap style={{ justifyContent: "flex-end" }}>
             <Button
               onClick={() => {
                 setDrawerOpen(false);
@@ -655,7 +664,7 @@ export default function AdminFaqsPage() {
           </Form.Item>
 
           <Row gutter={16}>
-            <Col span={14}>
+            <Col xs={24} sm={14}>
               <Form.Item
                 name="category"
                 label="Category"
@@ -670,7 +679,7 @@ export default function AdminFaqsPage() {
                 />
               </Form.Item>
             </Col>
-            <Col span={10}>
+            <Col xs={24} sm={10}>
               <Form.Item
                 name="order"
                 label="Display Order"
@@ -691,7 +700,7 @@ export default function AdminFaqsPage() {
           </Form.Item>
 
           <Row gutter={16}>
-            <Col span={14}>
+            <Col xs={24} sm={14}>
               <Form.Item
                 name="tags"
                 label="Tags / Keywords"
@@ -700,7 +709,7 @@ export default function AdminFaqsPage() {
                 <Select mode="tags" placeholder="Add keyword tags..." tokenSeparators={[","]} />
               </Form.Item>
             </Col>
-            <Col span={6}>
+            <Col xs={12} sm={6}>
               <Form.Item name="status" label="Status">
                 <Select
                   options={[
@@ -710,29 +719,36 @@ export default function AdminFaqsPage() {
                 />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={12} sm={4}>
               <Form.Item name="isFeatured" label="Featured" valuePropName="checked">
                 <Switch />
               </Form.Item>
             </Col>
           </Row>
         </Form>
-      </Drawer>
+      </Modal>
 
-      {/* Edit Frontend Colors Drawer */}
-      <Drawer
+      {/* Edit Frontend Colors pop-up */}
+      <Modal
         title="Edit FAQ Frontend Colors & Settings"
         open={colorsDrawerOpen}
-        onClose={() => setColorsDrawerOpen(false)}
-        width={540}
-        extra={
-          <Button
-            type="primary"
-            onClick={handleSaveColors}
-            loading={savingColors}
-          >
-            Save Colors
-          </Button>
+        onCancel={() => setColorsDrawerOpen(false)}
+        width={720}
+        style={{ top: 24 }}
+        styles={MODAL_SCROLL_STYLES}
+        footer={
+          <Space wrap style={{ justifyContent: "flex-end" }}>
+            <Button onClick={() => setColorsDrawerOpen(false)} disabled={savingColors}>
+              Cancel
+            </Button>
+            <Button
+              type="primary"
+              onClick={handleSaveColors}
+              loading={savingColors}
+            >
+              Save Colors
+            </Button>
+          </Space>
         }
       >
         {loadingColors ? (
@@ -748,7 +764,7 @@ export default function AdminFaqsPage() {
             />
           </Form>
         )}
-      </Drawer>
+      </Modal>
     </ThemeAdminCard>
   );
 }

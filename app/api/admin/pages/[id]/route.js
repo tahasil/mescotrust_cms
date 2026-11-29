@@ -52,6 +52,16 @@ export async function PUT(req, { params }) {
     const body = scrubUnsafeUrls(await req.json());
     const { title, slug: rawSlug, status, layout, meta, locale } = body;
 
+    // A title is optional in the request (partial updates), but when it is
+    // sent it must not be empty. Pages are never silently named "Untitled".
+    const cleanTitle = title !== undefined ? sanitizePlainText(title).trim() : undefined;
+    if (title !== undefined && !cleanTitle) {
+      return NextResponse.json(
+        { error: "Page title is required. Open Page Settings and enter a title." },
+        { status: 400 },
+      );
+    }
+
     await connectDB();
     const page = await Page.findById(id);
     if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -73,7 +83,7 @@ export async function PUT(req, { params }) {
       }
       page.slug = nextSlug;
     }
-    if (title !== undefined) page.title = sanitizePlainText(title) || "Untitled";
+    if (cleanTitle !== undefined) page.title = cleanTitle;
     if (status !== undefined) page.status = status;
     if (Array.isArray(layout)) {
       const normalizedLayout = normalizeAboutPageDesign(nextSlug, layout);
