@@ -18,7 +18,7 @@ function getBaseComponent(block) {
 }
 
 /** Load one published Page Builder document and merge component defaults. */
-export async function loadPageBuilderDocument({ pageId, slug, pathname }) {
+export async function loadPageBuilderDocument({ pageId, slug, pathname, propOverrides = null }) {
   await connectDB();
   const query = pageId ? { _id: pageId, status: "published" } : { slug, status: "published" };
   const page = await Page.findOne(query).populate("layout.componentId").lean();
@@ -48,17 +48,32 @@ export async function loadPageBuilderDocument({ pageId, slug, pathname }) {
         props: {
           ...(defaultsByBase[baseComponent] || {}),
           ...(block.props || {}),
+          ...(propOverrides?.[baseComponent] || {}),
         },
       };
     }),
   };
 }
 
-/** Shared renderer for dedicated routes backed by Page Builder templates. */
-export default async function PageBuilderPage({ pageId, slug, pathname, emitBreadcrumbs = false }) {
+/**
+ * Shared renderer for dedicated routes backed by Page Builder templates.
+ * `propOverrides` ({ [baseComponent]: props }) lets a route adjust a template
+ * block, e.g. blog/event detail pages turn the banner heading into plain text
+ * because the article title below it is the page's one <h1>. `pageTitle`
+ * replaces the template page's own title (used for the breadcrumb), so a
+ * detail page ends its breadcrumb with the post/event name.
+ */
+export default async function PageBuilderPage({
+  pageId,
+  slug,
+  pathname,
+  emitBreadcrumbs = false,
+  propOverrides = null,
+  pageTitle = "",
+}) {
   let document;
   try {
-    document = await loadPageBuilderDocument({ pageId, slug, pathname });
+    document = await loadPageBuilderDocument({ pageId, slug, pathname, propOverrides });
   } catch {
     return (
       <div style={{ textAlign: "center", padding: "3rem 1rem" }}>
@@ -70,8 +85,9 @@ export default async function PageBuilderPage({ pageId, slug, pathname, emitBrea
   if (!document) notFound();
 
   const effectivePath = pathname || (document.page?.slug ? `/${document.page.slug}` : "");
+  const title = String(pageTitle || "").trim() || document.page?.title;
   const breadcrumbItems = emitBreadcrumbs && effectivePath
-    ? resolveBreadcrumbsForPage(effectivePath, document.page?.title)
+    ? resolveBreadcrumbsForPage(effectivePath, title)
     : [];
 
   return (
@@ -79,7 +95,7 @@ export default async function PageBuilderPage({ pageId, slug, pathname, emitBrea
       {breadcrumbItems.length > 0 ? (
         <BreadcrumbJsonLd items={breadcrumbItems} currentUrl={effectivePath} />
       ) : null}
-      <ComponentRenderer layout={document.layout} pageTitle={document.page?.title} />
+      <ComponentRenderer layout={document.layout} pageTitle={title} />
     </>
   );
 }

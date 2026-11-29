@@ -32,6 +32,8 @@ export default function InnerPageHero(props) {
   // hero headline, which is often a tagline with *highlight* markup. Falls
   // back to the headline, markup stripped, where no page title is passed.
   const pageTitle = String(props?.pageTitle ?? "").trim();
+  // Detail routes (blog post, event) render their own <h1> below the banner.
+  const TitleTag = props?.titleTag === "p" ? "p" : "h1";
   const items = resolveBreadcrumbsForPage(pathname, pageTitle || title, rawItems);
 
   return (
@@ -67,12 +69,12 @@ export default function InnerPageHero(props) {
               );
             })}
           </nav>
-          <h1 className="fable-page-hero__title" style={titleColor ? { color: titleColor } : undefined}>
+          <TitleTag className="fable-page-hero__title" style={titleColor ? { color: titleColor } : undefined}>
             {renderHighlightedTitle(title, props, {
               legacyColorKey: props?.innerPageHeroAccentColorKey,
               fallbackColorKey: "primarySoft",
             })}
-          </h1>
+          </TitleTag>
           {description ? (
             <p className="fable-page-hero__description" style={descriptionColor ? { color: descriptionColor } : undefined}>
               {description}

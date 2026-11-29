@@ -1,5 +1,6 @@
 "use client";
 
+import InlineStyle from "@/components/common/InlineStyle";
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -334,7 +335,7 @@ const baseMenuItems = [
     ),
   },
   {
-    key: "/admin/media",
+    key: "group:admin:media",
     icon: <PictureOutlined />,
     label: "Media",
     children: [
@@ -1259,7 +1260,7 @@ export default function AdminLayoutClient({
 
   return (
     <Layout className="admin-shell" style={{ minHeight: "100vh" }}>
-      <style>{`
+      <InlineStyle css={`
         ${ADMIN_LOADING_STYLE}
         @keyframes bellShake {
           0% { transform: rotate(0); }
@@ -1634,7 +1635,7 @@ export default function AdminLayoutClient({
             max-width: 100% !important;
           }
         }
-      `}</style>
+      `} />
 
       {/* Mobile backdrop */}
       <div

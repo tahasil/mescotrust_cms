@@ -314,6 +314,12 @@ export default function ShortCode(props) {
     resolvedComponentId,
   );
 
+  // Set on the server when the shortcode is a gallery / team / testimonial, so
+  // only that one API is asked instead of probing all three in turn.
+  const dynamicKind = ["gallery", "team", "testimonial"].includes(props?._shortcodeDynamicKind)
+    ? props._shortcodeDynamicKind
+    : "";
+
   const [moduleProps, setModuleProps] = useState(serverModuleProps || {});
   const [moduleLoading, setModuleLoading] = useState(false);
   const [moduleError, setModuleError] = useState("");
@@ -328,6 +334,8 @@ export default function ShortCode(props) {
 
   useEffect(() => {
     let cancelled = false;
+
+    const tryKind = (kind) => !dynamicKind || dynamicKind === kind;
 
     async function loadComponentProps() {
       if (isFaqShortcode) {
@@ -347,7 +355,7 @@ export default function ShortCode(props) {
         if (shortcodeValue) {
           setResolvingDynamic(true);
           // 1. Check if shortcode resolves to a dynamic Gallery (Image or Video)
-          try {
+          if (tryKind("gallery")) try {
             const galleryRes = await fetch(
               `/api/public/galleries/${encodeURIComponent(shortcodeValue)}`,
               { cache: "no-store" },
@@ -368,7 +376,7 @@ export default function ShortCode(props) {
           setGalleryData(null);
 
           // 2. Check if shortcode resolves to a team
-          try {
+          if (tryKind("team")) try {
             const res = await fetch(
               `/api/public/teams/${encodeURIComponent(shortcodeValue)}`,
               { cache: "no-store" },
@@ -388,7 +396,7 @@ export default function ShortCode(props) {
           setTeamData(null);
 
           // 3. Check if shortcode resolves to a testimonial group
-          try {
+          if (tryKind("testimonial")) try {
             const res = await fetch(
               `/api/public/testimonials/${encodeURIComponent(shortcodeValue)}`,
               { cache: "no-store" },
@@ -452,7 +460,7 @@ export default function ShortCode(props) {
     return () => {
       cancelled = true;
     };
-  }, [resolvedComponentId, shortcodeValue, serverModuleProps, serverTargetComponentId, isFaqShortcode]);
+  }, [resolvedComponentId, shortcodeValue, serverModuleProps, serverTargetComponentId, isFaqShortcode, dynamicKind]);
 
   const isGalleryShortcode = Boolean(galleryData);
   const isTeamShortcode = Boolean(teamData);

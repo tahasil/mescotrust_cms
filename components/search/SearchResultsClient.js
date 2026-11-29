@@ -40,8 +40,10 @@ function highlightMatch(text, query) {
   const regex = new RegExp(`(${words.join("|")})`, "gi");
   const parts = str.split(regex);
 
+  // split() with one capture group puts every match at an odd index. (Testing
+  // each part against the global regex skipped matches: it keeps lastIndex.)
   return parts.map((part, i) =>
-    regex.test(part) ? (
+    i % 2 === 1 ? (
       <mark key={i} className="search-mark">
         {part}
       </mark>
@@ -794,8 +796,10 @@ export default function SearchResultsClient({ initialData, initialQuery, initial
           background-color: #fef08a;
           color: #854d0e;
           font-weight: 600;
-          padding: 0 3px;
-          border-radius: 3px;
+          /* No side padding: a match inside a word ("Education|al") must not
+             look like two words. */
+          padding: 0;
+          border-radius: 2px;
         }
 
         /* Empty State */

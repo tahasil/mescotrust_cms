@@ -4,6 +4,7 @@
 // Ctrl+K / Cmd+K, opening a command-palette style pop-up. Results come from
 // GET /api/admin/search, which only returns what the signed-in person may open.
 
+import InlineStyle from "@/components/common/InlineStyle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -391,7 +392,7 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
 
   return (
     <>
-      <style>{`
+      <InlineStyle css={`
         .admin-gsearch-trigger {
           display: inline-flex;
           align-items: center;
@@ -506,7 +507,7 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
           .admin-gsearch-footer { display: none; }
           .admin-gsearch-list { max-height: calc(100vh - 140px); }
         }
-      `}</style>
+      `} />
 
       {compact ? (
         <Tooltip title={`Search admin (${shortcutLabel})`}>

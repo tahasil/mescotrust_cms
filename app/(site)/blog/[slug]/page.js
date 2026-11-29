@@ -17,6 +17,9 @@ import { serializeJsonLd } from "@/lib/security/jsonLd";
 
 export const revalidate = 60;
 
+// The post title is the page's <h1>; the template banner heading is text.
+const HERO_AS_TEXT = { InnerPageHero: { titleTag: "p" } };
+
 const BLOG_DETAILS_PAGE_ID = "6a632522bdd91c81b0d3c960";
 
 const getPublishedPostBySlug = cache(async (slug) => {
@@ -139,6 +142,8 @@ export default async function BlogPostPage({ params }) {
           pageId={BLOG_DETAILS_PAGE_ID}
           pathname={`/blog/${params.slug}`}
           emitBreadcrumbs={false}
+          propOverrides={HERO_AS_TEXT}
+          pageTitle={post.title}
         />
       </main>
     </>

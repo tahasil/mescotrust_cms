@@ -461,6 +461,8 @@ Key implementation files:
 - `lib/donations/trustedSchemePrices.js` (Donate Now shows the same built-in scheme prices that `app/api/payment/initiate` charges; prices are read-only in the editor)
 - `models/DonationReceiptSettings.js` + `app/api/admin/settings/donation-receipt/route.js` + `components/admin/donations/ReceiptEmailSettingsModal.js` (admin-edited receipt email text used by `lib/emailTemplates/donationReceipt.js`)
 - `app/(site)/forms/[formId]/page.js` (shareable public page for one published form)
+- `components/common/InlineStyle.js` (use for any `<style>` with CSS text: `<style>{css}</style>` escapes `>`/`&`/quotes on the server only and breaks hydration on every page that renders it)
+- `middleware.js` `PERMANENT_PUBLIC_REDIRECTS` (the Page Builder templates `/blogs`, `/blog-details`, `/event-list`, `/event-deatils` redirect to `/blog` and `/events`; the real routes load them by page ID). Blog/event detail routes pass `propOverrides` and `pageTitle` to `PageBuilderPage` so the post/event title is the only `<h1>` and ends the breadcrumb
 
 ---
 

@@ -206,8 +206,8 @@ export default function BlogSidebarFull({
         </div>
       )}
 
-      {/* Recent Posts */}
-      <div style={cardStyle}>
+      {/* Recent Posts (the card hides itself when there's no other post) */}
+      <div style={cardStyle} className="blog-sidebar-card">
         <BlogSidebar currentSlug={currentSlug} />
       </div>
 

@@ -569,8 +569,8 @@ export default function Faqs(props) {
                 className="faq-search-input"
                 placeholder={
                   lockedCategory
-                    ? `Search ${lockedCategory} questions...`
-                    : "Search frequently asked questions..."
+                    ? `Search ${lockedCategory} questions`
+                    : "Search questions"
                 }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}

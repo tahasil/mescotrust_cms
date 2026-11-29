@@ -93,24 +93,34 @@ const GalleryCard = styled.div`
 
 const GalleryCardTitle = styled.div`
   position: absolute;
-  bottom: 20px;
+  /* Vertical space sits outside the box so the two-line clamp cuts cleanly
+     (padding would show part of a third line). */
+  bottom: 36px;
   left: 0;
   right: 60px;
-  padding: 16px 20px;
+  padding: 0 20px;
   color: #fff;
   font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
   z-index: 1;
+  /* Two lines at most so a long title never runs under the play button;
+     the full title shows in the video pop-up. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   @media (max-width: 768px) {
     font-size: 14px;
-    padding: 12px 16px;
+    bottom: 32px;
+    padding: 0 16px;
   }
 `;
 
 const GalleryCardArrow = styled.span`
   position: absolute;
-  top: 50%;
+  /* Sits a little above centre, clear of the two-line title at the bottom. */
+  top: 40%;
   left: 50%;
   bottom: auto;
   right: auto;

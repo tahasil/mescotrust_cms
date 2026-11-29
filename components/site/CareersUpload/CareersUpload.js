@@ -839,9 +839,6 @@ export default function CareersUpload(props = {}) {
                         form={form}
                         layout="vertical"
                         onFinish={onFinish}
-                        initialValues={{
-                          consent: true,
-                        }}
                         requiredMark={(label, { required }) => (
                           <span>
                             {label}
@@ -1027,7 +1024,6 @@ export default function CareersUpload(props = {}) {
                             <Form.Item
                               label="Upload Resume / CV"
                               required
-                              extra={`Supported formats: PDF, DOC, DOCX up to ${maxFileSizeMB}MB`}
                             >
                               <Dragger
                                 fileList={fileList}

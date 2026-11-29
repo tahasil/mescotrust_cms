@@ -53,7 +53,7 @@ const PartnersSection = styled.section`
     line-height: 1.6;
   }
 
-  .partners-marquee {
+  .partners-marquee-slot {
     width: 100vw;
     margin-left: calc(50% - 50vw);
     overflow: hidden;
@@ -74,6 +74,15 @@ const PartnersSection = styled.section`
     display: flex;
     align-items: center;
     justify-content: center;
+    min-height: var(--marquee-image-max-height, 84px);
+  }
+
+  /* react-fast-marquee renders nothing until it mounts in the browser, so the
+     slot around it holds the row open.
+     Hold the row open from the first paint so the strip doesn't grow and push
+     the page down after a reload (UAT3 T3-01). */
+  .partners-marquee-slot {
+    min-height: var(--marquee-image-max-height, 84px);
   }
 
   .marquee-item picture {
@@ -108,6 +117,11 @@ const PartnersSection = styled.section`
 
     .marquee-item {
       margin-right: clamp(24px, 4vw, 44px);
+      min-height: min(var(--marquee-image-max-height, 84px), 60px);
+    }
+
+    .partners-marquee-slot {
+      min-height: min(var(--marquee-image-max-height, 84px), 60px);
     }
 
     .marquee-item img {
@@ -118,6 +132,11 @@ const PartnersSection = styled.section`
   @media (max-width: 480px) {
     .marquee-item {
       margin-right: clamp(16px, 3.5vw, 30px);
+      min-height: min(var(--marquee-image-max-height, 84px), 48px);
+    }
+
+    .partners-marquee-slot {
+      min-height: min(var(--marquee-image-max-height, 84px), 48px);
     }
 
     .marquee-item img {
@@ -380,6 +399,7 @@ export default function Marquee(props) {
               ) : null}
             </div>
           ) : null}
+          <div className="partners-marquee-slot">
           <ReactMarquee
             className="partners-marquee"
             loop={0}
@@ -412,6 +432,7 @@ export default function Marquee(props) {
               );
             })}
           </ReactMarquee>
+          </div>
         </PartnersSection>
       </PageContainer>
     </FullWidthBackground>

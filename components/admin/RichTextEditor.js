@@ -1,5 +1,6 @@
 "use client";
 
+import InlineStyle from "@/components/common/InlineStyle";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useId, useRef } from "react";
 
@@ -123,7 +124,7 @@ export default function RichTextEditor({
 
   return (
     <div ref={wrapperRef} style={{ marginBottom: 16 }}>
-      <style>{`
+      <InlineStyle css={`
         .${className} {
           min-height: ${minHeight}px;
         }
@@ -143,7 +144,7 @@ export default function RichTextEditor({
           opacity: 0.5;
         }
         ` : ""}
-      `}</style>
+      `} />
       <ReactQuill
         theme="snow"
         value={value || ""}

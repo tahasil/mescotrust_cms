@@ -1,3 +1,4 @@
+import InlineStyle from "@/components/common/InlineStyle";
 import Link from "next/link";
 import { connectDB } from "@/lib/db";
 import Appearance from "@/models/Appearance";
@@ -92,7 +93,7 @@ export default async function NotFound() {
         "--header-donate-hover-text": headerDonateHoverText,
       }}
     >
-      <style>{`
+      <InlineStyle css={`
         @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap');
 
         .not-found-page {
@@ -663,7 +664,7 @@ export default async function NotFound() {
             max-width: 320px;
           }
         }
-      `}</style>
+      `} />
 
       {/* Ambient Glowing Background Orbs */}
       <div className="ambient-orb orb-1" />

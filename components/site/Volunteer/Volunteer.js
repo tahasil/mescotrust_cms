@@ -276,7 +276,15 @@ const Wrapper = styled.div`
         var(--volunteer-area-cols-mobile),
         minmax(0, 1fr)
       );
-      gap: 8px;
+      gap: 4px 12px;
+    }
+
+    /* Thumb-sized rows: the whole label is the tap target. */
+    .volunteer-checkbox {
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+      font-size: 15px;
     }
 
     .volunteer-submit {

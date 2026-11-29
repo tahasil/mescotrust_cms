@@ -427,13 +427,13 @@ export default function Accordion(props) {
             ? { paddingTop: `${containerPaddingTop}px` }
             : {}),
           ...(containerPaddingRight != null && containerPaddingRight >= 0
-            ? { paddingRight: `${containerPaddingRight}px` }
+            ? { paddingRight: `max(${containerPaddingRight}px, var(--fable-min-gutter, 0px))` }
             : {}),
           ...(containerPaddingBottom != null && containerPaddingBottom >= 0
             ? { paddingBottom: `${containerPaddingBottom}px` }
             : {}),
           ...(containerPaddingLeft != null && containerPaddingLeft >= 0
-            ? { paddingLeft: `${containerPaddingLeft}px` }
+            ? { paddingLeft: `max(${containerPaddingLeft}px, var(--fable-min-gutter, 0px))` }
             : {}),
           ...(containerMarginTop != null && containerMarginTop >= 0
             ? { marginTop: `${containerMarginTop}px` }

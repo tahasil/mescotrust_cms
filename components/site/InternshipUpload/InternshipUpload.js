@@ -790,7 +790,6 @@ export default function InternshipUpload(props = {}) {
                         layout="vertical"
                         onFinish={onFinish}
                         initialValues={{
-                          consent: true,
                           workMode: "Office",
                           duration: "3 Months",
                         }}
@@ -974,8 +973,8 @@ export default function InternshipUpload(props = {}) {
                               <Col xs={24} sm={showStartDate ? 12 : 24}>
                                 <Form.Item
                                   name="duration"
-                                  label="Duration & Stipend"
-                                  extra="Stipend: As per MESCO Trust Policy (publish only when confirmed)"
+                                  label="Duration"
+                                  extra="Stipend, if any, is as per MESCO Trust policy."
                                 >
                                   <Select
                                     size="large"
@@ -1022,7 +1021,6 @@ export default function InternshipUpload(props = {}) {
                             <Form.Item
                               label="Upload Resume / CV"
                               required
-                              extra={`Supported formats: PDF, DOC, DOCX up to ${maxFileSizeMB}MB`}
                             >
                               <Dragger
                                 fileList={fileList}

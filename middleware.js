@@ -12,6 +12,13 @@ const LEGACY_ADMIN_ROUTE_REDIRECTS = new Map([
 ]);
 const PERMANENT_PUBLIC_REDIRECTS = new Map([
   ["/home", "/"],
+  // Page Builder templates behind /blog, /blog/<slug>, /events and
+  // /events/<slug>. Opened directly they duplicate those pages (or show an
+  // empty template), so send visitors and search engines to the real ones.
+  ["/blogs", "/blog"],
+  ["/blog-details", "/blog"],
+  ["/event-list", "/events"],
+  ["/event-deatils", "/events"],
 ]);
 // Payment gateways POST their result back cross-origin, so the CSRF origin
 // check cannot apply. Both routes authenticate the payload themselves —

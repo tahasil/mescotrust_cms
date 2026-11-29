@@ -33,7 +33,8 @@ const PAGE_GAP = 12;
 const MAX_SEARCH_MATCHES = 1000;
 
 const ZOOM_OPTIONS = [
-  { label: "Automatic Zoom", value: "auto" },
+  // Short enough to fit the 126px phone select without being cut off.
+  { label: "Auto zoom", value: "auto" },
   { label: "Page Width", value: "page-width" },
   { label: "Page Fit", value: "page-fit" },
   { label: "50%", value: "0.5" },

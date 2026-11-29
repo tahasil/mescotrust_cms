@@ -20,6 +20,9 @@ import { serializeJsonLd } from "@/lib/security/jsonLd";
 
 export const revalidate = 60;
 
+// The event title is the page's <h1>; the template banner heading is text.
+const HERO_AS_TEXT = { InnerPageHero: { titleTag: "p" } };
+
 const EVENT_DETAILS_PAGE_ID = "6a607fd6c6f74b41ae902782";
 
 const getPublishedEventBySlug = cache(async (slug) => {
@@ -39,6 +42,19 @@ const getThemeForEventDetail = cache(async () => {
     .lean();
 });
 
+function contentExcerpt(html, max = 160) {
+  const text = String(html || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&#?\w+;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 100 ? cut.lastIndexOf(" ") : max)}…`;
+}
+
 function getEventShareMeta(event, themeDoc, slug) {
   const siteUrl = getSiteUrl();
   const canonicalUrl = buildCanonicalUrl(siteUrl, `/events/${slug}`);
@@ -55,7 +71,8 @@ function getEventShareMeta(event, themeDoc, slug) {
     canonicalUrl,
     title,
     metaTitle,
-    description: event?.description,
+    // Events saved without a summary still get a search snippet from the body.
+    description: event?.description || contentExcerpt(event?.content),
     metaDescription,
     featuredImageDesktop: event?.featuredImageDesktop || desktop,
     featuredImageMobile: event?.featuredImageMobile || mobile,
@@ -160,6 +177,8 @@ export default async function EventDetailPage({ params }) {
           pageId={EVENT_DETAILS_PAGE_ID}
           pathname={`/events/${params.slug}`}
           emitBreadcrumbs={false}
+          propOverrides={HERO_AS_TEXT}
+          pageTitle={event.title}
         />
       </main>
     </>

@@ -68,6 +68,9 @@
 @media (max-width: 767px) {
   :root,
   .public-site {
+    /* Smallest side gutter a section keeps on phones, even when its editor
+       padding is set to 0 for a full-width desktop look. */
+    --fable-min-gutter: 20px;
     --appearance-header-height: 86px;
     --appearance-header-top: 0px;
     --appearance-header-offset: 86px;
@@ -1136,6 +1139,16 @@ a {
   }
 }
 
+/* Justify typed into the content itself (editor button or inline style) is
+   also undone on phones, where it opens wide gaps between words. */
+@media (max-width: 767px) {
+  .ql-align-justify,
+  [style*="text-align:justify"],
+  [style*="text-align: justify"] {
+    text-align: left !important;
+  }
+}
+
 /* Reusable page-builder sections based on the current MESCO design system. */
 .fable-section {
   --fable-primary: var(--primary-color, var(--theme-primary));
@@ -1583,3 +1596,7 @@ div:has(> .fable-section.fable-scheme) {
     padding-top: calc(var(--appearance-header-offset, 94px) + 12px);
   }
 }
+
+/* A blog sidebar card whose widget rendered nothing (e.g. Recent Posts on the
+   only post) would show as an empty white box. */
+.blog-sidebar-card:empty { display: none; }
