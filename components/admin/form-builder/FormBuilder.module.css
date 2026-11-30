@@ -1,0 +1,475 @@
+/*
+ * Form Builder editor. Same restrained palette as the admin dashboard:
+ * warm-tinted neutrals (hue 25) with the theme's primary colour as the only
+ * accent. The form is edited on a centred column about as wide as the form
+ * itself, so what you build reads like what visitors get.
+ */
+.canvas,
+.preview {
+  --accent: var(--theme-primary, #e03c33);
+  --accent-soft: color-mix(in oklch, var(--accent) 9%, oklch(99.4% 0.003 25));
+  --ink: var(--admin-text-color, oklch(24% 0.012 25));
+  --ink-2: oklch(42% 0.012 25);
+  --muted: oklch(55% 0.012 25);
+  --line: oklch(92.5% 0.006 25);
+  --line-strong: oklch(86% 0.008 25);
+  --surface: oklch(99.6% 0.002 25);
+  --tint: oklch(98.2% 0.004 25);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.canvas {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+  color: var(--ink);
+}
+
+.canvasFoot {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+/* ---------- sections ---------- */
+
+.section {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px 18px;
+  background: var(--tint);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sectionTitleWrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-inline: 11px;
+}
+
+.sectionTitle:global(.ant-input) {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--ink);
+  padding-block: 2px;
+}
+
+.sectionTitle:global(.ant-input):hover,
+.sectionDescription:global(.ant-input):hover {
+  background: var(--surface);
+}
+
+.sectionTitle:global(.ant-input):focus,
+.sectionDescription:global(.ant-input):focus {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.sectionDescription:global(.ant-input) {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.inlineSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.questionList {
+  display: grid;
+  gap: 8px;
+}
+
+.emptySection {
+  margin: 0;
+  padding: 18px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+}
+
+.addQuestion:global(.ant-btn) {
+  justify-self: start;
+}
+
+/* ---------- questions ---------- */
+
+.question {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+
+.question:hover {
+  border-color: var(--line-strong);
+}
+
+.question[data-open="true"] {
+  border-color: color-mix(in oklch, var(--accent) 45%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 10%, transparent);
+}
+
+.questionHead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 4px;
+}
+
+.handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.handle:hover {
+  background: var(--tint);
+  color: var(--ink);
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.summary:hover {
+  background: var(--tint);
+}
+
+.handle:focus-visible,
+.summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.typeIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 15px;
+}
+
+.summaryText {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.questionLabel {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.questionNumber {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.requiredMark {
+  color: var(--accent);
+}
+
+.questionMeta {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.questionBody {
+  display: grid;
+  gap: 14px;
+  padding: 6px 18px 16px 50px;
+}
+
+.mainRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.fieldHint {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.typeOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.typeOptionIcon {
+  color: var(--accent);
+}
+
+/* answers */
+
+.options {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.glyphRadio,
+.glyphCheck {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.glyphRadio {
+  border-radius: 50%;
+}
+
+.glyphCheck {
+  border-radius: 4px;
+}
+
+.question .addOption:global(.ant-btn.ant-btn-link) {
+  padding-inline: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.question .addOption:global(.ant-btn.ant-btn-link):not(:disabled):hover {
+  color: color-mix(in oklch, var(--accent) 80%, black);
+}
+
+.keyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 240px);
+  align-items: center;
+  gap: 10px;
+}
+
+.keyFor {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* footer row: required, width, advanced */
+
+.questionFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.widthControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footLabel {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.footHint {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.advancedToggle:global(.ant-btn) {
+  margin-left: auto;
+  color: var(--ink-2);
+}
+
+.advanced {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--tint);
+}
+
+/* ---------- preview ---------- */
+
+.preview {
+  display: grid;
+  gap: 20px;
+}
+
+.previewTitle {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.previewSection {
+  display: grid;
+  gap: 10px;
+}
+
+.previewSection h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.previewIntro {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.previewField {
+  display: grid;
+  gap: 6px;
+}
+
+.previewLabel {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.previewDivider {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.previewCaptcha {
+  max-width: 420px;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 640px) {
+  .section {
+    padding: 12px;
+  }
+
+  .sectionHead {
+    flex-wrap: wrap;
+  }
+
+  .sectionTitleWrap {
+    flex-basis: calc(100% - 80px);
+  }
+
+  .sectionHead .inlineSwitch {
+    order: 3;
+  }
+
+  .keyRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .questionBody {
+    padding: 4px 12px 14px;
+  }
+
+  .mainRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .advancedToggle:global(.ant-btn) {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .question {
+    transition: none;
+  }
+}

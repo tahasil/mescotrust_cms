@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import dayjs from "dayjs";
 import Image from "next/image";
 import styled from "styled-components";
@@ -15,12 +15,12 @@ import {
   Input,
   Radio,
   Row,
-  Space,
+  Skeleton,
   Typography,
   Upload,
   notification,
 } from "antd";
-import { UploadOutlined } from "@ant-design/icons";
+import { ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { FORM_DEFAULTS } from "@/lib/forms/constants";
 import { getColor } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -564,9 +564,26 @@ const FormShell = styled.div`
     max-width: 100%;
   }
 
+  /* The captcha sits with the fields (left), whatever the Submit alignment. */
   .form-captcha-wrap {
+    display: grid;
+    gap: 10px;
     width: 100%;
-    max-width: 100%;
+    max-width: 420px;
+    margin-bottom: 24px;
+  }
+
+  .form-captcha-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1d1f21;
+  }
+
+  .form-captcha-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
   }
 
   .form-captcha-image {
@@ -574,6 +591,18 @@ const FormShell = styled.div`
     width: min(100%, 220px) !important;
     height: auto !important;
     max-width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--form-input-border-color, #d9d9d9);
+  }
+
+  .form-captcha-refresh.ant-btn {
+    padding-inline: 4px;
+    font-weight: 600;
+    color: var(--form-button-bg-color, #E03C33);
+  }
+
+  .form-captcha-refresh.ant-btn:not(:disabled):hover {
+    color: var(--form-button-hover-color, #b42f29);
   }
 
   .form-google-recaptcha {
@@ -628,6 +657,8 @@ export default function FormEmbed(props = {}) {
   const configuredFormId = normalizeText(props.formId);
   const configuredShortcode = normalizeText(props.shortcode).toLowerCase();
   const heading = normalizeText(props.formEmbedTitle || props.heading || props.mainTitle);
+  // The form's own page (/forms/<id>) passes "h1"; inside a page it stays an h2.
+  const HeadingTag = props.formEmbedHeadingTag === "h1" ? "h1" : "h2";
   const subtitle = normalizeText(props.formEmbedSubTitle || props.subTitle);
   const titleAlign = getTitleAlign(props, "left", "formEmbed");
   const titleColor = props.formEmbedTitleColorKey ? getColor(props.formEmbedTitleColorKey) : undefined;
@@ -646,6 +677,11 @@ export default function FormEmbed(props = {}) {
   const [submitting, setSubmitting] = useState(false);
   const [uploadingByFieldKey, setUploadingByFieldKey] = useState({});
   const [uploadFileLists, setUploadFileLists] = useState({});
+  // Starting values go to <Form initialValues> rather than form.setFieldsValue:
+  // the form isn't mounted yet while the schema loads, and antd warns about
+  // an instance "not connected to any Form element" if it is written to then.
+  const [initialFormValues, setInitialFormValues] = useState({});
+  const captchaInputId = `form-captcha-${useId().replace(/:/g, "")}`;
   const [captchaChallenge, setCaptchaChallenge] = useState(null);
   const [captchaValue, setCaptchaValue] = useState("");
   const [captchaError, setCaptchaError] = useState("");
@@ -703,11 +739,10 @@ export default function FormEmbed(props = {}) {
             styleSettings: normalizeStyleSettings(data?.defaults?.styleSettings),
           },
         };
-        setRuntimeForm(normalized);
-
         const initialValues = buildInitialValues(schema?.questions || [], prefillByFieldName);
-        form.setFieldsValue(initialValues);
+        setInitialFormValues(initialValues);
         setUploadFileLists(buildUploadFileLists(initialValues));
+        setRuntimeForm(normalized);
       } catch (err) {
         if (!cancelled) setRuntimeError(err?.message || "Failed to load form");
       } finally {
@@ -719,7 +754,7 @@ export default function FormEmbed(props = {}) {
     return () => {
       cancelled = true;
     };
-  }, [target, form, prefillByFieldName]);
+  }, [target, prefillByFieldName]);
 
   const orderedSections = useMemo(
     () => sortByOrder(runtimeForm?.schema?.sections || []),
@@ -1393,40 +1428,67 @@ export default function FormEmbed(props = {}) {
       normalizeText(challenge?.prompt) ||
       (challengeType === "checkbox_v2" ? "I am not a robot" : "Complete captcha challenge");
 
+    const refreshButton = (
+      <Button
+        type="link"
+        size="small"
+        icon={<ReloadOutlined />}
+        className="form-captcha-refresh"
+        onClick={() => {
+          if (challengeType === "checkbox_v2") {
+            resetGoogleRecaptcha();
+            setCaptchaError("");
+          }
+          loadCaptchaChallenge();
+        }}
+        loading={captchaLoading}
+        disabled={submitting}
+      >
+        New code
+      </Button>
+    );
+
     return (
       <div className="form-captcha-wrap">
-        <Space direction="vertical" size={8} style={{ width: "100%" }}>
-          {challengeType !== "checkbox_v2" ? <Text strong>{challengePrompt}</Text> : null}
-          {challengeType === "alphanumeric" && challenge?.imageDataUri ? (
-            <Image
-              src={challenge.imageDataUri}
-              alt="Captcha challenge"
-              width={220}
-              height={68}
-              className="form-captcha-image"
-              unoptimized
-              style={{ borderRadius: 8, border: "1px solid #e5e7eb" }}
-            />
-          ) : null}
-          {challengeType === "checkbox_v2" ? (
-            <>
-              <Text strong>{challengePrompt}</Text>
-              {isGoogleRecaptcha ? (
-                <div
-                  ref={recaptchaContainerRef}
-                  className="form-google-recaptcha"
-                  style={{ minHeight: 78 }}
+        {challengeType === "checkbox_v2" ? (
+          <>
+            <span className="form-captcha-label">{challengePrompt}</span>
+            {isGoogleRecaptcha ? (
+              <div
+                ref={recaptchaContainerRef}
+                className="form-google-recaptcha"
+                style={{ minHeight: 78 }}
+              />
+            ) : (
+              <Text type="danger">
+                Google reCAPTCHA is not configured. Please add site key and secret key.
+              </Text>
+            )}
+            <div>{refreshButton}</div>
+          </>
+        ) : (
+          <>
+            <label className="form-captcha-label" htmlFor={captchaInputId}>
+              {challengePrompt}
+            </label>
+            <div className="form-captcha-row">
+              {challengeType === "alphanumeric" && challenge?.imageDataUri ? (
+                <Image
+                  src={challenge.imageDataUri}
+                  alt="Captcha code to type"
+                  width={220}
+                  height={68}
+                  className="form-captcha-image"
+                  unoptimized
                 />
-              ) : (
-                <Text type="danger">
-                  Google reCAPTCHA is not configured. Please add site key and secret key.
-                </Text>
-              )}
-            </>
-          ) : (
+              ) : null}
+              {refreshButton}
+            </div>
             <Input
+              id={captchaInputId}
               size="large"
               value={captchaValue}
+              autoComplete="off"
               disabled={submitting || captchaLoading || !challenge?.token}
               placeholder={challenge?.placeholder || "Enter captcha"}
               onChange={(event) => {
@@ -1434,37 +1496,21 @@ export default function FormEmbed(props = {}) {
                 setCaptchaError("");
               }}
             />
-          )}
-          <Space size={8} wrap>
-            <Button
-              size="small"
-              onClick={() => {
-                if (challengeType === "checkbox_v2") {
-                  resetGoogleRecaptcha();
-                  setCaptchaError("");
-                  loadCaptchaChallenge();
-                } else {
-                  loadCaptchaChallenge();
-                }
-              }}
-              loading={captchaLoading}
-              disabled={submitting}
-            >
-              Refresh Captcha
-            </Button>
-          </Space>
-          {captchaError ? (
-            <Text type="danger" style={{ marginTop: -2 }}>
-              {captchaError}
-            </Text>
-          ) : null}
-        </Space>
+          </>
+        )}
+        {captchaError ? (
+          <Text type="danger" role="alert">
+            {captchaError}
+          </Text>
+        ) : null}
       </div>
     );
   }
 
   if (runtimeLoading) {
-    return null;
+    // Holds the form's space while it loads instead of an empty gap that
+    // jumps when the form arrives.
+    return <Skeleton active title paragraph={{ rows: 5 }} />;
   }
 
   if (runtimeError) {
@@ -1501,9 +1547,9 @@ export default function FormEmbed(props = {}) {
             </p>
           ) : null}
           {heading ? (
-            <h2 className="fable-heading" style={{ ...(titleColor ? { color: titleColor } : {}), ...getTitleAlignStyles(titleAlign) }}>
+            <HeadingTag className="fable-heading" style={{ ...(titleColor ? { color: titleColor } : {}), ...getTitleAlignStyles(titleAlign) }}>
               {renderHighlightedTitle(heading, props)}
-            </h2>
+            </HeadingTag>
           ) : null}
         </div>
       ) : null}
@@ -1511,6 +1557,7 @@ export default function FormEmbed(props = {}) {
 
       <Form
         form={form}
+        initialValues={initialFormValues}
         layout="vertical"
         requiredMark
         onFinish={handleSubmit}
@@ -1545,6 +1592,8 @@ export default function FormEmbed(props = {}) {
           );
         })}
 
+        {renderCaptchaControl()}
+
         <div style={{ display: "flex", justifyContent: submitButtonJustifyContent }}>
           <div
             className="form-submit-actions"
@@ -1556,7 +1605,6 @@ export default function FormEmbed(props = {}) {
               gap: 12,
             }}
           >
-            {renderCaptchaControl()}
           <Button
             htmlType="submit"
             type="primary"

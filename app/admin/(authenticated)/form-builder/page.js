@@ -13,31 +13,13 @@ import {
   ReloadOutlined,
 } from "@ant-design/icons";
 import { ThemeAdminCard } from "@/styles/Theme";
-import { formatDateTime } from "@/lib/formatDate";
+import { formatDate, formatDateTime } from "@/lib/formatDate";
+import { getPublicFormUrl, getShortcodeSnippet } from "@/lib/forms/formLinks";
+import { FormStatusPill } from "@/components/admin/form-builder/FormBuilderParts";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
 
-const STATUS_COLORS = {
-  draft: "default",
-  published: "green",
-  archived: "orange",
-};
 const FORMS_SEARCH_STORAGE_KEY = "admin-forms-search-query-v1";
-
-function getShortcodeSnippet(shortcode) {
-  const value = String(shortcode || "").trim();
-  if (!value) return "";
-  return `[shortcode="${value}"]`;
-}
-
-// T1-11: every published form has its own public page at /forms/<formId>.
-function getPublicFormUrl(formId) {
-  const id = String(formId || "").trim();
-  if (!id) return "";
-  const configured = String(process.env.NEXT_PUBLIC_SITE_URL || "").trim().replace(/\/+$/, "");
-  const origin = configured || (typeof window !== "undefined" ? window.location.origin : "");
-  return `${origin}/forms/${encodeURIComponent(id)}`;
-}
 
 export default function FormBuilderListPage() {
   const router = useRouter();
@@ -154,17 +136,37 @@ export default function FormBuilderListPage() {
 
   const columns = useMemo(
     () => [
-      { title: "Name", dataIndex: "name", key: "name" },
+      {
+        title: "Name",
+        dataIndex: "name",
+        key: "name",
+        render: (name, record) => (
+          <div style={{ minWidth: 150 }}>
+            <a
+              href={`/admin/form-builder/${encodeURIComponent(record.formId)}/edit`}
+              style={{ fontWeight: 600, color: "inherit" }}
+            >
+              {name || "Untitled form"}
+            </a>
+            <div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {record.formId}
+              </Typography.Text>
+            </div>
+          </div>
+        ),
+      },
       {
         title: "Shortcode",
         dataIndex: "shortcode",
         key: "shortcode",
-        width: 220,
+        width: 230,
+        responsive: ["md"],
         render: (shortcode) => {
           const shortCodeValue = String(shortcode || "").trim();
           const snippet = getShortcodeSnippet(shortCodeValue);
           return (
-            <Space size={8}>
+            <Space size={4} style={{ whiteSpace: "nowrap" }}>
               <Typography.Text code>{shortCodeValue}</Typography.Text>
               <Tooltip title="Copy shortcode">
                 <Button
@@ -191,6 +193,7 @@ export default function FormBuilderListPage() {
         title: "Link",
         key: "publicLink",
         width: 120,
+        responsive: ["lg"],
         render: (_, record) => {
           const isPublished = record?.status === "published";
           const url = getPublicFormUrl(record?.formId);
@@ -220,15 +223,15 @@ export default function FormBuilderListPage() {
         title: "Status",
         dataIndex: "status",
         key: "status",
-        width: 120,
-        render: (status) => <Tag color={STATUS_COLORS[status] || "default"}>{status}</Tag>,
+        width: 110,
+        render: (status) => <FormStatusPill status={status} />,
       },
       {
         title: "Actions",
         key: "actions",
-        width: 260,
+        width: 210,
         render: (_, record) => (
-          <Space size={6}>
+          <Space size={2} style={{ whiteSpace: "nowrap" }}>
             <Button
               type="link"
               size="small"
@@ -269,15 +272,16 @@ export default function FormBuilderListPage() {
         title: "Updated",
         dataIndex: "updatedAt",
         key: "updatedAt",
-        width: 180,
-        render: (value) => formatDateTime(value),
-      },
-      {
-        title: "Created",
-        dataIndex: "createdAt",
-        key: "createdAt",
-        width: 180,
-        render: (value) => formatDateTime(value),
+        width: 230,
+        responsive: ["xl"],
+        render: (value, record) => (
+          <div>
+            <div style={{ whiteSpace: "nowrap" }}>{formatDateTime(value)}</div>
+            <Typography.Text type="secondary" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+              Created {formatDate(record.createdAt)}
+            </Typography.Text>
+          </div>
+        ),
       },
     ],
     [],
@@ -310,6 +314,7 @@ export default function FormBuilderListPage() {
         locale={adminTableLocale(loading)}
         columns={columns}
         dataSource={items}
+        scroll={{ x: "max-content" }}
         pagination={{
           current: page,
           pageSize: 20,

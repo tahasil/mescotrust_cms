@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { Checkbox, Col, ConfigProvider, Row, notification } from "antd";
 import styled from "styled-components";
@@ -345,6 +345,8 @@ function VolunteerSubmitButton({
 export default function Volunteer(props = {}) {
   const [state, formAction] = useFormState(submitContact, null);
   const formRef = useRef(null);
+  // Ties each visible label to its input (screen readers, tap-to-focus).
+  const fieldId = `volunteer-${useId().replace(/:/g, "")}`;
   const [validationErrors, setValidationErrors] = useState({});
 
   const pageValue = text(props?.volunteerPageValue, "volunteer");
@@ -903,6 +905,7 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-name`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
@@ -912,6 +915,7 @@ export default function Volunteer(props = {}) {
                           </span>
                         </label>
                         <input
+                          id={`${fieldId}-name`}
                           className="volunteer-input"
                           style={sharedInputStyle}
                           name="name"
@@ -937,6 +941,7 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-email`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
@@ -946,6 +951,7 @@ export default function Volunteer(props = {}) {
                           </span>
                         </label>
                         <input
+                          id={`${fieldId}-email`}
                           className="volunteer-input"
                           style={sharedInputStyle}
                           name="email"
@@ -972,6 +978,7 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-phone`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
@@ -981,6 +988,7 @@ export default function Volunteer(props = {}) {
                           </span>
                         </label>
                         <input
+                          id={`${fieldId}-phone`}
                           className="volunteer-input"
                           style={sharedInputStyle}
                           name="phone"
@@ -1007,6 +1015,7 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-age`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
@@ -1016,6 +1025,7 @@ export default function Volunteer(props = {}) {
                           </span>
                         </label>
                         <input
+                          id={`${fieldId}-age`}
                           className="volunteer-input"
                           style={sharedInputStyle}
                           name="age"
@@ -1042,12 +1052,14 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-education`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
                           {educationLabel}
                         </label>
                         <input
+                          id={`${fieldId}-education`}
                           className="volunteer-input"
                           style={sharedInputStyle}
                           name="education"
@@ -1059,12 +1071,14 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-occupation`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
                           {occupationLabel}
                         </label>
                         <input
+                          id={`${fieldId}-occupation`}
                           className="volunteer-input"
                           style={sharedInputStyle}
                           name="occupation"
@@ -1076,6 +1090,7 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-availability`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
@@ -1085,6 +1100,7 @@ export default function Volunteer(props = {}) {
                           </span>
                         </label>
                         <input
+                          id={`${fieldId}-availability`}
                           className="volunteer-input"
                           style={sharedInputStyle}
                           name="availability"
@@ -1111,6 +1127,7 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          id={`${fieldId}-interest`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
@@ -1119,7 +1136,11 @@ export default function Volunteer(props = {}) {
                         <ConfigProvider
                           theme={{ token: { colorPrimary: checkboxColor } }}
                         >
-                          <div className="volunteer-areas">
+                          <div
+                            className="volunteer-areas"
+                            role="group"
+                            aria-labelledby={`${fieldId}-interest`}
+                          >
                             {areaOptions.map((item) => (
                               <Checkbox
                                 key={item}
@@ -1139,12 +1160,14 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-experience`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
                           {experienceLabel}
                         </label>
                         <textarea
+                          id={`${fieldId}-experience`}
                           className="volunteer-input volunteer-textarea"
                           style={sharedInputStyle}
                           name="experience"
@@ -1157,6 +1180,7 @@ export default function Volunteer(props = {}) {
                     <Col xs={24} md={12}>
                       <div className="volunteer-field">
                         <label
+                          htmlFor={`${fieldId}-motivation`}
                           className="volunteer-label"
                           style={{ color: labelColor }}
                         >
@@ -1166,6 +1190,7 @@ export default function Volunteer(props = {}) {
                           </span>
                         </label>
                         <textarea
+                          id={`${fieldId}-motivation`}
                           className="volunteer-input volunteer-textarea"
                           style={sharedInputStyle}
                           name="motivation"

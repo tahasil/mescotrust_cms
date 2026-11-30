@@ -36,7 +36,7 @@ All API routes live under `/api/`. The convention is:
 
 ### Public form page
 
-`/forms/<formId>` (page route `app/(site)/forms/[formId]/page.js`, not an API) shows one published Form Builder form on its own page, for sharing by link (the "Copy link" button in Admin > Form Builder). The form loads and submits through `/api/public/forms/[formId]` like an embedded form. `formId` is matched as given and upper-cased. Draft, archived and unknown forms return a real 404. The page is `noindex, follow` with a canonical of `/forms/<formId>`. If the database can't be reached it shows a "Service temporarily unavailable" message instead.
+`/forms/<formId>` (page route `app/(site)/forms/[formId]/page.js`, not an API) shows one published Form Builder form on its own page, for sharing by link (the "Copy link" button in Admin > Form Builder). The form loads and submits through `/api/public/forms/[formId]` like an embedded form. `formId` is matched as given and upper-cased. Draft, archived and unknown forms return a real 404. The page is `noindex, follow` with a canonical of `/forms/<formId>`. If the database can't be reached it shows a "Service temporarily unavailable" message instead. The page starts below the fixed header and renders `FormEmbed` with `formEmbedHeadingTag: "h1"`, so the form name is the page's only `<h1>` (an embedded form keeps an `<h2>`).
 
 ## Donor History (public, UAT DON-05)
 

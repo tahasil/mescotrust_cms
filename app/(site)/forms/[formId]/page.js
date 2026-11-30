@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { connectDB } from "@/lib/db";
 import Form from "@/models/Form";
@@ -12,7 +13,23 @@ export const dynamic = "force-dynamic";
 // This static route is more specific than app/(site)/[...slug], so the
 // catch-all never sees /forms/... URLs.
 
-async function loadPublishedForm(rawFormId) {
+// The header is fixed, so the page starts below it (--appearance-header-offset
+// is the ribbon + header height, set in app/globals.css).
+const PAGE_STYLE = {
+  padding: "calc(var(--appearance-header-offset, 128px) + clamp(16px, 3vw, 40px)) 16px clamp(48px, 6vw, 80px)",
+};
+const PANEL_STYLE = {
+  maxWidth: 860,
+  margin: "0 auto",
+  padding: "clamp(22px, 4vw, 44px)",
+  background: "#fff",
+  border: "1px solid rgba(29, 31, 33, 0.08)",
+  borderRadius: 20,
+  boxShadow: "0 18px 40px -28px rgba(29, 31, 33, 0.25)",
+};
+
+// cache(): generateMetadata and the page share one lookup per request.
+const loadPublishedForm = cache(async (rawFormId) => {
   const formId = String(rawFormId || "").trim().slice(0, 100);
   if (!formId) return { form: null, unavailable: false };
   try {
@@ -27,7 +44,7 @@ async function loadPublishedForm(rawFormId) {
     console.error("[form-page] form lookup failed:", error);
     return { form: null, unavailable: true };
   }
-}
+});
 
 export async function generateMetadata({ params }) {
   const { form } = await loadPublishedForm(params?.formId);
@@ -48,9 +65,9 @@ export default async function PublicFormPage({ params }) {
 
   if (unavailable) {
     return (
-      <main>
+      <main style={PAGE_STYLE}>
         <div style={{ textAlign: "center", padding: "2rem 0" }}>
-          <h2>Service temporarily unavailable</h2>
+          <h1 style={{ fontSize: 28 }}>Service temporarily unavailable</h1>
           <p style={{ color: "#666" }}>Please try again in a moment.</p>
         </div>
       </main>
@@ -69,14 +86,16 @@ export default async function PublicFormPage({ params }) {
         mode: "formId",
         formId: form.formId,
         formEmbedTitle: form.name || "",
+        // The form's name is this page's only heading.
+        formEmbedHeadingTag: "h1",
       },
     },
   ];
 
   return (
-    <main style={{ padding: "48px 0 64px" }}>
-      <div style={{ maxWidth: 820, margin: "0 auto" }}>
-        <ComponentRenderer layout={layout} wrapperContainer="container" />
+    <main style={PAGE_STYLE}>
+      <div style={PANEL_STYLE}>
+        <ComponentRenderer layout={layout} />
       </div>
     </main>
   );

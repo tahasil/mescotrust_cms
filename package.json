@@ -60,7 +60,8 @@
     "test:dashboard": "node --test scripts/test-dashboard-contracts.js",
     "test:faqs": "node scripts/test-faqs-contracts.js",
     "test:documentation": "node scripts/test-documentation-contracts.js",
-    "test:e2e:donate-schemes": "playwright test e2e/donate-multi-scheme.spec.js"
+    "test:e2e:donate-schemes": "playwright test e2e/donate-multi-scheme.spec.js",
+    "test:form-builder": "node --test scripts/test-form-builder-contracts.js"
   },
   "dependencies": {
     "@ant-design/icons": "^5.5.0",

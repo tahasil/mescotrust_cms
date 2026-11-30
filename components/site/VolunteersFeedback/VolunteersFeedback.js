@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Col, Row, notification } from "antd";
 import styled from "styled-components";
 import {
@@ -39,6 +39,8 @@ function colorFromKey(key, fallback) {
 
 export default function VolunteersFeedback(props = {}) {
   const [theme, setTheme] = useState(null);
+  // Ties each visible label to its input (screen readers, tap-to-focus).
+  const fieldId = `feedback-${useId().replace(/:/g, "")}`;
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -714,10 +716,11 @@ export default function VolunteersFeedback(props = {}) {
               <Row gutter={[gridColumnGap, gridRowGap]}>
                 <Col xs={24} md={8}>
                   <FieldWrap>
-                    <FieldLabel>
+                    <FieldLabel htmlFor={`${fieldId}-name`}>
                       {nameLabel} <RequiredMark>{requiredMarker}</RequiredMark>
                     </FieldLabel>
                     <FieldInput
+                      id={`${fieldId}-name`}
                       type="text"
                       value={formData.name}
                       placeholder={namePlaceholder}
@@ -733,10 +736,11 @@ export default function VolunteersFeedback(props = {}) {
                 </Col>
                 <Col xs={24} md={8}>
                   <FieldWrap>
-                    <FieldLabel>
+                    <FieldLabel htmlFor={`${fieldId}-email`}>
                       {emailLabel} <RequiredMark>{requiredMarker}</RequiredMark>
                     </FieldLabel>
                     <FieldInput
+                      id={`${fieldId}-email`}
                       type="email"
                       value={formData.email}
                       placeholder={emailPlaceholder}
@@ -752,10 +756,11 @@ export default function VolunteersFeedback(props = {}) {
                 </Col>
                 <Col xs={24} md={8}>
                   <FieldWrap>
-                    <FieldLabel>
+                    <FieldLabel htmlFor={`${fieldId}-phone`}>
                       {phoneLabel} <RequiredMark>{requiredMarker}</RequiredMark>
                     </FieldLabel>
                     <FieldInput
+                      id={`${fieldId}-phone`}
                       type="tel"
                       value={formData.phone}
                       placeholder={phonePlaceholder}
@@ -771,11 +776,12 @@ export default function VolunteersFeedback(props = {}) {
                 </Col>
                 <Col xs={24}>
                   <FieldWrap>
-                    <FieldLabel>
+                    <FieldLabel htmlFor={`${fieldId}-message`}>
                       {messageLabel}{" "}
                       <RequiredMark>{requiredMarker}</RequiredMark>
                     </FieldLabel>
                     <FieldTextArea
+                      id={`${fieldId}-message`}
                       value={formData.message}
                       placeholder={messagePlaceholder}
                       onChange={(e) =>

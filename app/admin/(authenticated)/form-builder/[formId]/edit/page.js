@@ -6,19 +6,14 @@ import { useParams, useSearchParams } from "next/navigation";
 import {
   Button,
   Card,
-  Col,
-  Divider,
   Drawer,
   Dropdown,
   Empty,
   Input,
   List,
   Modal,
-  Popconfirm,
-  Row,
   Select,
   Space,
-  Spin,
   Switch,
   Tooltip,
   Typography,
@@ -28,44 +23,46 @@ import {
   ArrowLeftOutlined,
   CheckOutlined,
   CopyOutlined,
-  DeleteOutlined,
-  DownOutlined,
-  DragOutlined,
-  EditOutlined,
+  ExportOutlined,
   EyeOutlined,
+  FileDoneOutlined,
+  GlobalOutlined,
+  InboxOutlined,
+  LinkOutlined,
+  MoreOutlined,
   PlusOutlined,
+  RollbackOutlined,
   SaveOutlined,
-  UpOutlined,
+  SettingOutlined,
+  StopOutlined,
 } from "@ant-design/icons";
 import { ThemeAdminCard } from "@/styles/Theme";
+import AdminPageSkeleton from "@/components/admin/loading/AdminLoading";
+import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { SaveStateText, usePageSaveShortcut } from "@/components/admin/pages/pageEditorBar";
+import {
+  FormPreview,
+  FormStatusPill,
+  QuestionCard,
+  SectionBlock,
+} from "@/components/admin/form-builder/FormBuilderParts";
+import fbStyles from "@/components/admin/form-builder/FormBuilder.module.css";
+import { getPublicFormUrl, getShortcodeSnippet } from "@/lib/forms/formLinks";
 import { normalizeFieldName } from "@/lib/forms/fieldName";
 import { FORM_DEFAULTS } from "@/lib/forms/constants";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-const QUESTION_TYPE_OPTIONS = [
-  { value: "short_text", label: "Short Text" },
-  { value: "paragraph", label: "Paragraph" },
-  { value: "email", label: "Email" },
-  { value: "number", label: "Number" },
-  { value: "phone", label: "Mobile / Phone" },
-  { value: "url", label: "URL" },
-  { value: "date", label: "Date" },
-  { value: "single_choice", label: "Single Choice" },
-  { value: "multiple_choice", label: "Multiple Choice" },
-  { value: "file", label: "File Upload" },
-  { value: "hidden", label: "Hidden" },
-  { value: "divider", label: "Divider" },
-];
-
 const OPTION_TYPE_SET = new Set(["single_choice", "multiple_choice"]);
-const SPAN_OPTIONS = [
-  { value: 1, label: "1 Column" },
-  { value: 2, label: "2 Columns" },
-  { value: 3, label: "3 Columns" },
-  { value: 4, label: "4 Columns" },
-];
+// Starting field names for a new question of each type (made unique on add).
+const NEW_FIELD_NAMES = {
+  email: "email",
+  phone: "phone",
+  date: "date",
+  url: "website",
+  file: "file",
+};
 const FORM_SUBMIT_LABEL_DEFAULT = FORM_DEFAULTS.submitLabel;
 const FORM_SUCCESS_MESSAGE_DEFAULT = FORM_DEFAULTS.successMessage;
 const DEFAULT_SUBMISSION_SETTINGS = {
@@ -119,12 +116,6 @@ function buildThemeColorOptions(theme = {}) {
     ]),
   ].sort();
   return names.map((name) => ({ label: name, value: name }));
-}
-
-function getShortcodeSnippet(shortcode) {
-  const value = String(shortcode || "").trim();
-  if (!value) return "";
-  return `[shortcode="${value}"]`;
 }
 
 function createId() {
@@ -331,6 +322,8 @@ export default function FormBuilderEditorPage() {
   const [actionLoading, setActionLoading] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
+  // Only one question shows its fields at a time; the rest are one-line summaries.
+  const [openQuestionKey, setOpenQuestionKey] = useState("");
   const [formMeta, setFormMeta] = useState(null);
   const [formName, setFormName] = useState("");
   const [submitLabel, setSubmitLabel] = useState(FORM_SUBMIT_LABEL_DEFAULT);
@@ -437,6 +430,9 @@ export default function FormBuilderEditorPage() {
     styleSettingsJson !== initialRef.current.styleSettingsJson ||
     schemaJson !== initialRef.current.schemaJson;
 
+  const guard = useUnsavedChangesGuard(isDirty);
+
+
   const sortedSections = useMemo(() => sortByOrder(schema.sections), [schema.sections]);
   const sortedQuestions = useMemo(() => sortByOrder(schema.questions), [schema.questions]);
   const styleSettingsColorOptions = useMemo(() => {
@@ -536,6 +532,10 @@ export default function FormBuilderEditorPage() {
     }
   };
 
+  // Ctrl+S / Cmd+S, same as the page editor. The Settings drawer edits this
+  // page's own state, so saving with it open is fine.
+  usePageSaveShortcut(saveChanges, { disabled: !isDirty || saving, drawerBlocks: false });
+
   const runLifecycleAction = async (action) => {
     if (!formMeta?.formId) return;
     setActionLoading(action);
@@ -546,8 +546,23 @@ export default function FormBuilderEditorPage() {
       );
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Failed to ${action}`);
-      await loadForm();
-      message.success(`Form ${action} successful`);
+      // Only the status changed. Reloading the whole form here would throw
+      // away questions edited but not saved yet.
+      const previousStatus = formMeta.status;
+      setFormMeta((prev) => ({
+        ...prev,
+        status: String(data?.status || prev.status),
+        updatedAt: data?.updatedAt || prev.updatedAt,
+      }));
+      message.success(
+        action === "publish"
+          ? "Form published"
+          : action === "archive"
+            ? "Form archived"
+            : previousStatus === "archived"
+              ? "Form restored to draft"
+              : "Form unpublished. It's a draft again.",
+      );
     } catch (err) {
       message.error(err?.message || `Failed to ${action}`);
     } finally {
@@ -570,9 +585,19 @@ export default function FormBuilderEditorPage() {
     if (action === "archive") {
       Modal.confirm({
         title: "Archive this form?",
+        content: "It comes off the website and is marked as no longer in use. You can restore it to draft later.",
         okText: "Archive",
         okType: "danger",
         onOk: () => runLifecycleAction("archive"),
+      });
+      return;
+    }
+    if (action === "unpublish") {
+      Modal.confirm({
+        title: "Take this form off the website?",
+        content: "Its link and any page showing it will say the form isn't available until you publish it again.",
+        okText: "Unpublish",
+        onOk: () => runLifecycleAction("unpublish"),
       });
       return;
     }
@@ -621,10 +646,12 @@ export default function FormBuilderEditorPage() {
       if (index < 0) return prev;
       const targetIndex = direction === "up" ? index - 1 : index + 1;
       if (targetIndex < 0 || targetIndex >= sections.length) return prev;
-      const next = [...sections];
-      const temp = next[index];
-      next[index] = next[targetIndex];
-      next[targetIndex] = temp;
+      // Renumber after the swap: normalizeSchema sorts by `order`, so a swap
+      // that kept the old numbers was silently undone.
+      const next = arrayMove(sections, index, targetIndex).map((section, idx) => ({
+        ...section,
+        order: idx,
+      }));
       return {
         ...prev,
         sections: next,
@@ -645,25 +672,34 @@ export default function FormBuilderEditorPage() {
     });
   };
 
-  const addQuestion = (sectionId) => {
+  const addQuestion = (sectionId, type = "short_text") => {
+    const fieldKey = createId();
+    const isDivider = type === "divider";
     applySchema((prev) => {
       const questions = sortByOrder(prev.questions);
-      const fieldName = ensureUniqueFieldName(prev, "question");
+      // New questions go to the end of their own section, not the end of the form.
+      const lastInSection = questions.filter((question) => question.sectionId === sectionId).pop();
       const question = {
-        fieldKey: createId(),
+        fieldKey,
         sectionId,
-        type: "short_text",
-        label: "Untitled question",
+        type,
+        label: isDivider ? "New heading" : "Untitled question",
         description: "",
-        fieldName,
+        fieldName: isDivider ? "" : ensureUniqueFieldName(prev, NEW_FIELD_NAMES[type] || "question"),
         required: false,
         span: 4,
-        options: [],
+        options: OPTION_TYPE_SET.has(type)
+          ? [
+              { key: "option_1", label: "Option 1", order: 0 },
+              { key: "option_2", label: "Option 2", order: 1 },
+            ]
+          : [],
         rules: {},
-        order: questions.length,
+        order: lastInSection ? Number(lastInSection.order) + 0.5 : questions.length,
       };
-      return { ...prev, questions: [...questions, question] };
+      return { ...prev, questions: orderQuestionsBySections(prev.sections || [], [...questions, question]) };
     });
+    setOpenQuestionKey(fieldKey);
   };
 
   const updateQuestion = (fieldKey, patch) => {
@@ -712,10 +748,12 @@ export default function FormBuilderEditorPage() {
       if (index < 0) return prev;
       const targetIndex = direction === "up" ? index - 1 : index + 1;
       if (targetIndex < 0 || targetIndex >= questions.length) return prev;
-      const next = [...questions];
-      const temp = next[index];
-      next[index] = next[targetIndex];
-      next[targetIndex] = temp;
+      // Only swap within the same section; renumber so the swap sticks.
+      if (questions[targetIndex].sectionId !== questions[index].sectionId) return prev;
+      const next = arrayMove(questions, index, targetIndex).map((question, idx) => ({
+        ...question,
+        order: idx,
+      }));
       return { ...prev, questions: next };
     });
   };
@@ -842,33 +880,8 @@ export default function FormBuilderEditorPage() {
     });
   };
 
-  const lifecycleMenuItems = [
-    {
-      key: "publish",
-      label: "Publish",
-      disabled: formMeta?.status === "published",
-    },
-    {
-      key: "unpublish",
-      label: "Unpublish",
-      disabled: formMeta?.status !== "published",
-    },
-    {
-      key: "archive",
-      label: "Archive",
-      disabled: formMeta?.status === "archived",
-      danger: true,
-    },
-  ];
-
   if (loading) {
-    return (
-      <ThemeAdminCard title="Form Builder Editor">
-        <div style={{ minHeight: 240, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <Spin />
-        </div>
-      </ThemeAdminCard>
-    );
+    return <AdminPageSkeleton toolbar={false} rows={6} columns={3} />;
   }
 
   if (!formMeta) {
@@ -879,50 +892,96 @@ export default function FormBuilderEditorPage() {
     );
   }
 
+  // Headings aren't questions, so they don't take a number.
+  const questionNumbers = new Map();
+  sortedQuestions
+    .filter((question) => question.type !== "divider")
+    .forEach((question, idx) => questionNumbers.set(question.fieldKey, idx + 1));
+
+  const statusValue = formMeta?.status || "draft";
+  const publicUrl = getPublicFormUrl(formMeta?.formId);
+  const moreMenuItems = [
+    { key: "copy-link", icon: <LinkOutlined />, label: "Copy link", disabled: statusValue !== "published" },
+    { key: "open", icon: <ExportOutlined />, label: "Open on website", disabled: statusValue !== "published" },
+    { key: "copy-shortcode", icon: <CopyOutlined />, label: "Copy shortcode", disabled: !formMeta?.shortcode },
+    { key: "submissions", icon: <FileDoneOutlined />, label: "Submissions" },
+    ...(statusValue === "published"
+      ? [{ type: "divider" }, { key: "unpublish", icon: <StopOutlined />, label: "Unpublish (back to draft)" }]
+      : []),
+    ...(statusValue !== "archived"
+      ? [{ type: "divider" }, { key: "archive", icon: <InboxOutlined />, label: "Archive", danger: true }]
+      : []),
+  ];
+
+  const onMoreMenu = async ({ key }) => {
+    if (key === "copy-link") {
+      try {
+        await navigator.clipboard.writeText(publicUrl);
+        message.success("Link copied");
+      } catch {
+        message.error("Copy failed");
+      }
+    } else if (key === "open") {
+      window.open(publicUrl, "_blank", "noopener");
+    } else if (key === "copy-shortcode") {
+      copyShortcode();
+    } else if (key === "submissions") {
+      // Ask first when there are unsaved changes, like any other way out.
+      if (await guard.confirmLeave()) {
+        guard.leave(`/admin/form-builder/${encodeURIComponent(formMeta.formId)}/submissions`);
+      }
+    } else {
+      handleLifecycleDropdownAction(key);
+    }
+  };
+
   return (
     <ThemeAdminCard
       title={(
         <Space size={10} wrap>
           <Link href="/admin/form-builder">
-            <Tooltip title="Back"><Button icon={<ArrowLeftOutlined />} aria-label="Back" /></Tooltip>
+            <Tooltip title="All forms"><Button icon={<ArrowLeftOutlined />} aria-label="Back to all forms" /></Tooltip>
           </Link>
-          <Typography.Text strong>{normalizeOptionValue(formName) || "Form"}</Typography.Text>
+          <Typography.Text strong style={{ fontSize: 16 }}>
+            {normalizeOptionValue(formName) || "Form"}
+          </Typography.Text>
+          <FormStatusPill status={statusValue} />
+          <SaveStateText unsaved={isDirty} />
         </Space>
       )}
       extra={(
         <Space wrap>
-          <Tooltip title="Copy shortcode">
-            <Button
-              icon={<CopyOutlined />}
-              onClick={copyShortcode}
-              disabled={!formMeta.shortcode}
-              aria-label="Copy shortcode"
-            />
-          </Tooltip>
           <Button icon={<EyeOutlined />} onClick={() => setPreviewOpen(true)}>
             Preview
           </Button>
-          <Dropdown
-            menu={{
-              items: lifecycleMenuItems,
-              onClick: ({ key }) => handleLifecycleDropdownAction(key),
-            }}
-            trigger={["click"]}
-            disabled={Boolean(actionLoading)}
-          >
-            <Button loading={Boolean(actionLoading)}>
-              <Space size={6}>
-                <span>Status Action</span>
-                <DownOutlined />
-              </Space>
-            </Button>
-          </Dropdown>
-          <Button
-            icon={<EditOutlined />}
-            onClick={() => setEditDrawerOpen(true)}
-          >
-            Edit
+          <Button icon={<SettingOutlined />} onClick={() => setEditDrawerOpen(true)}>
+            Settings
           </Button>
+          {statusValue === "draft" ? (
+            <Tooltip title={isDirty ? "Save your changes first" : "Make the form live on the website"}>
+              <Button
+                icon={<GlobalOutlined />}
+                loading={actionLoading === "publish"}
+                disabled={isDirty || Boolean(actionLoading)}
+                onClick={() => runLifecycleAction("publish")}
+              >
+                Publish
+              </Button>
+            </Tooltip>
+          ) : null}
+          {statusValue === "archived" ? (
+            <Button
+              icon={<RollbackOutlined />}
+              loading={actionLoading === "unpublish"}
+              disabled={Boolean(actionLoading)}
+              onClick={() => runLifecycleAction("unpublish")}
+            >
+              Restore to draft
+            </Button>
+          ) : null}
+          <Dropdown trigger={["click"]} menu={{ items: moreMenuItems, onClick: onMoreMenu }}>
+            <Button icon={<MoreOutlined />} aria-label="More actions">More</Button>
+          </Dropdown>
           <Button
             type="primary"
             icon={<SaveOutlined />}
@@ -935,13 +994,7 @@ export default function FormBuilderEditorPage() {
         </Space>
       )}
     >
-      <Space direction="vertical" size={16} style={{ width: "100%" }}>
-        <Space>
-          <Button icon={<PlusOutlined />} onClick={addSection}>
-            Add Section
-          </Button>
-        </Space>
-
+      <div className={fbStyles.canvas}>
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -952,315 +1005,93 @@ export default function FormBuilderEditorPage() {
             strategy={verticalListSortingStrategy}
           >
             {sortedSections.map((section, sectionIndex) => {
-          const sectionQuestions = sortedQuestions.filter(
-            (question) => question.sectionId === section.sectionId,
-          );
-          return (
-            <SortableShell key={section.sectionId} id={section.sectionId}>
-              {({ attributes, listeners }) => (
-                <Card
-                  size="small"
-                  title={(
-                    <Space wrap>
-                      <Tooltip title="Drag to reorder section">
-                        <Button
-                          size="small"
-                          icon={<DragOutlined />}
-                          {...attributes}
-                          {...listeners}
-                          aria-label="Drag to reorder section"
-                        />
-                      </Tooltip>
-                      <Typography.Text strong>Section {sectionIndex + 1}</Typography.Text>
-                      <Input
-                        style={{ width: 300 }}
-                        value={section.title}
-                        placeholder="Section title"
-                        onChange={(e) =>
-                          updateSection(section.sectionId, { title: e.target.value })
-                        }
-                      />
-                      <Typography.Text type="secondary">Show title</Typography.Text>
-                      <Switch
-                        checked={section.showTitle !== false}
-                        onChange={(checked) =>
-                          updateSection(section.sectionId, { showTitle: checked })
-                        }
-                      />
-                    </Space>
-                  )}
-                  extra={(
-                    <Space>
-                      <Tooltip title="Move section up">
-                        <Button
-                          size="small"
-                          icon={<UpOutlined />}
-                          onClick={() => moveSection(section.sectionId, "up")}
-                          disabled={sectionIndex === 0}
-                          aria-label="Move section up"
-                        />
-                      </Tooltip>
-                      <Tooltip title="Move section down">
-                        <Button
-                          size="small"
-                          icon={<DownOutlined />}
-                          onClick={() => moveSection(section.sectionId, "down")}
-                          disabled={sectionIndex === sortedSections.length - 1}
-                          aria-label="Move section down"
-                        />
-                      </Tooltip>
-                      <Popconfirm
-                        title="Delete this section?"
-                        description="All questions in this section will be removed."
-                        okType="danger"
-                        onConfirm={() => deleteSection(section.sectionId)}
-                        disabled={sortedSections.length <= 1}
-                      >
-                        <Tooltip title="Delete section">
-                          <Button
-                            size="small"
-                            danger
-                            icon={<DeleteOutlined />}
-                            disabled={sortedSections.length <= 1}
-                            aria-label="Delete section"
-                          />
-                        </Tooltip>
-                      </Popconfirm>
-                    </Space>
-                  )}
-                >
-              <Space direction="vertical" size={12} style={{ width: "100%" }}>
-                <Input.TextArea
-                  rows={2}
-                  value={section.description}
-                  placeholder="Section description"
-                  onChange={(e) =>
-                    updateSection(section.sectionId, { description: e.target.value })
-                  }
-                />
-
-                {sectionQuestions.length === 0 ? (
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No questions yet" />
-                ) : (
-                  <DndContext
-                    sensors={sensors}
-                    collisionDetection={closestCenter}
-                    onDragEnd={(event) => onQuestionDragEnd(section.sectionId, event)}
-                  >
-                    <SortableContext
-                      items={sectionQuestions.map((question) => question.fieldKey)}
-                      strategy={verticalListSortingStrategy}
+              const sectionQuestions = sortedQuestions.filter(
+                (question) => question.sectionId === section.sectionId,
+              );
+              return (
+                <SortableShell key={section.sectionId} id={section.sectionId}>
+                  {({ attributes, listeners }) => (
+                    <SectionBlock
+                      section={section}
+                      index={sectionIndex}
+                      total={sortedSections.length}
+                      dragHandle={{ ...attributes, ...listeners }}
+                      questionCount={sectionQuestions.length}
+                      onChange={(patch) => updateSection(section.sectionId, patch)}
+                      onMove={(direction) => moveSection(section.sectionId, direction)}
+                      onDelete={() => deleteSection(section.sectionId)}
+                      onAddQuestion={(type) => addQuestion(section.sectionId, type)}
                     >
-                      {sectionQuestions.map((question) => (
-                        <SortableShell key={question.fieldKey} id={question.fieldKey}>
-                          {({ attributes, listeners }) => (
-                            <Card
-                              size="small"
-                              title={question.label || "Untitled question"}
-                              extra={(
-                                <Space>
-                                  <Tooltip title="Drag to reorder question">
-                                    <Button
-                                      size="small"
-                                      icon={<DragOutlined />}
-                                      {...attributes}
-                                      {...listeners}
-                                      aria-label="Drag to reorder question"
-                                    />
-                                  </Tooltip>
-                                  <Select
-                                    size="small"
-                                    value={normalizeSpan(question.span, 4)}
-                                    style={{ width: 118 }}
-                                    options={SPAN_OPTIONS}
-                                    disabled={question.type === "divider"}
-                                    onChange={(value) =>
-                                      updateQuestion(question.fieldKey, { span: normalizeSpan(value, 4) })
+                      <DndContext
+                        sensors={sensors}
+                        collisionDetection={closestCenter}
+                        onDragEnd={(event) => onQuestionDragEnd(section.sectionId, event)}
+                      >
+                        <SortableContext
+                          items={sectionQuestions.map((question) => question.fieldKey)}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          {sectionQuestions.map((question, questionIndex) => (
+                            <SortableShell key={question.fieldKey} id={question.fieldKey}>
+                              {({ attributes: qAttributes, listeners: qListeners }) => (
+                                <QuestionCard
+                                  question={question}
+                                  number={questionNumbers.get(question.fieldKey)}
+                                  open={openQuestionKey === question.fieldKey}
+                                  isFirst={questionIndex === 0}
+                                  isLast={questionIndex === sectionQuestions.length - 1}
+                                  sections={sortedSections}
+                                  dragHandle={{ ...qAttributes, ...qListeners }}
+                                  onToggle={() =>
+                                    setOpenQuestionKey((current) =>
+                                      current === question.fieldKey ? "" : question.fieldKey,
+                                    )
+                                  }
+                                  onChange={(patch) => {
+                                    const next = { ...patch };
+                                    if (Object.prototype.hasOwnProperty.call(next, "fieldName")) {
+                                      next.fieldName = normalizeFieldName(next.fieldName);
                                     }
-                                  />
-                                  <Tooltip title="Move question up">
-                                    <Button
-                                      size="small"
-                                      icon={<UpOutlined />}
-                                      onClick={() => moveQuestion(question.fieldKey, "up")}
-                                      aria-label="Move question up"
-                                    />
-                                  </Tooltip>
-                                  <Tooltip title="Move question down">
-                                    <Button
-                                      size="small"
-                                      icon={<DownOutlined />}
-                                      onClick={() => moveQuestion(question.fieldKey, "down")}
-                                      aria-label="Move question down"
-                                    />
-                                  </Tooltip>
-                                  <Button
-                                    size="small"
-                                    onClick={() => duplicateQuestion(question.fieldKey)}
-                                  >
-                                    Duplicate
-                                  </Button>
-                                  <Popconfirm
-                                    title="Delete this question?"
-                                    okType="danger"
-                                    onConfirm={() => deleteQuestion(question.fieldKey)}
-                                  >
-                                    <Tooltip title="Delete question"><Button size="small" danger icon={<DeleteOutlined />} aria-label="Delete question" /></Tooltip>
-                                  </Popconfirm>
-                                </Space>
+                                    updateQuestion(question.fieldKey, next);
+                                  }}
+                                  onMove={(direction) => moveQuestion(question.fieldKey, direction)}
+                                  onDuplicate={() => duplicateQuestion(question.fieldKey)}
+                                  onDelete={() => deleteQuestion(question.fieldKey)}
+                                  onAddOption={() => addOption(question.fieldKey)}
+                                  onChangeOption={(optionIndex, patch, isKey) => {
+                                    if (isKey) {
+                                      const current = question.options?.[optionIndex]?.key;
+                                      updateOption(question.fieldKey, optionIndex, {
+                                        key: normalizeFieldName(patch.key) || current,
+                                      });
+                                    } else {
+                                      updateOption(question.fieldKey, optionIndex, patch);
+                                    }
+                                  }}
+                                  onRemoveOption={(optionIndex) => removeOption(question.fieldKey, optionIndex)}
+                                />
                               )}
-                            >
-                      <Row gutter={[12, 12]}>
-                        <Col xs={24} md={8}>
-                          <Typography.Text type="secondary">Label</Typography.Text>
-                          <Input
-                            value={question.label}
-                            onChange={(e) =>
-                              updateQuestion(question.fieldKey, { label: e.target.value })
-                            }
-                          />
-                        </Col>
-                        <Col xs={24} md={8}>
-                          <Typography.Text type="secondary">Type</Typography.Text>
-                          <Select
-                            value={question.type}
-                            options={QUESTION_TYPE_OPTIONS}
-                            style={{ width: "100%" }}
-                            onChange={(value) =>
-                              updateQuestion(question.fieldKey, { type: value })
-                            }
-                          />
-                        </Col>
-                        <Col xs={24} md={8}>
-                          <Typography.Text type="secondary">Field name</Typography.Text>
-                          <Input
-                            value={question.fieldName}
-                            disabled={question.type === "divider"}
-                            onChange={(e) =>
-                              updateQuestion(question.fieldKey, {
-                                fieldName: normalizeFieldName(e.target.value),
-                              })
-                            }
-                          />
-                        </Col>
-                        <Col xs={24} md={8}>
-                          <Typography.Text type="secondary">Section</Typography.Text>
-                          <Select
-                            value={question.sectionId}
-                            style={{ width: "100%" }}
-                            options={sortedSections.map((item) => ({
-                              value: item.sectionId,
-                              label: item.title || "Untitled section",
-                            }))}
-                            onChange={(value) =>
-                              updateQuestion(question.fieldKey, { sectionId: value })
-                            }
-                          />
-                        </Col>
-                        <Col xs={24} md={8}>
-                          <Typography.Text type="secondary">&nbsp;</Typography.Text>
-                          <div
-                            style={{
-                              minHeight: 32,
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 10,
-                            }}
-                          >
-                            <Typography.Text type="secondary" style={{ margin: 0 }}>
-                              Required
-                            </Typography.Text>
-                            <Switch
-                              checked={question.required}
-                              disabled={question.type === "divider"}
-                              onChange={(checked) =>
-                                updateQuestion(question.fieldKey, { required: checked })
-                              }
-                            />
-                          </div>
-                        </Col>
-                        <Col xs={24}>
-                          <Typography.Text type="secondary">Description</Typography.Text>
-                          <Input.TextArea
-                            rows={2}
-                            value={question.description}
-                            onChange={(e) =>
-                              updateQuestion(question.fieldKey, { description: e.target.value })
-                            }
-                          />
-                        </Col>
-                      </Row>
-
-                      {OPTION_TYPE_SET.has(question.type) && (
-                        <>
-                          <Divider style={{ margin: "14px 0" }} />
-                          <Space direction="vertical" size={8} style={{ width: "100%" }}>
-                            <Typography.Text strong>Options</Typography.Text>
-                            {(question.options || []).map((option, optionIndex) => (
-                              <Row key={`${question.fieldKey}_${optionIndex}`} gutter={8}>
-                                <Col xs={24} md={8}>
-                                  <Input
-                                    value={option.label}
-                                    placeholder="Option label"
-                                    onChange={(e) =>
-                                      updateOption(question.fieldKey, optionIndex, {
-                                        label: e.target.value,
-                                      })
-                                    }
-                                  />
-                                </Col>
-                                <Col xs={24} md={8}>
-                                  <Input
-                                    value={option.key}
-                                    placeholder="Option key"
-                                    onChange={(e) =>
-                                      updateOption(question.fieldKey, optionIndex, {
-                                        key: normalizeFieldName(e.target.value) || option.key,
-                                      })
-                                    }
-                                  />
-                                </Col>
-                                <Col xs={24} md={8}>
-                                  <Button
-                                    danger
-                                    block
-                                    disabled={(question.options || []).length <= 1}
-                                    onClick={() => removeOption(question.fieldKey, optionIndex)}
-                                  >
-                                    Remove
-                                  </Button>
-                                </Col>
-                              </Row>
-                            ))}
-                            <Button onClick={() => addOption(question.fieldKey)}>
-                              Add option
-                            </Button>
-                          </Space>
-                        </>
-                      )}
-                            </Card>
-                          )}
-                        </SortableShell>
-                      ))}
-                    </SortableContext>
-                  </DndContext>
-                )}
-
-                <Button type="dashed" icon={<PlusOutlined />} onClick={() => addQuestion(section.sectionId)}>
-                  Add Question
-                </Button>
-              </Space>
-                </Card>
-              )}
-            </SortableShell>
-          );
+                            </SortableShell>
+                          ))}
+                        </SortableContext>
+                      </DndContext>
+                    </SectionBlock>
+                  )}
+                </SortableShell>
+              );
             })}
           </SortableContext>
         </DndContext>
-      </Space>
+
+        <div className={fbStyles.canvasFoot}>
+          <Button type="dashed" icon={<PlusOutlined />} onClick={addSection}>
+            Add section
+          </Button>
+        </div>
+      </div>
 
       <Drawer
-        title="Edit Form Settings"
+        title="Form settings"
         placement="right"
         width={Math.min(
           520,
@@ -1269,15 +1100,8 @@ export default function FormBuilderEditorPage() {
         open={editDrawerOpen}
         onClose={() => setEditDrawerOpen(false)}
         extra={(
-          <Button
-            type="primary"
-            icon={<CheckOutlined />}
-            onClick={() => {
-              setEditDrawerOpen(false);
-              message.success("Settings updated. Click Save to persist changes.");
-            }}
-          >
-            Update
+          <Button type="primary" icon={<CheckOutlined />} onClick={() => setEditDrawerOpen(false)}>
+            Done
           </Button>
         )}
       >
@@ -1500,49 +1324,23 @@ export default function FormBuilderEditorPage() {
       </Drawer>
 
       <Modal
-        title="Form Preview (Schema)"
+        title="Preview"
         open={previewOpen}
-        width={760}
+        width={820}
         onCancel={() => setPreviewOpen(false)}
-        footer={null}
-      >
-        <Space direction="vertical" size={12} style={{ width: "100%" }}>
-          <Typography.Text>
-            <strong>{formName}</strong>
+        footer={(
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Roughly how visitors see it. Nothing typed here is sent.
           </Typography.Text>
-          {sortedSections.map((section, sectionIndex) => {
-            const sectionQuestions = sortedQuestions.filter(
-              (question) => question.sectionId === section.sectionId,
-            );
-            return (
-              <Card
-                key={section.sectionId}
-                size="small"
-                title={
-                  section.showTitle === false
-                    ? `Section ${sectionIndex + 1}`
-                    : `${sectionIndex + 1}. ${section.title || "Untitled section"}`
-                }
-              >
-                <Space direction="vertical" size={8} style={{ width: "100%" }}>
-                  {section.description ? (
-                    <Typography.Text type="secondary">{section.description}</Typography.Text>
-                  ) : null}
-                  {sectionQuestions.length === 0 ? (
-                    <Typography.Text type="secondary">No questions</Typography.Text>
-                  ) : (
-                    sectionQuestions.map((question, idx) => (
-                      <Typography.Text key={question.fieldKey}>
-                        {idx + 1}. {question.label || "Untitled question"}{" "}
-                        <Typography.Text code>{question.type}</Typography.Text>
-                      </Typography.Text>
-                    ))
-                  )}
-                </Space>
-              </Card>
-            );
-          })}
-        </Space>
+        )}
+      >
+        <FormPreview
+          name={formName}
+          sections={sortedSections}
+          questions={sortedQuestions}
+          submitLabel={submitLabel}
+          submissionSettings={submissionSettings}
+        />
       </Modal>
     </ThemeAdminCard>
   );

@@ -61,13 +61,16 @@ function blockEditorOpen() {
  * Ctrl+S / Cmd+S runs `onSave`. Ignored while another dialog is open (the
  * Publish confirm, the media library, Add Component). While the block editor
  * panel is open it asks the person to apply those changes first, because
- * saving then would leave them out.
+ * saving then would leave them out. Pass `drawerBlocks: false` where a drawer
+ * edits the page's own state directly (the Form Builder's Settings panel).
  */
-export function usePageSaveShortcut(onSave, { disabled = false } = {}) {
+export function usePageSaveShortcut(onSave, { disabled = false, drawerBlocks = true } = {}) {
   const saveRef = useRef(onSave);
   saveRef.current = onSave;
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
+  const drawerBlocksRef = useRef(drawerBlocks);
+  drawerBlocksRef.current = drawerBlocks;
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -77,7 +80,7 @@ export function usePageSaveShortcut(onSave, { disabled = false } = {}) {
       event.preventDefault();
       if (event.repeat || disabledRef.current) return;
       if (otherDialogOpen()) return;
-      if (blockEditorOpen()) {
+      if (drawerBlocksRef.current && blockEditorOpen()) {
         message.info("Apply or close the block editor first, then save the page.");
         return;
       }

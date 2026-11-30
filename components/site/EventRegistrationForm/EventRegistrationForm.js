@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Row, Col, notification } from "antd";
 import styled from "styled-components";
 import {
@@ -196,6 +196,8 @@ export default function EventRegistrationForm(props = {}) {
 
   /* -- Defaults from props -- */
   const [submitting, setSubmitting] = useState(false);
+  // Ties each visible label to its input (screen readers, tap-to-focus).
+  const fieldId = `event-reg-${useId().replace(/:/g, "")}`;
   const [errors, setErrors] = useState({});
   const formRef = useRef(null);
   const [eventTitle, setEventTitle] = useState(
@@ -340,17 +342,19 @@ export default function EventRegistrationForm(props = {}) {
                       name="website"
                       autoComplete="off"
                       tabIndex={-1}
+                      aria-hidden="true"
                     />
 
                     {!eventTitle && (
                       <Row gutter={[16, 0]}>
                         <Col span={24}>
                           <Field>
-                            <Label style={{ color: labelColor }}>
+                            <Label htmlFor={`${fieldId}-eventTitleFallback`} style={{ color: labelColor }}>
                               Event you are registering for{" "}
                               <span className="req">*</span>
                             </Label>
                             <Input
+                              id={`${fieldId}-eventTitleFallback`}
                               name="eventTitleFallback"
                               placeholder="e.g. Eid Drive 2025"
                               required
@@ -372,10 +376,11 @@ export default function EventRegistrationForm(props = {}) {
                     <Row gutter={[16, 0]}>
                       <Col xs={24} sm={12}>
                         <Field>
-                          <Label style={{ color: labelColor }}>
+                          <Label htmlFor={`${fieldId}-name`} style={{ color: labelColor }}>
                             Full name <span className="req">*</span>
                           </Label>
                           <Input
+                            id={`${fieldId}-name`}
                             name="name"
                             required
                             placeholder="Your name"
@@ -391,10 +396,11 @@ export default function EventRegistrationForm(props = {}) {
                       </Col>
                       <Col xs={24} sm={12}>
                         <Field>
-                          <Label style={{ color: labelColor }}>
+                          <Label htmlFor={`${fieldId}-email`} style={{ color: labelColor }}>
                             Email <span className="req">*</span>
                           </Label>
                           <Input
+                            id={`${fieldId}-email`}
                             name="email"
                             type="email"
                             required
@@ -414,8 +420,9 @@ export default function EventRegistrationForm(props = {}) {
                     <Row gutter={[16, 0]}>
                       <Col span={24}>
                         <Field>
-                          <Label style={{ color: labelColor }}>Phone</Label>
+                          <Label htmlFor={`${fieldId}-phone`} style={{ color: labelColor }}>Phone</Label>
                           <Input
+                            id={`${fieldId}-phone`}
                             name="phone"
                             placeholder="+91 ..."
                             $borderColor={errors.phone ? "#E03C33" : inputBorderColor}
@@ -434,10 +441,11 @@ export default function EventRegistrationForm(props = {}) {
                       <Row gutter={[16, 0]}>
                         <Col xs={24} sm={12}>
                           <Field>
-                            <Label style={{ color: labelColor }}>
+                            <Label htmlFor={`${fieldId}-school`} style={{ color: labelColor }}>
                               School / Institution
                             </Label>
                             <Input
+                              id={`${fieldId}-school`}
                               name="school"
                               placeholder="(optional)"
                               $borderColor={inputBorderColor}
@@ -446,10 +454,11 @@ export default function EventRegistrationForm(props = {}) {
                         </Col>
                         <Col xs={24} sm={12}>
                           <Field>
-                            <Label style={{ color: labelColor }}>
+                            <Label htmlFor={`${fieldId}-classOrYear`} style={{ color: labelColor }}>
                               Class / Year
                             </Label>
                             <Input
+                              id={`${fieldId}-classOrYear`}
                               name="classOrYear"
                               placeholder="(optional)"
                               $borderColor={inputBorderColor}
@@ -462,10 +471,11 @@ export default function EventRegistrationForm(props = {}) {
                     <Row gutter={[16, 0]}>
                       <Col span={24}>
                         <Field>
-                          <Label style={{ color: labelColor }}>
+                          <Label htmlFor={`${fieldId}-message`} style={{ color: labelColor }}>
                             Message (optional)
                           </Label>
                           <Textarea
+                            id={`${fieldId}-message`}
                             name="message"
                             placeholder="Anything you'd like us to know..."
                             $borderColor={inputBorderColor}

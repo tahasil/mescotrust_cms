@@ -802,7 +802,7 @@ export default function InternshipUpload(props = {}) {
                       >
                         {/* Honeypot for spam protection */}
                         <Form.Item name="website" noStyle>
-                          <Honeypot tabIndex={-1} autoComplete="off" />
+                          <Honeypot tabIndex={-1} autoComplete="off" aria-hidden="true" />
                         </Form.Item>
 
                         {/* Candidate Full Name & Email */}

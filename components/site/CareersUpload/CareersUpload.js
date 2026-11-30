@@ -848,7 +848,7 @@ export default function CareersUpload(props = {}) {
                       >
                         {/* Honeypot for spam protection */}
                         <Form.Item name="website" noStyle>
-                          <Honeypot tabIndex={-1} autoComplete="off" />
+                          <Honeypot tabIndex={-1} autoComplete="off" aria-hidden="true" />
                         </Form.Item>
 
                         {/* Form Fields: 2 Columns per Row (matching Event Registration Form) */}
