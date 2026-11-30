@@ -10,7 +10,8 @@ import Blog from "@/models/Blog";
 import Event from "@/models/Event";
 import ComponentRenderer from "@/components/cms/ComponentRenderer";
 import SafeHtml from "@/components/cms/SafeHtml";
-import { attachShortcodeModuleProps } from "@/lib/shortcodeServerProps";
+import { attachServerBlockData } from "@/lib/serverBlockData";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 
 export async function generateMetadata({ params }) {
   return { title: "Preview", robots: { index: false, follow: false } };
@@ -71,7 +72,8 @@ export default async function PreviewPage({ params, searchParams }) {
     const page = await Page.findById(id).populate("layout.componentId").lean();
     if (!page) notFound();
 
-    const layoutBlocks = page.layout || [];
+    // Preview matches the live page, so hidden blocks are left out here too.
+    const layoutBlocks = withoutHiddenBlocks(page.layout);
     const baseComponents = [...new Set(layoutBlocks.map((b) => b.baseComponent || (b.componentId?.baseComponent ?? "Paragraph")))].filter(Boolean);
     const componentDocs = await Component.find({ baseComponent: { $in: baseComponents } }).lean();
     const defaultPropsByBase = {};
@@ -93,7 +95,7 @@ export default async function PreviewPage({ params, searchParams }) {
           Draft preview — this content is not published.
         </div>
         <h1>{page.title}</h1>
-        <ComponentRenderer layout={await attachShortcodeModuleProps(layout)} pageTitle={page.title} />
+        <ComponentRenderer layout={await attachServerBlockData(layout)} pageTitle={page.title} />
       </main>
     );
   } catch {

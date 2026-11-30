@@ -14,6 +14,7 @@ import {
   Col,
   Select,
   Spin,
+  Switch,
   message,
 } from "antd";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
@@ -131,6 +132,8 @@ function AppearanceFooterEditForm(
         footerRefundLabel: String(values.footerRefundLabel || "").trim(),
         footerRefundUrl: String(values.footerRefundUrl || "").trim(),
         footerRefundTarget: normalizeTarget(values.footerRefundTarget),
+        footerFeedbackEnabled: values.footerFeedbackEnabled !== false,
+        footerFeedbackLabel: String(values.footerFeedbackLabel || "").trim().slice(0, 40) || "Feedback",
         footerBgColorKey: String(values.footerBgColorKey || "").trim(),
         footerBackgroundImageUrl: String(
           values.footerBackgroundImageUrl || "",
@@ -317,6 +320,17 @@ function AppearanceFooterEditForm(
                   <Col span={24}><Form.Item name="footerRefundLabel" label="Refund label"><Input /></Form.Item></Col>
                   <Col span={24}><Form.Item name="footerRefundUrl" label="Refund URL"><Input /></Form.Item></Col>
                   <Col span={24}><Form.Item name="footerRefundTarget" label="Refund target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item></Col>
+                  <Col span={24}>
+                    <Form.Item
+                      name="footerFeedbackEnabled"
+                      label="Feedback link"
+                      valuePropName="checked"
+                      extra="Opens a short form. Messages arrive in Contact messages, marked Feedback."
+                    >
+                      <Switch />
+                    </Form.Item>
+                  </Col>
+                  <Col span={24}><Form.Item name="footerFeedbackLabel" label="Feedback label"><Input maxLength={40} placeholder="Feedback" /></Form.Item></Col>
                 </Row>
               </>
             ),

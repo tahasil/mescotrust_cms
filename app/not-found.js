@@ -93,7 +93,7 @@ export default async function NotFound() {
         "--header-donate-hover-text": headerDonateHoverText,
       }}
     >
-      <InlineStyle css={`
+      <InlineStyle cssText={`
         @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;500;600;700;800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap');
 
         .not-found-page {

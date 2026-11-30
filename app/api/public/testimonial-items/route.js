@@ -1,25 +1,15 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import TestimonialItem from "@/models/TestimonialItem";
+import { loadTestimonialPool } from "@/lib/testimonials/publicTestimonials";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
     await connectDB();
-    const items = await TestimonialItem.find({})
-      .sort({ order: 1, updatedAt: -1 })
-      .lean();
-
+    const items = await loadTestimonialPool();
     return NextResponse.json(
-      {
-        items: items.map((item) => ({
-          quote: item.quote,
-          name: item.name,
-          role: item.role || "",
-          showInSlider: item.showInSlider === true,
-        })),
-      },
+      { items },
       {
         headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
       },

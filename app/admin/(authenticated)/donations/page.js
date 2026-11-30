@@ -15,7 +15,11 @@ import {
   message,
 } from "antd";
 import {
+  CheckCircleFilled,
+  DownloadOutlined,
+  ExclamationCircleFilled,
   EyeOutlined,
+  MinusCircleOutlined,
   MailOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -26,7 +30,6 @@ import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
 import { useAdminPermission } from "@/components/admin/AdminAuthContext";
-import ReceiptEmailSettingsModal from "@/components/admin/donations/ReceiptEmailSettingsModal";
 
 const STATUS_COLORS = {
   pending: "orange",
@@ -61,6 +64,8 @@ const DONATION_EXPORT_COLUMNS = [
   { key: "bankRefNo", label: "Bank Reference" },
   { key: "paymentMode", label: "Payment Mode" },
   { key: "completedAt", label: "Completed Date & Time" },
+  { key: "receiptNumber", label: "Receipt Number" },
+  { key: "receiptEmail", label: "Receipt Email" },
   { key: "note", label: "Note" },
 ];
 
@@ -108,6 +113,99 @@ function buildDonationQueryParams({
 const DONATIONS_SEARCH_STORAGE_KEY = "admin-donations-search-query-v1";
 const DONATIONS_STATUS_STORAGE_KEY = "admin-donations-status-filter-v1";
 
+/**
+ * Sent / Failed / Not sent / Not tracked, with the date and (in the details)
+ * the reason. "Sent" stays once the donor has had a receipt; a later failed
+ * resend shows underneath it.
+ */
+function ReceiptEmailTag({ receiptEmail, detailed = false, receiptNumber = "" }) {
+  const email = receiptEmail || {};
+  const when = email.lastSentAt ? formatDateTime(email.lastSentAt) : "";
+  const laterFailure =
+    email.lastError && email.lastFailedAt && (!email.lastSentAt || new Date(email.lastFailedAt) > new Date(email.lastSentAt));
+  if (email.status === "sent") {
+    return (
+      <span>
+        <Tag color="green" style={{ marginRight: 6 }}>Sent</Tag>
+        {when}
+        {detailed && email.lastSentBy ? ` · by ${email.lastSentBy}` : ""}
+        {detailed && email.sendCount > 1 ? ` · sent ${email.sendCount} times` : ""}
+        {detailed && laterFailure ? (
+          <div style={{ color: "#a8071a", marginTop: 4 }}>
+            Last resend failed {formatDateTime(email.lastFailedAt)}: {email.lastError}
+          </div>
+        ) : null}
+      </span>
+    );
+  }
+  if (email.status === "failed") {
+    const failedAt = email.lastFailedAt || email.lastSentAt;
+    return (
+      <span>
+        <Tag color="red" style={{ marginRight: 6 }}>Failed</Tag>
+        {failedAt ? formatDateTime(failedAt) : ""}
+        {detailed && email.lastError ? <div style={{ color: "#a8071a", marginTop: 4 }}>{email.lastError}</div> : null}
+      </span>
+    );
+  }
+  // Donations from before tracking: no record, though the old system emailed
+  // them automatically if email was working then.
+  const untracked = email.status === "untracked" || (!email.sendCount && !receiptNumber);
+  if (untracked) {
+    return (
+      <span>
+        <Tag style={{ marginRight: 6 }}>Not tracked</Tag>
+        {detailed ? "From before receipt emails were tracked. Use Send receipt again if the donor needs it." : ""}
+      </span>
+    );
+  }
+  return <Tag>Not sent</Tag>;
+}
+
+/**
+ * The Receipt column in the list: the number, and a small icon for the email
+ * (tick = reached the donor, warning = failed, grey = not sent yet). Hover for
+ * the date or the reason. Older donations with no email record get no icon;
+ * the donation's details say "Not tracked".
+ */
+function ReceiptCell({ receiptNumber, receiptEmail }) {
+  const email = receiptEmail || {};
+  let icon = null;
+  if (email.status === "sent") {
+    const laterFailure =
+      email.lastError && email.lastFailedAt && (!email.lastSentAt || new Date(email.lastFailedAt) > new Date(email.lastSentAt));
+    icon = (
+      <Tooltip
+        title={`Emailed ${email.lastSentAt ? formatDateTime(email.lastSentAt) : ""}${laterFailure ? ". The last resend failed, see details." : ""}`}
+      >
+        <CheckCircleFilled style={{ color: "#389e0d" }} aria-label="Receipt emailed" />
+      </Tooltip>
+    );
+  } else if (email.status === "failed") {
+    icon = (
+      <Tooltip title={`Email failed${email.lastError ? `: ${email.lastError}` : ""}`}>
+        <ExclamationCircleFilled style={{ color: "#cf1322" }} aria-label="Receipt email failed" />
+      </Tooltip>
+    );
+  } else if (email.status !== "untracked" && (email.sendCount || receiptNumber)) {
+    icon = (
+      <Tooltip title="Receipt not emailed yet">
+        <MinusCircleOutlined style={{ color: "#bfbfbf" }} aria-label="Receipt not emailed yet" />
+      </Tooltip>
+    );
+  }
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+      {receiptNumber ? (
+        <span style={{ fontVariantNumeric: "tabular-nums" }}>{receiptNumber}</span>
+      ) : (
+        <span style={{ color: "#8c8c8c" }}>Not issued</span>
+      )}
+      {icon}
+    </span>
+  );
+}
+
 export default function AdminDonationsPage() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -125,10 +223,42 @@ export default function AdminDonationsPage() {
   });
   const [dateRange, setDateRange] = useState(null);
   const [viewItem, setViewItem] = useState(null);
-  // Receipt email wording (BRD-22) is a settings change, so it needs Settings
-  // access (the API is under /api/admin/settings).
-  const canEditReceiptEmail = useAdminPermission("settings.settings_access");
-  const [receiptEmailOpen, setReceiptEmailOpen] = useState(false);
+  // Resending a receipt changes the record, so it needs edit access.
+  const canResendReceipt = useAdminPermission("submissions.edit");
+  const [resending, setResending] = useState(false);
+
+  const updateReceiptEmail = (id, receiptEmail) => {
+    if (!receiptEmail) return;
+    setItems((current) => current.map((row) => (row._id === id ? { ...row, receiptEmail } : row)));
+    setViewItem((current) => (current && current._id === id ? { ...current, receiptEmail } : current));
+  };
+
+  const resendReceipt = (record) => {
+    Modal.confirm({
+      title: "Send the receipt again?",
+      content: `The receipt for ${formatInr(record.amount)} goes to ${record.donor?.email || "the donor"}.`,
+      okText: "Send receipt",
+      cancelText: "Cancel",
+      onOk: async () => {
+        setResending(true);
+        try {
+          const res = await fetch(`/api/admin/donations/${record._id}/receipt`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "resend" }),
+          });
+          const data = await res.json().catch(() => ({}));
+          updateReceiptEmail(record._id, data.receiptEmail);
+          if (!res.ok) throw new Error(data.error || "The receipt wasn't sent");
+          message.success(data.message || "Receipt sent");
+        } catch (err) {
+          message.error(err.message || "The receipt wasn't sent");
+        } finally {
+          setResending(false);
+        }
+      },
+    });
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -241,6 +371,17 @@ export default function AdminDonationsPage() {
       ),
     },
     {
+      title: "Receipt",
+      key: "receipt",
+      width: 140,
+      render: (_, row) =>
+        row.status === "success" ? (
+          <ReceiptCell receiptNumber={row.receiptNumber} receiptEmail={row.receiptEmail} />
+        ) : (
+          <span style={{ color: "#bfbfbf" }}>—</span>
+        ),
+    },
+    {
       title: "Actions",
       key: "actions",
       width: 110,
@@ -307,11 +448,6 @@ export default function AdminDonationsPage() {
             availableColumns={DONATION_EXPORT_COLUMNS}
             defaultFilename="donations-export"
           />
-          {canEditReceiptEmail ? (
-            <Button icon={<MailOutlined />} onClick={() => setReceiptEmailOpen(true)}>
-              Receipt email
-            </Button>
-          ) : null}
           <Button
             icon={<ReloadOutlined />}
             onClick={() => fetchDonations(page, search, statusFilter, dateRange)}
@@ -405,12 +541,36 @@ export default function AdminDonationsPage() {
               {viewItem.completedAt ? formatDateTime(viewItem.completedAt) : "—"}
             </Descriptions.Item>
             <Descriptions.Item label="Note" span={2}>{renderMaybeText(viewItem.note)}</Descriptions.Item>
+            {viewItem.status === "success" ? (
+              <>
+                <Descriptions.Item label="Receipt number">
+                  {viewItem.receiptNumber || "Not issued"}
+                </Descriptions.Item>
+                <Descriptions.Item label="Receipt email">
+                  <ReceiptEmailTag receiptEmail={viewItem.receiptEmail} receiptNumber={viewItem.receiptNumber} detailed />
+                </Descriptions.Item>
+              </>
+            ) : null}
           </Descriptions>
         ) : null}
+        {viewItem && viewItem.status === "success" ? (
+          <Space style={{ marginTop: 16 }} wrap>
+            <Button icon={<DownloadOutlined />} href={`/api/admin/donations/${viewItem._id}/receipt`}>
+              Download receipt (PDF)
+            </Button>
+            {canResendReceipt ? (
+              <Button
+                icon={<MailOutlined />}
+                onClick={() => resendReceipt(viewItem)}
+                loading={resending}
+                disabled={!viewItem.donor?.email}
+              >
+                Send receipt again
+              </Button>
+            ) : null}
+          </Space>
+        ) : null}
       </Modal>
-      {canEditReceiptEmail ? (
-        <ReceiptEmailSettingsModal open={receiptEmailOpen} onClose={() => setReceiptEmailOpen(false)} />
-      ) : null}
     </ThemeAdminCard>
   );
 }

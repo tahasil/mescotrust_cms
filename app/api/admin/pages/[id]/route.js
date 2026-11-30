@@ -21,6 +21,8 @@ import { sanitizeVideoPlayingLayout } from "@/lib/videoPlayingImageValidation";
 import { sanitizePhotoGalleryLayout } from "@/lib/photoGalleryImageValidation";
 import { normalizeAboutPageDesign } from "@/lib/aboutPageDesign";
 import { sanitizePlainText } from "@/lib/security/sanitize";
+import { hasPermissionKey } from "@/lib/rbac/permissionUtils";
+import { PAGE_STATUSES, changesPublishedState, validateMetaImage } from "@/lib/pageMeta";
 
 export async function GET(req, { params }) {
   const session = await requireAuth(req);
@@ -62,9 +64,33 @@ export async function PUT(req, { params }) {
       );
     }
 
+    if (status !== undefined && !PAGE_STATUSES.includes(status)) {
+      return NextResponse.json({ error: "Status must be draft or published." }, { status: 400 });
+    }
+    const metaImage = meta && typeof meta === "object" ? validateMetaImage(meta.metaImage) : { value: "" };
+    if (metaImage.error) {
+      return NextResponse.json({ error: metaImage.error }, { status: 400 });
+    }
+
     await connectDB();
     const page = await Page.findById(id);
     if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    // Publishing and unpublishing need their own permission; editing a page
+    // without changing whether it's live only needs pages.edit (checked by
+    // requireAuth for this route).
+    if (changesPublishedState(page.status, status) && !hasPermissionKey(session.permissionKeys, "pages.publish")) {
+      return NextResponse.json(
+        {
+          error:
+            status === "published"
+              ? "Your role can't publish pages. Save it as a draft and ask an admin to publish it."
+              : "Your role can't unpublish pages. Ask an admin to take it off the site.",
+          requiredPermission: "pages.publish",
+        },
+        { status: 403 },
+      );
+    }
 
     const oldSlug = page.slug;
     const slugSource =
@@ -106,6 +132,7 @@ export async function PUT(req, { params }) {
         metaTitle: sanitizePlainText(meta.metaTitle),
         metaDescription: sanitizePlainText(meta.metaDescription),
         metaKeywords: sanitizePlainText(meta.metaKeywords),
+        metaImage: metaImage.value,
       } : {};
     }
     if (locale !== undefined) page.locale = locale;

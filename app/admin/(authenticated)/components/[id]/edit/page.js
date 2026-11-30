@@ -37,6 +37,7 @@ import {
   getManageSectionSnapshot,
   MANAGE_SECTION_PREFIX_BY_COMPONENT_ID,
 } from "@/lib/manageSectionFields";
+import AdminPageSkeleton from "@/components/admin/loading/AdminLoading";
 
 const HeaderPreview = dynamic(() => import("@/components/appearance/AppearanceHeader"), {
   ssr: false,
@@ -846,22 +847,11 @@ export default function AdminComponentEditPage() {
     }
   };
 
+  // An in-page placeholder, not a fixed overlay: Next.js skips fixed elements
+  // when it scrolls a new screen to the top, so a fixed-only loader left the
+  // editor opening as far down as the list had been scrolled.
   if (loading) {
-    return (
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 1200,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          pointerEvents: "none",
-        }}
-      >
-        <Spin size="large" />
-      </div>
-    );
+    return <AdminPageSkeleton toolbar={false} rows={6} columns={3} />;
   }
 
   if (!record) return null;

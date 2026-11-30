@@ -4,8 +4,9 @@ import Page from "@/models/Page";
 import Component from "@/models/Component";
 import ComponentRenderer from "@/components/cms/ComponentRenderer";
 import { getPageSeoMetadata } from "@/lib/seo";
-import { attachShortcodeModuleProps } from "@/lib/shortcodeServerProps";
+import { attachServerBlockData } from "@/lib/serverBlockData";
 import { resolveRedirect } from "@/lib/menuPageSync";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,7 @@ function Unavailable() {
 }
 
 async function buildLayout(page, slug) {
-  const layoutBlocks = page.layout || [];
+  const layoutBlocks = withoutHiddenBlocks(page.layout);
   const baseComponents = [
     ...new Set(
       layoutBlocks
@@ -128,7 +129,7 @@ async function buildLayout(page, slug) {
     return { ...block, baseComponent: base, props: { ...defaultProps, ...(block.props || {}) } };
   });
 
-  return attachShortcodeModuleProps(layout);
+  return attachServerBlockData(layout);
 }
 
 export default async function ResolvedSlugPage({ params }) {

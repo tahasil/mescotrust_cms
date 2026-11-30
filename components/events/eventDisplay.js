@@ -1,32 +1,4 @@
-﻿const MONTHS_SHORT = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-const MONTHS_LONG = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+import { MONTHS_LONG, MONTHS_SHORT } from "@/lib/events/months";
 
 export function getEventImageSources(event) {
   const desktop = (event?.featuredImageDesktop || "").trim();

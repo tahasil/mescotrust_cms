@@ -9,7 +9,16 @@ import { ThemeAdminCard } from "@/styles/Theme";
 import SeoFields from "@/components/admin/forms/SeoFields";
 import { SaveErrorAlert, useSaveFeedback } from "@/components/admin/forms/saveFeedback";
 import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { useAdminPermission } from "@/components/admin/AdminAuthContext";
+import {
+  PAGE_SETTINGS_MODAL_CLASS,
+  PageStatusPill,
+  SaveStateText,
+  usePageSaveShortcut,
+} from "@/components/admin/pages/pageEditorBar";
+import { getPublicPagePath } from "@/lib/pagePreviewUrl.mjs";
 import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
+import useHydrated from "@/components/admin/useHydrated";
 
 function toUrlSlug(value) {
   return String(value || "")
@@ -23,10 +32,10 @@ function toUrlSlug(value) {
 const FIELD_SECTION = {
   title: "page-settings",
   slug: "page-settings",
-  status: "page-settings",
   metaTitle: "seo",
   metaDescription: "seo",
   metaKeywords: "seo",
+  metaImage: "seo",
 };
 
 /** New page: same UI as edit page (Page Builder, Layers, drag-and-drop). Save creates the page via POST then redirects to edit. */
@@ -37,10 +46,20 @@ export default function AdminPageNewPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSections, setSettingsSections] = useState(["page-settings"]);
   const [form] = Form.useForm();
+  // Mount the hidden settings form only once the page is live (see useHydrated).
+  const hydrated = useHydrated();
   const [parentFolders, setParentFolders] = useState([]);
   const [selectedParent, setSelectedParent] = useState("");
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const watchedSlug = Form.useWatch("slug", form);
+  const watchedTitle = Form.useWatch("title", form);
+  const canPublish = useAdminPermission("pages.publish");
+  const fullSlugFor = (slugValue) => {
+    const base = toUrlSlug(slugValue || "");
+    return selectedParent ? `${selectedParent}/${base}` : base;
+  };
+  const draftPath = getPublicPagePath(fullSlugFor(watchedSlug)) || "/";
+  const savingRef = useRef(false);
 
   const [dirty, setDirty] = useState(false);
   const [builderEditing, setBuilderEditing] = useState(false);
@@ -57,7 +76,7 @@ export default function AdminPageNewPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/admin/pages?limit=200&fields=slug&includeTotal=0").then((res) =>
+      fetch("/api/admin/pages?limit=500&fields=slug&includeTotal=0").then((res) =>
         res.ok ? res.json() : { items: [] },
       ),
       fetch("/api/admin/menus").then((res) => (res.ok ? res.json() : [])),
@@ -92,15 +111,23 @@ export default function AdminPageNewPage() {
     setDirty(true);
   }, []);
 
-  const handleSave = async () => {
+  /** Form values when they pass validation, otherwise null (errors shown). */
+  const validatedValues = async () => {
     feedback.clear();
-    let values;
     try {
-      values = await form.validateFields();
+      return await form.validateFields();
     } catch (e) {
       if (e?.errorFields) feedback.onFinishFailed(e);
-      return;
+      return null;
     }
+  };
+
+  /** Create the page as a draft, or published when `status` is "published". */
+  const handleSave = async (status = "draft") => {
+    if (savingRef.current) return;
+    const values = await validatedValues();
+    if (!values) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const layoutToSave = layoutRef.current;
@@ -109,15 +136,14 @@ export default function AdminPageNewPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: String(values.title || "").trim(),
-          slug: selectedParent
-            ? `${selectedParent}/${toUrlSlug(values.slug || "")}`
-            : toUrlSlug(values.slug || ""),
-          status: values.status,
+          slug: fullSlugFor(values.slug),
+          status: status === "published" ? "published" : "draft",
           layout: layoutToSave,
           meta: {
             metaTitle: values.metaTitle,
             metaDescription: values.metaDescription,
             metaKeywords: values.metaKeywords,
+            metaImage: values.metaImage || "",
           },
         }),
       });
@@ -126,14 +152,31 @@ export default function AdminPageNewPage() {
         return;
       }
       const data = await res.json().catch(() => ({}));
-      message.success("Page created");
+      message.success(data?.status === "published" ? "Page published" : "Draft saved");
       guard.leave(data?._id ? `/admin/pages/${data._id}` : "/admin/pages");
     } catch (e) {
       feedback.failFromException(e, "Could not create the page");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
+
+  const handlePublish = async () => {
+    const values = await validatedValues();
+    if (!values) return;
+    const path = getPublicPagePath(fullSlugFor(values.slug)) || "/";
+    Modal.confirm({
+      title: "Publish this page?",
+      content: `It will be visible to everyone at ${path}.`,
+      okText: "Publish",
+      cancelText: "Cancel",
+      onOk: () => handleSave("published"),
+    });
+  };
+
+  // Ctrl+S / Cmd+S saves a new page as a draft.
+  usePageSaveShortcut(() => handleSave("draft"), { disabled: saving });
 
   return (
     <ThemeAdminCard
@@ -144,23 +187,32 @@ export default function AdminPageNewPage() {
               <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Back to pages" />
             </Tooltip>
           </Link>
-          <span>New Page</span>
+          <Space size={10} wrap style={{ display: "inline-flex", verticalAlign: "middle" }}>
+            <span>New Page</span>
+            <PageStatusPill status="draft" />
+            <SaveStateText unsaved={dirty || builderEditing} neverSaved />
+          </Space>
         </>
       }
       extra={
-        <Space>
+        <Space wrap>
           <Button icon={<SettingOutlined />} onClick={() => setSettingsOpen(true)}>
             Page Settings
           </Button>
-          <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
-            Save
+          <Button icon={<SaveOutlined />} loading={saving} onClick={() => handleSave("draft")}>
+            Save draft
           </Button>
+          {canPublish && (
+            <Button type="primary" loading={saving} onClick={handlePublish}>
+              Publish
+            </Button>
+          )}
         </Space>
       }
     >
       {feedback.alert}
       <p style={{ fontSize: 12, color: "#666", marginBottom: 16 }}>
-        Reorder: drag blocks on canvas or use the Layers panel (click Layers) → Save to create page.
+        Drag blocks to reorder them, or use Move up and Move down in the Layers panel. Press Ctrl+S (Cmd+S on a Mac) to save a draft.
       </p>
       <PageBuilder
         layout={layout}
@@ -174,15 +226,16 @@ export default function AdminPageNewPage() {
         open={settingsOpen}
         onCancel={() => setSettingsOpen(false)}
         width={640}
-        forceRender
+        forceRender={hydrated}
         centered
+        wrapClassName={PAGE_SETTINGS_MODAL_CLASS}
         styles={{ body: { maxHeight: "calc(100vh - 220px)", overflowY: "auto", paddingRight: 4 } }}
         footer={[
           <Button key="close" onClick={() => setSettingsOpen(false)}>
             Close
           </Button>,
-          <Button key="save" type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
-            Save
+          <Button key="save" type="primary" icon={<SaveOutlined />} loading={saving} onClick={() => handleSave("draft")}>
+            Save draft
           </Button>,
         ]}
       >
@@ -192,7 +245,7 @@ export default function AdminPageNewPage() {
           layout="vertical"
           size="large"
           preserve={true}
-          initialValues={{ title: "", slug: "", status: "draft" }}
+          initialValues={{ title: "", slug: "", metaImage: "" }}
           onValuesChange={markDirty}
         >
           <Collapse
@@ -253,7 +306,7 @@ export default function AdminPageNewPage() {
                           message: "Use only lowercase letters, numbers, and hyphens",
                         },
                       ]}
-                      extra="Use slug 'home' for the homepage (/) and Status 'Published' for the page to show on the site."
+                      extra="Use slug 'home' for the homepage (/)."
                     >
                       <Input
                         placeholder="e.g. home, about"
@@ -265,8 +318,15 @@ export default function AdminPageNewPage() {
                         onBlur={(e) => form.setFieldValue("slug", toUrlSlug(e.target.value))}
                       />
                     </Form.Item>
-                    <Form.Item name="status" label="Status">
-                      <Select options={[{ value: "draft", label: "Draft" }, { value: "published", label: "Published" }]} />
+                    <Form.Item label="Status">
+                      <Space size={8} wrap>
+                        <PageStatusPill status="draft" />
+                        <span style={{ fontSize: 13, color: "#595959" }}>
+                          {canPublish
+                            ? "Hidden from visitors until you publish it."
+                            : "Hidden from visitors. Your role can save drafts but can't publish pages."}
+                        </span>
+                      </Space>
                     </Form.Item>
                   </>
                 ),
@@ -275,7 +335,13 @@ export default function AdminPageNewPage() {
                 key: "seo",
                 label: "SEO & Advanced",
                 forceRender: true,
-                children: <SeoFields descriptionProps={{ rows: 3 }} />,
+                children: (
+                  <SeoFields
+                    descriptionProps={{ rows: 3 }}
+                    showSocialImage
+                    googlePreview={{ path: draftPath, pageTitle: watchedTitle }}
+                  />
+                ),
               },
             ]}
           />

@@ -11,6 +11,7 @@ import {
 } from "@/styles/Theme";
 import { ThemeModal } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
+import { sanitizeUrl } from "@/lib/security/sanitize";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 
 /* ── Styled Components ── */
@@ -143,6 +144,19 @@ const CardBody = styled.div`
     line-height: 1.4;
     text-align: start;
   }
+  .description {
+    margin: 12px 0 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--fable-ink-soft, rgba(0, 0, 0, 0.72));
+  }
+  .inmedia-read-more {
+    /* Sits above the hover "View" overlay so it stays clickable on desktop. */
+    position: relative;
+    z-index: 3;
+    margin-top: 14px;
+    color: var(--fable-ink, inherit);
+  }
 `;
 
 const ProfileOverlay = styled.div`
@@ -170,6 +184,12 @@ const ProfileOverlay = styled.div`
     .card-wrapper:hover & {
       transform: scale(1);
       opacity: 1;
+      /* Clicks pass through to the card (e.g. "Read the article"); only the
+         View button catches them. */
+      pointer-events: none;
+    }
+
+    .card-wrapper:hover & button {
       pointer-events: auto;
     }
   }
@@ -468,6 +488,10 @@ export default function InMedia(props) {
                 .trim();
               const imageMobile = (item?.imageMobile ?? "").toString().trim();
               const image = imageDesktop || imageMobile;
+              const description = (item?.description ?? "").toString().trim();
+              // Only full http(s) links to the news site; anything else is dropped.
+              const rawArticleUrl = (item?.articleUrl ?? "").toString().trim();
+              const articleUrl = /^https?:\/\//i.test(rawArticleUrl) ? sanitizeUrl(rawArticleUrl, "") : "";
               return (
                 <Col key={idx} xs={24} sm={12} md={12} lg={8}>
                   <CardWrapper className="card-wrapper fable-card">
@@ -512,6 +536,18 @@ export default function InMedia(props) {
                             {source && <div className="source">{source}</div>}
                           </Space>
                         </div>
+                        {description ? <p className="description">{description}</p> : null}
+                        {articleUrl ? (
+                          <a
+                            className="fable-text-link inmedia-read-more"
+                            href={articleUrl}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            aria-label={`Read the article${name ? `: ${name}` : ""} (opens in a new tab)`}
+                          >
+                            Read the article <span aria-hidden="true">↗</span>
+                          </a>
+                        ) : null}
                         {image && (
                           <CardViewBtn
                             onClick={() => {

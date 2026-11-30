@@ -27,6 +27,7 @@ import {
 import { buildEventRegistrationHref } from "@/components/events/eventRegistration";
 import EventRsvp from "@/components/events/EventRsvp";
 import { sanitizeUrl } from "@/lib/security/sanitize";
+import { formatApplicationDeadline, getApplicationState } from "@/lib/events/applications";
 
 const EventDetailsRoot = styled.div`
   --event-detail-display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif;
@@ -554,9 +555,15 @@ function RelatedEvent({ event }) {
 export default function EventDetails(props) {
   const params = useParams();
   const routeSlug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug;
-  const [event, setEvent] = useState(null);
+  // The event route already loads the event on the server and passes it in,
+  // so the page doesn't start as "Loading event details..." (BRD gap 15).
+  const initialEvent =
+    props?.initialEvent && typeof props.initialEvent === "object" && (!routeSlug || props.initialEvent.slug === routeSlug)
+      ? props.initialEvent
+      : null;
+  const [event, setEvent] = useState(initialEvent);
   const [related, setRelated] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialEvent);
   const [error, setError] = useState("");
   const [canonicalUrl, setCanonicalUrl] = useState("");
 
@@ -594,10 +601,12 @@ export default function EventDetails(props) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    if (!initialEvent) setLoading(true);
     setError("");
 
-    const eventRequest = routeSlug
+    const eventRequest = initialEvent
+      ? Promise.resolve(initialEvent)
+      : routeSlug
       ? fetch(`/api/events?slug=${encodeURIComponent(routeSlug)}`, {
           cache: "no-store",
           signal: controller.signal,
@@ -645,7 +654,7 @@ export default function EventDetails(props) {
       });
 
     return () => controller.abort();
-  }, [routeSlug, relatedLimit]);
+  }, [routeSlug, relatedLimit, initialEvent]);
 
   const { sectionBgClassName, sectionBgStyle, pageContainerBgStyle } = buildSectionStyles(props);
   const style = {
@@ -685,15 +694,24 @@ export default function EventDetails(props) {
   const registrationLink = text(event.eventLink);
   const eventPast = isEventPast(event);
   const eventStarted = isEventStarted(event);
-  const registrationOpen = Boolean(registrationLink) && eventStarted && !eventPast;
+  // Student events with an application deadline: apply any time until then.
+  const applications = getApplicationState(event);
+  const deadlineText = applications.hasDeadline ? formatApplicationDeadline(applications.deadline) : "";
+  const registrationOpen = applications.hasDeadline
+    ? Boolean(registrationLink) && applications.open
+    : Boolean(registrationLink) && eventStarted && !eventPast;
   const registrationHref = buildEventRegistrationHref(registrationLink, event, dateRange);
-  const registrationNote = registrationLink
-    ? eventPast
-      ? `This event closed on ${formatEventDateRange(event.endDate || event.startDate, null) || "its end date"}.`
-      : !eventStarted
-        ? `Registration opens when the event begins${getEventStartTimeText(event.time) ? ` at ${getEventStartTimeText(event.time)}` : ""}.`
-        : "Registration is currently available."
-    : "Registration is not available for this event.";
+  const registrationNote = !registrationLink
+    ? "Registration is not available for this event."
+    : applications.hasDeadline
+      ? applications.open
+        ? `Applications close on ${deadlineText}.`
+        : `Applications closed on ${deadlineText}.`
+      : eventPast
+        ? `This event closed on ${formatEventDateRange(event.endDate || event.startDate, null) || "its end date"}.`
+        : !eventStarted
+          ? `Registration opens when the event begins${getEventStartTimeText(event.time) ? ` at ${getEventStartTimeText(event.time)}` : ""}.`
+          : "Registration is currently available.";
   const gallery = normalizeGallery(event);
   const attachments = normalizeAttachments(event);
   const descriptionHtml = text(event.content) || text(event.description);
@@ -793,6 +811,9 @@ export default function EventDetails(props) {
                     <div><dt>{labels.time}</dt><dd>{eventTime || labels.unavailable}</dd></div>
                     <div><dt>{labels.mode}</dt><dd>{eventMode}</dd></div>
                     <div><dt>{labels.venue}</dt><dd>{location}</dd></div>
+                    {applications.hasDeadline ? (
+                      <div><dt>Applications close</dt><dd>{deadlineText}{applications.open ? "" : " (closed)"}</dd></div>
+                    ) : null}
                   </dl>
                   {showRegistration && event.rsvpEnabled ? <EventRsvp slug={event.slug} /> : null}
                   {showRegistration && !event.rsvpEnabled && registrationOpen ? (

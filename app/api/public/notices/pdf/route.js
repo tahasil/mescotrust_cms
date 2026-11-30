@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { Readable } from "node:stream";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import Media from "@/models/Media";
 import mediaDelivery from "@/lib/media/delivery";
 import { toAbsolutePath } from "@/lib/storage/localStorage";
+import { fileToWebStream } from "@/lib/media/fileStream";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -248,12 +247,12 @@ async function streamLocalPdf(absolutePath, fileNameSource, req) {
       headers.set("Content-Length", String(contentLength));
       headers.set("Content-Range", `bytes ${start}-${end}/${fileSize}`);
 
-      const stream = Readable.toWeb(createReadStream(absolutePath, { start, end }));
+      const stream = fileToWebStream(absolutePath, { start, end });
       return new NextResponse(stream, { status: 206, headers });
     }
 
     headers.set("Content-Length", String(fileSize));
-    const stream = Readable.toWeb(createReadStream(absolutePath));
+    const stream = fileToWebStream(absolutePath);
     return new NextResponse(stream, { status: 200, headers });
   } catch {
     return null;

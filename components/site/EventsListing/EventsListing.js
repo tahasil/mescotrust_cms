@@ -17,6 +17,7 @@ import {
 import MediaImage from "@/components/shared/MediaImage";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
+import ApplyByBadge from "@/components/events/ApplyByBadge";
 import {
   formatEventDateRange,
   formatLocationLine,
@@ -506,6 +507,7 @@ function EventCard({ event, buttonLabel, showDescription }) {
       </Link>
       <div className="event-card__body">
         {dateLabel ? <p className="event-card__status">{dateLabel}</p> : null}
+        <ApplyByBadge event={event} />
         <h3 className="event-card__title"><Link href={href}>{event?.title}</Link></h3>
         {time || location ? <div className="event-card__meta">
           {time ? <span><ClockCircleOutlined />{time}</span> : null}

@@ -42,10 +42,11 @@ import {
   SettingOutlined,
   GlobalOutlined,
   FileProtectOutlined,
+  FileDoneOutlined,
   ScheduleOutlined,
   UserAddOutlined,
-  UnorderedListOutlined,
-  PlusCircleOutlined,
+  SendOutlined,
+  ExportOutlined,
   TagsOutlined,
   CommentOutlined,
   InboxOutlined,
@@ -76,6 +77,7 @@ import {
 } from "@/components/admin/loading/AdminLoading";
 import {
   clearStoredAdminFilters,
+  isRecentAdminPopState,
   markAdminHistoryNavigation,
 } from "@/lib/adminSearchState";
 
@@ -96,6 +98,11 @@ const ADMIN_NOTIFICATIONS_CLEARED_AT_PREFIX = "mesco-admin-notifications-cleared
 
 const linkStyle = { textDecoration: "none" };
 
+// Grouped like the simplified admin agreed with MESCO (UAT3 ADM-04, mockup in
+// docs/Client-UAT/UAT3/DEMO UIS/admin-panel-mockup.html). Leaf keys stay equal
+// to their URLs: permissions (MENU_PERMISSIONS), highlighting and admin search
+// all key off them. "Add post" / "Add event" live on the list pages and in
+// Ctrl K search.
 const baseMenuItems = [
   {
     key: "/admin",
@@ -107,22 +114,135 @@ const baseMenuItems = [
     ),
   },
   {
-    key: "/admin/pages",
+    key: "group:admin:content",
     icon: <FileTextOutlined />,
-    label: (
-      <Link href="/admin/pages" style={linkStyle}>
-        Pages
-      </Link>
-    ),
+    label: "Content",
+    children: [
+      {
+        key: "/admin/pages",
+        icon: <FileTextOutlined />,
+        label: (
+          <Link href="/admin/pages" style={linkStyle}>
+            Pages
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/blogs",
+        icon: <BookOutlined />,
+        label: (
+          <Link href="/admin/blogs" style={linkStyle}>
+            Blog posts
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/blog-categories",
+        icon: <TagsOutlined />,
+        label: (
+          <Link href="/admin/blog-categories" style={linkStyle}>
+            Blog categories
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/blog-comments",
+        icon: <CommentOutlined />,
+        label: (
+          <Link href="/admin/blog-comments" style={linkStyle}>
+            Blog comments
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/events",
+        icon: <CalendarOutlined />,
+        label: (
+          <Link href="/admin/events" style={linkStyle}>
+            Events
+          </Link>
+        ),
+      },
+      {
+        key: COMPONENTS_ADMIN_ROUTE,
+        icon: <AppstoreOutlined />,
+        label: (
+          <Link href={COMPONENTS_ADMIN_ROUTE} style={linkStyle}>
+            Components
+          </Link>
+        ),
+      },
+    ],
   },
   {
-    key: COMPONENTS_ADMIN_ROUTE,
-    icon: <AppstoreOutlined />,
-    label: (
-      <Link href={COMPONENTS_ADMIN_ROUTE} style={linkStyle}>
-        Components
-      </Link>
-    ),
+    key: "group:admin:site-content",
+    icon: <TeamOutlined />,
+    label: "Site content",
+    children: [
+      {
+        key: "/admin/team",
+        icon: <TeamOutlined />,
+        label: (
+          <Link href="/admin/team" style={linkStyle}>
+            Team
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/testimonials",
+        icon: <CommentOutlined />,
+        label: (
+          <Link href="/admin/testimonials" style={linkStyle}>
+            Testimonials
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/faqs",
+        icon: <QuestionCircleOutlined />,
+        label: (
+          <Link href="/admin/faqs" style={linkStyle}>
+            FAQs
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/gallery",
+        icon: <PictureOutlined />,
+        label: (
+          <Link href="/admin/gallery" style={linkStyle}>
+            Gallery
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/sliders",
+        icon: <SlidersOutlined />,
+        label: (
+          <Link href="/admin/sliders" style={linkStyle}>
+            Sliders
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/popups",
+        icon: <BorderOutlined />,
+        label: (
+          <Link href="/admin/popups" style={linkStyle}>
+            Popups
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/alumni",
+        icon: <IdcardOutlined />,
+        label: (
+          <Link href="/admin/alumni" style={linkStyle}>
+            Alumni
+          </Link>
+        ),
+      },
+    ],
   },
   {
     key: "group:admin:appearance",
@@ -143,7 +263,7 @@ const baseMenuItems = [
         icon: <NotificationOutlined />,
         label: (
           <Link href="/admin/appearance/header-ribbon" style={linkStyle}>
-            Header Ribbon
+            Header ribbon
           </Link>
         ),
       },
@@ -161,7 +281,7 @@ const baseMenuItems = [
         icon: <MenuOutlined />,
         label: (
           <Link href="/admin/menus" style={linkStyle}>
-            Menu
+            Menus
           </Link>
         ),
       },
@@ -179,160 +299,11 @@ const baseMenuItems = [
         icon: <ShareAltOutlined />,
         label: (
           <Link href="/admin/social-wall" style={linkStyle}>
-            Social Wall
+            Social wall
           </Link>
         ),
       },
     ],
-  },
-  {
-    key: "/admin/form-builder",
-    icon: <FormOutlined />,
-    label: (
-      <Link href="/admin/form-builder" style={linkStyle}>
-        Form Builder
-      </Link>
-    ),
-  },
-  {
-    key: "/admin/sliders",
-    icon: <SlidersOutlined />,
-    label: (
-      <Link href="/admin/sliders" style={linkStyle}>
-        Sliders
-      </Link>
-    ),
-  },
-  {
-    key: "/admin/popups",
-    icon: <BorderOutlined />,
-    label: (
-      <Link href="/admin/popups" style={linkStyle}>
-        Popups
-      </Link>
-    ),
-  },
-  {
-    key: "/admin/push-notifications",
-    icon: <BellOutlined />,
-    label: (
-      <Link href="/admin/push-notifications" style={linkStyle}>
-        Push Notifications
-      </Link>
-    ),
-  },
-  {
-    key: "/admin/team",
-    icon: <TeamOutlined />,
-    label: (
-      <Link href="/admin/team" style={linkStyle}>
-        Team
-      </Link>
-    ),
-  },
-  {
-    key: "/admin/testimonials",
-    icon: <CommentOutlined />,
-    label: (
-      <Link href="/admin/testimonials" style={linkStyle}>
-        Testimonials
-      </Link>
-    ),
-  },
-  {
-    key: "/admin/gallery",
-    icon: <PictureOutlined />,
-    label: (
-      <Link href="/admin/gallery" style={linkStyle}>
-        Gallery
-      </Link>
-    ),
-  },
-  {
-    key: "/admin/faqs",
-    icon: <QuestionCircleOutlined />,
-    label: (
-      <Link href="/admin/faqs" style={linkStyle}>
-        FAQs
-      </Link>
-    ),
-  },
-  {
-    key: "group:admin:blogs",
-    icon: <BookOutlined />,
-    label: "Blogs",
-    children: [
-      {
-        key: "/admin/blogs",
-        icon: <UnorderedListOutlined />,
-        label: (
-          <Link href="/admin/blogs" style={linkStyle}>
-            View All Posts
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/blogs/new",
-        icon: <PlusCircleOutlined />,
-        label: (
-          <Link href="/admin/blogs/new" style={linkStyle}>
-            Add Post
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/blog-categories",
-        icon: <TagsOutlined />,
-        label: (
-          <Link href="/admin/blog-categories" style={linkStyle}>
-            Categories
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/blog-comments",
-        icon: <CommentOutlined />,
-        label: (
-          <Link href="/admin/blog-comments" style={linkStyle}>
-            Comments
-          </Link>
-        ),
-      },
-    ],
-  },
-  {
-    key: "group:admin:events",
-    icon: <CalendarOutlined />,
-    label: "Events",
-    children: [
-      {
-        key: "/admin/events",
-        icon: <UnorderedListOutlined />,
-        label: (
-          <Link href="/admin/events" style={linkStyle}>
-            View All Events
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/events/new",
-        icon: <PlusCircleOutlined />,
-        label: (
-          <Link href="/admin/events/new" style={linkStyle}>
-            Add Event
-          </Link>
-        ),
-      },
-    ],
-  },
-  {
-    key: "/admin/alumni",
-    icon: <IdcardOutlined />,
-    label: (
-      <Link href="/admin/alumni" style={linkStyle}>
-        Alumni
-      </Link>
-    ),
   },
   {
     key: "group:admin:media",
@@ -353,7 +324,7 @@ const baseMenuItems = [
         icon: <CompressOutlined />,
         label: (
           <Link href="/admin/media/bulk-optimize" style={linkStyle}>
-            Bulk Optimize
+            Bulk optimize
           </Link>
         ),
       },
@@ -362,17 +333,80 @@ const baseMenuItems = [
         icon: <SettingOutlined />,
         label: (
           <Link href="/admin/media/settings" style={linkStyle}>
-            Settings
+            Media settings
           </Link>
         ),
       },
     ],
   },
   {
-    key: "/admin/submissions",
+    key: "group:admin:inbox",
     icon: <InboxOutlined />,
-    label: "Submissions",
+    label: "Inbox",
     children: [
+      {
+        key: "/admin/donations",
+        icon: <DollarOutlined />,
+        label: (
+          <Link href="/admin/donations" style={linkStyle}>
+            Donations
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/contacts",
+        icon: <ContactsOutlined />,
+        label: (
+          <Link href="/admin/contacts" style={linkStyle}>
+            Contact messages
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/volunteer-form",
+        icon: <UserAddOutlined />,
+        label: (
+          <Link href="/admin/volunteer-form" style={linkStyle}>
+            Volunteer forms
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/volunteers-feedback",
+        icon: <MessageOutlined />,
+        label: (
+          <Link href="/admin/volunteers-feedback" style={linkStyle}>
+            Volunteer feedback
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/event-registrations",
+        icon: <ScheduleOutlined />,
+        label: (
+          <Link href="/admin/event-registrations" style={linkStyle}>
+            Event registrations
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/career-submissions",
+        icon: <SolutionOutlined />,
+        label: (
+          <Link href="/admin/career-submissions" style={linkStyle}>
+            Career applications
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/internship-submissions",
+        icon: <SolutionOutlined />,
+        label: (
+          <Link href="/admin/internship-submissions" style={linkStyle}>
+            Internship applications
+          </Link>
+        ),
+      },
       {
         key: "/admin/subscribers",
         icon: <MailOutlined />,
@@ -382,82 +416,62 @@ const baseMenuItems = [
           </Link>
         ),
       },
+    ],
+  },
+  {
+    key: "group:admin:outreach",
+    icon: <SendOutlined />,
+    label: "Outreach",
+    children: [
       {
-        key: "/admin/event-registrations",
-        icon: <ScheduleOutlined />,
+        key: "/admin/form-builder",
+        icon: <FormOutlined />,
         label: (
-          <Link href="/admin/event-registrations" style={linkStyle}>
-            Event Register
+          <Link href="/admin/form-builder" style={linkStyle}>
+            Form builder
           </Link>
         ),
       },
       {
-        key: "/admin/donations",
-        icon: <DollarOutlined />,
+        key: "/admin/push-notifications",
+        icon: <BellOutlined />,
         label: (
-          <Link href="/admin/donations" style={linkStyle}>
-            Donate
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/volunteer-form",
-        icon: <UserAddOutlined />,
-        label: (
-          <Link href="/admin/volunteer-form" style={linkStyle}>
-            Volunteer Form
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/volunteers-feedback",
-        icon: <MessageOutlined />,
-        label: (
-          <Link href="/admin/volunteers-feedback" style={linkStyle}>
-            Volunteers Feedback
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/contacts",
-        icon: <ContactsOutlined />,
-        label: (
-          <Link href="/admin/contacts" style={linkStyle}>
-            Contact Us
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/career-submissions",
-        icon: <SolutionOutlined />,
-        label: (
-          <Link href="/admin/career-submissions" style={linkStyle}>
-            Career Submissions
-          </Link>
-        ),
-      },
-      {
-        key: "/admin/internship-submissions",
-        icon: <SolutionOutlined />,
-        label: (
-          <Link href="/admin/internship-submissions" style={linkStyle}>
-            Internship Submissions
+          <Link href="/admin/push-notifications" style={linkStyle}>
+            Push notifications
           </Link>
         ),
       },
     ],
   },
   {
-    key: "group:admin:settings",
+    key: "group:admin:system",
     icon: <SettingOutlined />,
-    label: "Settings",
+    label: "System",
     children: [
+      {
+        key: "/admin/users",
+        icon: <UserOutlined />,
+        label: (
+          <Link href="/admin/users" style={linkStyle}>
+            Users
+          </Link>
+        ),
+      },
+      {
+        key: "/admin/rbac/roles",
+        icon: <SafetyCertificateOutlined />,
+        label: (
+          <Link href="/admin/rbac/roles" style={linkStyle}>
+            Roles & permissions
+          </Link>
+        ),
+      },
       {
         key: "/admin/settings/admin-theme",
         icon: <SettingOutlined />,
         label: (
           <Link href="/admin/settings/admin-theme" style={linkStyle}>
-            Admin Setting
+            Admin theme
           </Link>
         ),
       },
@@ -466,7 +480,7 @@ const baseMenuItems = [
         icon: <BgColorsOutlined />,
         label: (
           <Link href="/admin/settings/frontend-theme" style={linkStyle}>
-            Frontend Setting
+            Frontend theme
           </Link>
         ),
       },
@@ -488,25 +502,16 @@ const baseMenuItems = [
           </Link>
         ),
       },
+      {
+        key: "/admin/settings/donation-receipt",
+        icon: <FileDoneOutlined />,
+        label: (
+          <Link href="/admin/settings/donation-receipt" style={linkStyle}>
+            Receipts
+          </Link>
+        ),
+      },
     ],
-  },
-  {
-    key: "/admin/users",
-    icon: <UserOutlined />,
-    label: (
-      <Link href="/admin/users" style={linkStyle}>
-        Users
-      </Link>
-    ),
-  },
-  {
-    key: "/admin/rbac/roles",
-    icon: <SafetyCertificateOutlined />,
-    label: (
-      <Link href="/admin/rbac/roles" style={linkStyle}>
-        Roles & Permissions
-      </Link>
-    ),
   },
   {
     key: "/admin/documentation",
@@ -530,6 +535,32 @@ function filterMenuItemsByPermission(items, authContext) {
     })
     .filter(Boolean);
 }
+
+/** Every leaf key (a URL) in the menu tree. */
+function collectLeafKeys(items, out = []) {
+  for (const item of items) {
+    if (Array.isArray(item.children)) collectLeafKeys(item.children, out);
+    else if (typeof item.key === "string" && item.key.startsWith("/admin")) out.push(item.key);
+  }
+  return out;
+}
+
+/**
+ * The menu entry for a screen with no entry of its own (an editor or "new"
+ * page): the longest leaf whose URL is a parent of it, e.g. /admin/blogs/new
+ * → Blog posts. "/admin" itself only matches the dashboard exactly.
+ */
+function findClosestLeafKey(items, pathname) {
+  const path = String(pathname || "");
+  let best = "";
+  for (const key of collectLeafKeys(items)) {
+    if (key === "/admin") continue;
+    if ((path === key || path.startsWith(`${key}/`)) && key.length > best.length) best = key;
+  }
+  return best || path;
+}
+
+const OPEN_GROUPS_STORAGE_KEY = "mesco-admin-open-groups";
 
 function findOpenMenuKeys(items, selectedKey, parents = []) {
   for (const item of items) {
@@ -702,6 +733,20 @@ export default function AdminLayoutClient({
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
+
+  // Open every admin screen at the top. Next.js doesn't always do it here: a
+  // long list swaps to a short loading placeholder, the browser clamps the
+  // scroll, and when the editor fills in, scroll anchoring pushes the view back
+  // down to where the list was (T3 report: page editor opened ~1100px down).
+  // Back/forward and #anchors keep their position; same-path query changes
+  // (filters, search terms) don't count as a new screen.
+  const lastPathnameRef = useRef(pathname);
+  useEffect(() => {
+    if (lastPathnameRef.current === pathname) return;
+    lastPathnameRef.current = pathname;
+    if (isRecentAdminPopState() || window.location.hash) return;
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   // Responsive detection
   useEffect(() => {
@@ -946,9 +991,27 @@ export default function AdminLayoutClient({
       ? isFromSliders
         ? "/admin/sliders"
         : "/admin/components"
-    : pathname;
-  const defaultOpenMenuKeys =
-    findOpenMenuKeys(menuItems, selectedMenuKey) || [];
+    : findClosestLeafKey(menuItems, pathname);
+  const routeOpenMenuKeys = findOpenMenuKeys(menuItems, selectedMenuKey) || [];
+  const routeOpenMenuKeysId = routeOpenMenuKeys.join("|");
+
+  // Groups the person opened stay open between visits; the group holding the
+  // current screen is always open.
+  const [openMenuKeys, setOpenMenuKeys] = useState(routeOpenMenuKeys);
+  useEffect(() => {
+    let stored = [];
+    try {
+      stored = JSON.parse(localStorage.getItem(OPEN_GROUPS_STORAGE_KEY) || "[]");
+    } catch {}
+    const route = routeOpenMenuKeysId ? routeOpenMenuKeysId.split("|") : [];
+    setOpenMenuKeys([...new Set([...(Array.isArray(stored) ? stored : []), ...route])]);
+  }, [routeOpenMenuKeysId]);
+  const handleOpenMenuChange = useCallback((keys) => {
+    setOpenMenuKeys(keys);
+    try {
+      localStorage.setItem(OPEN_GROUPS_STORAGE_KEY, JSON.stringify(keys));
+    } catch {}
+  }, []);
 
   const fetchNotifications = useCallback(() => {
     if (normalizedRoleKey === "author") {
@@ -1260,7 +1323,7 @@ export default function AdminLayoutClient({
 
   return (
     <Layout className="admin-shell" style={{ minHeight: "100vh" }}>
-      <InlineStyle css={`
+      <InlineStyle cssText={`
         ${ADMIN_LOADING_STYLE}
         @keyframes bellShake {
           0% { transform: rotate(0); }
@@ -1706,7 +1769,8 @@ export default function AdminLayoutClient({
             theme="light"
             mode="inline"
             selectedKeys={[selectedMenuKey]}
-            defaultOpenKeys={defaultOpenMenuKeys}
+            openKeys={collapsed && !isMobile ? undefined : openMenuKeys}
+            onOpenChange={handleOpenMenuChange}
             items={menuItems}
             // Sidebar navigation starts a fresh section: drop any stored
             // search/filter so every list opens clean.
@@ -1793,7 +1857,19 @@ export default function AdminLayoutClient({
               compact={isMobile}
               textColor={at.adminTextColor}
               borderColor={at.adminBorderColor}
+              permissionKeys={permissionKeys}
             />
+            {!isMobile ? (
+              <Button
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                icon={<ExportOutlined />}
+                aria-label="View site (opens in a new tab)"
+              >
+                View site
+              </Button>
+            ) : null}
             {roleLabel ? (
               <Typography.Text
                 style={{

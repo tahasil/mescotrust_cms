@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import ContactSubmission from "@/models/ContactSubmission";
+import { submissionTypeFilter } from "@/lib/contacts/submissionType";
 
 export async function GET(req) {
   const session = await requireAuth(req);
@@ -13,20 +14,7 @@ export async function GET(req) {
     const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit")) || 50));
     const submissionType = (searchParams.get("submissionType") || "all").toLowerCase();
     const skip = (page - 1) * limit;
-    const volunteerRegex = /volunteer/i;
-    const volunteerFilter = {
-      $or: [
-        { source: volunteerRegex },
-        { page: volunteerRegex },
-        { "payload.subject": volunteerRegex },
-      ],
-    };
-    const typeQuery =
-      submissionType === "volunteer"
-        ? volunteerFilter
-        : submissionType === "contact"
-          ? { $nor: volunteerFilter.$or }
-          : {};
+    const typeQuery = submissionTypeFilter(submissionType);
     const query = { ...typeQuery, isDeleted: { $ne: true } };
 
     await connectDB();

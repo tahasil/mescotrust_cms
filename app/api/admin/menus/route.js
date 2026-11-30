@@ -3,6 +3,7 @@ import { scrubUnsafeUrls } from "@/lib/security/urlScrub";
 import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import Menu from "@/models/Menu";
+import Appearance from "@/models/Appearance";
 import {
   cloneMenuItems,
   syncAfterMenuSave,
@@ -30,6 +31,12 @@ export async function GET(req) {
   try {
     await connectDB();
     const menus = await Menu.find().sort({ name: 1 }).lean();
+    // ?withHeader=1 also says which menu Appearance > Header uses (the Pages
+    // list orders pages by it). The plain response stays a bare array.
+    if (new URL(req.url).searchParams.get("withHeader") === "1") {
+      const header = await Appearance.findOne({ moduleKey: "header" }).select("defaultProps.menuName").lean();
+      return NextResponse.json({ menus, headerMenuName: String(header?.defaultProps?.menuName || "").trim() });
+    }
     return NextResponse.json(menus);
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });

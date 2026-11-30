@@ -969,8 +969,8 @@ export default function SocialWallFeed(props) {
                             mediaProxyFallbackMap[mediaKey] === true,
                           )}
                           alt={caption || platformMeta.label}
-                          loading={index < 4 ? "eager" : "lazy"}
-                          fetchPriority={index < 4 ? "high" : "auto"}
+                          loading={index < 2 ? "eager" : "lazy"}
+                          fetchPriority="auto"
                           decoding="async"
                           onLoad={() => markMediaLoaded(mediaKey)}
                           onError={() => handleMediaError(mediaKey, item, "media", imageIndex)}
@@ -1032,8 +1032,8 @@ export default function SocialWallFeed(props) {
                     mediaProxyFallbackMap[`${itemKey}-image`] === true,
                   )}
                   alt={caption || platformMeta.label}
-                  loading={index < 4 ? "eager" : "lazy"}
-                  fetchPriority={index < 4 ? "high" : "auto"}
+                  loading={index < 2 ? "eager" : "lazy"}
+                  fetchPriority="auto"
                   decoding="async"
                   onLoad={() => markMediaLoaded(`${itemKey}-image`)}
                   onError={() => handleMediaError(`${itemKey}-image`, item)}

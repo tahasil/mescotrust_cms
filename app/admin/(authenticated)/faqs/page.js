@@ -37,6 +37,7 @@ import { DEFAULT_FAQ_CATEGORIES } from "@/lib/faqDefaults";
 import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
 import RichTextEditor from "@/components/admin/RichTextEditor";
+import useHydrated from "@/components/admin/useHydrated";
 
 // Pop-up editors scroll inside the body so the footer buttons stay in view.
 const MODAL_SCROLL_STYLES = {
@@ -83,6 +84,8 @@ export default function AdminFaqsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingFaq, setEditingFaq] = useState(null);
   const [form] = Form.useForm();
+  // Mount the hidden settings form only once the page is live (see useHydrated).
+  const hydrated = useHydrated();
   const [saving, setSaving] = useState(false);
 
   // Edit Colors Drawer State
@@ -631,7 +634,7 @@ export default function AdminFaqsPage() {
         style={{ top: 24 }}
         styles={MODAL_SCROLL_STYLES}
         maskClosable={!saving}
-        forceRender
+        forceRender={hydrated}
         footer={
           <Space wrap style={{ justifyContent: "flex-end" }}>
             <Button

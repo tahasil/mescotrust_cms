@@ -2,16 +2,24 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Button, Form, Input, Select, Space, message, Spin, Modal, Collapse, Tooltip } from "antd";
-import { ArrowLeftOutlined, SettingOutlined, SaveOutlined } from "@ant-design/icons";
+import { Button, Dropdown, Form, Input, Select, Space, message, Modal, Collapse, Tooltip } from "antd";
+import { ArrowLeftOutlined, DownOutlined, SettingOutlined, SaveOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import PageBuilder from "@/components/admin/PageBuilder";
 import { ThemeAdminCard } from "@/styles/Theme";
-import { getPagePreviewUrl } from "@/lib/pagePreviewUrl.mjs";
+import { getPagePreviewUrl, getPublicPagePath } from "@/lib/pagePreviewUrl.mjs";
 import SeoFields from "@/components/admin/forms/SeoFields";
 import { SaveErrorAlert, useSaveFeedback } from "@/components/admin/forms/saveFeedback";
 import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
+import { useAdminPermission } from "@/components/admin/AdminAuthContext";
+import {
+  PAGE_SETTINGS_MODAL_CLASS,
+  PageStatusPill,
+  SaveStateText,
+  usePageSaveShortcut,
+} from "@/components/admin/pages/pageEditorBar";
 import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
+import AdminPageSkeleton from "@/components/admin/loading/AdminLoading";
 
 function toUrlSlug(value) {
   return String(value || "")
@@ -25,11 +33,17 @@ function toUrlSlug(value) {
 const FIELD_SECTION = {
   title: "page-settings",
   slug: "page-settings",
-  status: "page-settings",
   metaTitle: "seo",
   metaDescription: "seo",
   metaKeywords: "seo",
+  metaImage: "seo",
 };
+
+/** "about-us" + "history" -> "about-us/history". */
+function joinSlug(parentFolder, pageSlug) {
+  const base = toUrlSlug(pageSlug || "");
+  return parentFolder ? `${parentFolder}/${base}` : base;
+}
 
 export default function AdminPageEditPage() {
   const params = useParams();
@@ -48,12 +62,21 @@ export default function AdminPageEditPage() {
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const selectedParentRef = useRef("");
   const watchedSlug = Form.useWatch("slug", form);
+  const watchedTitle = Form.useWatch("title", form);
   const previewUrl = getPagePreviewUrl(page?.slug, process.env.NEXT_PUBLIC_SITE_URL);
+  const canPublish = useAdminPermission("pages.publish");
+  // The saved status is the one source of truth; only Publish / Unpublish change it.
+  const savedStatus = page?.status === "published" ? "published" : "draft";
+  const isPublished = savedStatus === "published";
+  const draftSlug = joinSlug(selectedParent, watchedSlug);
+  const draftPath = getPublicPagePath(draftSlug) || "/";
+  const addressChanged = Boolean(page?.slug) && Boolean(watchedSlug) && draftSlug !== page.slug;
 
   const [dirty, setDirty] = useState(false);
   const [builderEditing, setBuilderEditing] = useState(false);
   const markDirty = useCallback(() => setDirty(true), []);
   useUnsavedChangesGuard(dirty || builderEditing);
+  const savingRef = useRef(false);
 
   const revealField = useCallback((namePath) => {
     const key = FIELD_SECTION[Array.isArray(namePath) ? namePath[0] : namePath];
@@ -100,10 +123,10 @@ export default function AdminPageEditPage() {
           title: data.title,
           slug: toUrlSlug(pageSlug || ""),
           _parentFolder: parent || "",
-          status: data.status,
           metaTitle: data.meta?.metaTitle,
           metaDescription: data.meta?.metaDescription,
           metaKeywords: data.meta?.metaKeywords,
+          metaImage: data.meta?.metaImage || "",
         });
         setSlugManuallyEdited(false);
       } catch (e) {
@@ -162,35 +185,50 @@ export default function AdminPageEditPage() {
     });
   }, [selectedParent]);
 
-  const handleSave = async () => {
+  /** Form values when they pass validation, otherwise null (errors shown). */
+  const validatedValues = async () => {
     feedback.clear();
-    let values;
     try {
-      values = form.getFieldsValue(true);
+      const values = form.getFieldsValue(true);
       await form.validateFields();
+      return values;
     } catch (e) {
       if (e?.errorFields) feedback.onFinishFailed(e);
-      return;
+      return null;
     }
+  };
+
+  /**
+   * Save the page. `nextStatus` is only sent when it differs from the saved
+   * status, so "Save draft" / "Update live page" never publish or unpublish.
+   */
+  const handleSave = async (nextStatus = savedStatus) => {
+    if (savingRef.current) return;
+    const values = await validatedValues();
+    if (!values) return;
+    const statusBefore = savedStatus;
+    const changesStatus = nextStatus !== statusBefore;
     try {
+      savingRef.current = true;
       setSaving(true);
       const layoutToSave = layoutRef.current;
       const parentFolder = values._parentFolder || selectedParentRef.current || "";
-      const pageSlug = toUrlSlug(values.slug || "");
-      const fullSlug = parentFolder ? `${parentFolder}/${pageSlug}` : pageSlug;
+      const fullSlug = joinSlug(parentFolder, values.slug);
+      const meta = {
+        metaTitle: values.metaTitle,
+        metaDescription: values.metaDescription,
+        metaKeywords: values.metaKeywords,
+        metaImage: values.metaImage || "",
+      };
       const res = await fetch(`/api/admin/pages/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: String(values.title || "").trim(),
           slug: fullSlug,
-          status: values.status,
+          ...(changesStatus ? { status: nextStatus } : {}),
           layout: layoutToSave,
-          meta: {
-            metaTitle: values.metaTitle,
-            metaDescription: values.metaDescription,
-            metaKeywords: values.metaKeywords,
-          },
+          meta,
         }),
       });
       if (!res.ok) {
@@ -198,6 +236,7 @@ export default function AdminPageEditPage() {
         return;
       }
       const saved = await res.json().catch(() => ({}));
+      const statusAfter = saved.status || (changesStatus ? nextStatus : statusBefore);
       setDirty(false);
       setPage((prev) =>
         prev
@@ -205,17 +244,21 @@ export default function AdminPageEditPage() {
               ...prev,
               title: values.title,
               slug: saved.slug || fullSlug,
-              status: values.status,
+              status: statusAfter,
               layout: layoutToSave,
-              meta: {
-                metaTitle: values.metaTitle,
-                metaDescription: values.metaDescription,
-                metaKeywords: values.metaKeywords,
-              },
+              meta,
             }
           : prev,
       );
-      message.success("Page updated successfully");
+      if (statusAfter === "published" && statusBefore !== "published") {
+        message.success("Page published");
+      } else if (statusAfter !== "published" && statusBefore === "published") {
+        message.success("Page unpublished");
+      } else if (statusAfter === "published") {
+        message.success("Live page updated");
+      } else {
+        message.success("Draft saved");
+      }
 
       // Menus are synced server-side on every address change. Surface what
       // moved so the admin knows the header/footer has been updated too.
@@ -236,26 +279,45 @@ export default function AdminPageEditPage() {
     } catch (e) {
       feedback.failFromException(e, "Could not save the page");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
+  const handlePublish = async () => {
+    const values = await validatedValues();
+    if (!values) return;
+    const path =
+      getPublicPagePath(joinSlug(values._parentFolder || selectedParentRef.current || "", values.slug)) || "/";
+    Modal.confirm({
+      title: "Publish this page?",
+      content: `It will be visible to everyone at ${path}.`,
+      okText: "Publish",
+      cancelText: "Cancel",
+      onOk: () => handleSave("published"),
+    });
+  };
+
+  const handleUnpublish = () => {
+    const path = getPublicPagePath(page?.slug) || "/";
+    Modal.confirm({
+      title: "Unpublish this page?",
+      content: `Visitors will no longer see it at ${path}. It stays here as a draft, and any unsaved changes are saved with it.`,
+      okText: "Unpublish",
+      okButtonProps: { danger: true },
+      cancelText: "Cancel",
+      onOk: () => handleSave("draft"),
+    });
+  };
+
+  // Ctrl+S / Cmd+S keeps the current status: Save draft or Update live page.
+  usePageSaveShortcut(() => handleSave(), { disabled: loading || saving });
+
+  // An in-page placeholder, not a fixed overlay: Next.js skips fixed elements
+  // when it scrolls a new screen to the top, so a fixed-only loader left the
+  // editor opening as far down as the list had been scrolled.
   if (loading) {
-    return (
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 1200,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          pointerEvents: "none",
-        }}
-      >
-        <Spin size="large" />
-      </div>
-    );
+    return <AdminPageSkeleton toolbar={false} rows={6} columns={3} />;
   }
 
   return (
@@ -267,11 +329,15 @@ export default function AdminPageEditPage() {
               <Button icon={<ArrowLeftOutlined />} type="text" aria-label="Back to pages" />
             </Tooltip>
           </Link>
-          <span>{page?.title || "Edit Page"}</span>
+          <Space size={10} wrap style={{ display: "inline-flex", verticalAlign: "middle" }}>
+            <span>{page?.title || "Edit Page"}</span>
+            <PageStatusPill status={savedStatus} />
+            <SaveStateText unsaved={dirty || builderEditing} />
+          </Space>
         </>
       }
       extra={
-        <Space>
+        <Space wrap>
           <Button icon={<SettingOutlined />} onClick={() => setSettingsOpen(true)}>
             Page Settings
           </Button>
@@ -284,15 +350,44 @@ export default function AdminPageEditPage() {
               Preview
             </Button>
           </Link>
-          <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
-            Save
-          </Button>
+          {isPublished ? (
+            <Space.Compact>
+              <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={() => handleSave()}>
+                Update live page
+              </Button>
+              {canPublish && (
+                <Dropdown
+                  trigger={["click"]}
+                  placement="bottomRight"
+                  menu={{
+                    items: [{ key: "unpublish", label: "Unpublish", danger: true }],
+                    onClick: ({ key }) => {
+                      if (key === "unpublish") handleUnpublish();
+                    },
+                  }}
+                >
+                  <Button type="primary" icon={<DownOutlined />} aria-label="More publishing options" disabled={saving} />
+                </Dropdown>
+              )}
+            </Space.Compact>
+          ) : (
+            <>
+              <Button icon={<SaveOutlined />} loading={saving} onClick={() => handleSave()}>
+                Save draft
+              </Button>
+              {canPublish && (
+                <Button type="primary" loading={saving} onClick={handlePublish}>
+                  Publish
+                </Button>
+              )}
+            </>
+          )}
         </Space>
       }
     >
       {feedback.alert}
       <p style={{ fontSize: 12, color: "#666", marginBottom: 16 }}>
-        Reorder: drag blocks on canvas or use Move up/down in the Layers panel → Save to apply.
+        Drag blocks to reorder them, or use Move up and Move down in the Layers panel. Press Ctrl+S (Cmd+S on a Mac) to save.
       </p>
       <PageBuilder
         layout={layout}
@@ -309,13 +404,14 @@ export default function AdminPageEditPage() {
         width={640}
         forceRender
         centered
+        wrapClassName={PAGE_SETTINGS_MODAL_CLASS}
         styles={{ body: { maxHeight: "calc(100vh - 220px)", overflowY: "auto", paddingRight: 4 } }}
         footer={[
           <Button key="close" onClick={() => setSettingsOpen(false)}>
             Close
           </Button>,
-          <Button key="save" type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>
-            Update
+          <Button key="save" type="primary" icon={<SaveOutlined />} loading={saving} onClick={() => handleSave()}>
+            {isPublished ? "Update live page" : "Save draft"}
           </Button>,
         ]}
       >
@@ -379,7 +475,11 @@ export default function AdminPageEditPage() {
                           message: "Use only lowercase letters, numbers, and hyphens",
                         },
                       ]}
-                      extra="Use slug 'home' for the homepage (/) and Status 'Published' for the page to show on the site."
+                      extra={
+                        isPublished && addressChanged
+                          ? `This page is live. After saving, its address becomes ${draftPath} and the old address redirects there.`
+                          : "Use slug 'home' for the homepage (/)."
+                      }
                     >
                       <Input
                         placeholder="e.g. home, about"
@@ -391,8 +491,32 @@ export default function AdminPageEditPage() {
                         onBlur={(e) => form.setFieldValue("slug", toUrlSlug(e.target.value))}
                       />
                     </Form.Item>
-                    <Form.Item name="status" label="Status" initialValue="draft">
-                      <Select options={[{ value: "draft", label: "Draft" }, { value: "published", label: "Published" }]} />
+                    <Form.Item label="Status">
+                      <Space direction="vertical" size={6}>
+                        <Space size={8} wrap>
+                          <PageStatusPill status={savedStatus} />
+                          <span style={{ fontSize: 13, color: "#595959" }}>
+                            {isPublished
+                              ? `Live on the site at ${getPublicPagePath(page?.slug) || "/"}.`
+                              : "Hidden from visitors."}
+                          </span>
+                        </Space>
+                        {canPublish ? (
+                          isPublished ? (
+                            <Button danger onClick={handleUnpublish} disabled={saving}>
+                              Unpublish
+                            </Button>
+                          ) : (
+                            <Button type="primary" onClick={handlePublish} disabled={saving}>
+                              Publish
+                            </Button>
+                          )
+                        ) : (
+                          <span style={{ fontSize: 12, color: "#8c8c8c" }}>
+                            Your role can save changes but can&apos;t publish or unpublish pages.
+                          </span>
+                        )}
+                      </Space>
                     </Form.Item>
                   </>
                 ),
@@ -401,7 +525,13 @@ export default function AdminPageEditPage() {
                 key: "seo",
                 label: "SEO & Advanced",
                 forceRender: true,
-                children: <SeoFields descriptionProps={{ rows: 3 }} />,
+                children: (
+                  <SeoFields
+                    descriptionProps={{ rows: 3 }}
+                    showSocialImage
+                    googlePreview={{ path: draftPath, pageTitle: watchedTitle || page?.title }}
+                  />
+                ),
               },
             ]}
           />

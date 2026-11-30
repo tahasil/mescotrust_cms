@@ -1403,6 +1403,8 @@ export default function SocialMediaWall(props) {
                     ) : null}
                     <img
                       src={modalPost.image}
+                      loading="lazy"
+                      decoding="async"
                       alt={
                         modalPost.caption || modalPost.username || modalPost.platformLabel
                       }

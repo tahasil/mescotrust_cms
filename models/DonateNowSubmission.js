@@ -74,6 +74,28 @@ const schemeEntrySchema = new mongoose.Schema(
   { _id: false },
 );
 
+/** Last receipt email attempt (BRD Donate: receipt tracking). */
+const receiptEmailSchema = new mongoose.Schema(
+  {
+    // "untracked": a donation from before receipt emails were tracked (set by
+    // scripts/backfill-receipt-numbers.js); it was emailed by the old sender
+    // if email was working then, but no record was kept.
+    status: { type: String, enum: ["not_sent", "sent", "failed", "untracked"], default: "not_sent" },
+    // First and last delivered send. A failed resend doesn't change these.
+    firstSentAt: { type: Date, default: null },
+    lastSentAt: { type: Date, default: null },
+    lastFailedAt: { type: Date, default: null },
+    lastError: { type: String, default: "", trim: true },
+    sendCount: { type: Number, default: 0 },
+    // "system" (after payment), "donor" (donation history) or the admin's email.
+    lastSentBy: { type: String, default: "", trim: true },
+    // Set by whoever sends the first receipt, so two payment callbacks can't
+    // both email the donor. Expires after a few minutes (see lib/donations/receipts.js).
+    claimedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
 const donateNowSubmissionSchema = new mongoose.Schema(
   {
     orderId: { type: String, required: true, unique: true, trim: true },
@@ -117,6 +139,14 @@ const donateNowSubmissionSchema = new mongoose.Schema(
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
     deletedBy: { type: String, default: "", trim: true },
+    // e.g. "202600123" (year + 5-digit count). No default on purpose: the unique index is
+    // sparse, so donations without a number must not have the field at all.
+    receiptNumber: { type: String, trim: true },
+    receiptIssuedAt: { type: Date },
+    // Set by whoever numbers the receipt, so two callbacks arriving together
+    // don't both take a number from the counter (which would leave a gap).
+    receiptNumberClaimedAt: { type: Date },
+    receiptEmail: { type: receiptEmailSchema, default: () => ({}) },
   },
   {
     timestamps: true,
@@ -129,12 +159,15 @@ donateNowSubmissionSchema.index({ isDeleted: 1, createdAt: -1 });
 donateNowSubmissionSchema.index({ "donor.email": 1 });
 donateNowSubmissionSchema.index({ "donor.mobile": 1 });
 donateNowSubmissionSchema.index({ "payment.gatewayOrderId": 1 });
+donateNowSubmissionSchema.index({ receiptNumber: 1 }, { unique: true, sparse: true });
 
 if (
   mongoose.models &&
   mongoose.models.DonateNowSubmission &&
   (!mongoose.models.DonateNowSubmission.schema?.paths?.schemes ||
-    !mongoose.models.DonateNowSubmission.schema?.paths?.donationCategory)
+    !mongoose.models.DonateNowSubmission.schema?.paths?.donationCategory ||
+    !mongoose.models.DonateNowSubmission.schema?.paths?.receiptNumber ||
+    !mongoose.models.DonateNowSubmission.schema?.path?.("receiptEmail.firstSentAt"))
 ) {
   delete mongoose.models.DonateNowSubmission;
 }

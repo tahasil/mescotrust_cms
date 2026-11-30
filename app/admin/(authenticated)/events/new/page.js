@@ -22,6 +22,8 @@ import RichTextEditor from "@/components/admin/RichTextEditor";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import EventRsvpFields from "@/components/admin/events/EventRsvpFields";
+import EventApplicationFields from "@/components/admin/events/EventApplicationFields";
+import { indiaWallClockToInstant } from "@/lib/events/applications";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/components/admin/forms/SeoFields";
 import { useSaveFeedback } from "@/components/admin/forms/saveFeedback";
@@ -140,6 +142,10 @@ export default function AdminEventNewPage() {
           isOnline: !!values.isOnline,
           featured: values.featured === true,
           eventLink: values.eventLink || "",
+          // The picker's time is India time (see EventApplicationFields).
+          applicationDeadline: values.rsvpEnabled
+            ? null
+            : indiaWallClockToInstant(values.applicationDeadline?.toDate?.() || null),
           meta: {
             metaTitle: values.metaTitle,
             metaDescription: values.metaDescription,
@@ -289,6 +295,7 @@ export default function AdminEventNewPage() {
 
           <Col span={24}>
             <EventRsvpFields />
+            <EventApplicationFields />
           </Col>
 
           <Col xs={24} sm={12} xl={12}>

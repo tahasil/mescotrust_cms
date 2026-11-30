@@ -16,6 +16,7 @@ import AppearanceHeaderRibbon from "@/components/appearance/AppearanceHeaderRibb
 import AppearanceHeaderEditForm from "@/components/appearance/AppearanceHeaderEditForm";
 import AppearanceFooterEditForm from "@/components/appearance/AppearanceFooterEditForm";
 import AppearanceHeaderRibbonEditForm from "@/components/appearance/AppearanceHeaderRibbonEditForm";
+import { DESKTOP_HEADER_MEDIA_QUERY } from "@/components/appearance/headerBreakpoint";
 
 function resolveThemeColor(theme, key) {
   const value = String(key || "").trim();
@@ -36,6 +37,53 @@ function resolveThemeColor(theme, key) {
   const custom = Array.isArray(theme?.colors) ? theme.colors : [];
   const customEntry = custom.find((item) => normalize(item?.name) === target);
   return customEntry?.value ? String(customEntry.value) : "";
+}
+
+// The desktop header is laid out for a full-width page, and it picks desktop or
+// mobile from the window width, not the box it sits in. In the editor the box
+// is narrower than the window, so the logo, menu and buttons overlapped. Lay
+// the preview out at a normal desktop width and scale it down to fit instead.
+const HEADER_PREVIEW_WIDTH = 1440;
+
+function ScaledHeaderPreview({ children }) {
+  const outerRef = useRef(null);
+  const innerRef = useRef(null);
+  const [box, setBox] = useState({ scale: 1, height: null });
+
+  useEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner || typeof ResizeObserver === "undefined") return undefined;
+    const desktop = window.matchMedia(DESKTOP_HEADER_MEDIA_QUERY);
+    const measure = () => {
+      const available = outer.clientWidth;
+      const scale = desktop.matches && available > 0 && available < HEADER_PREVIEW_WIDTH
+        ? available / HEADER_PREVIEW_WIDTH
+        : 1;
+      setBox({ scale, height: scale === 1 ? null : Math.ceil(inner.offsetHeight * scale) });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(outer);
+    observer.observe(inner);
+    desktop.addEventListener?.("change", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      desktop.removeEventListener?.("change", measure);
+    };
+  }, []);
+
+  const scaled = box.scale !== 1;
+  return (
+    <div ref={outerRef} style={{ overflow: "hidden", height: box.height ?? undefined }}>
+      <div
+        ref={innerRef}
+        style={scaled ? { width: HEADER_PREVIEW_WIDTH, transform: `scale(${box.scale})`, transformOrigin: "top left" } : undefined}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function headerPreviewProps(props, theme) {
@@ -312,7 +360,9 @@ export default function AppearanceEditor({ moduleKey }) {
     >
       <div style={{ border: "1px solid #e8e8e8", borderRadius: 8, overflow: "hidden", background: "#fafafa" }}>
         {normalizedModule === "header" ? (
-          <AppearanceHeader {...headerPreviewProps(previewProps, theme)} />
+          <ScaledHeaderPreview>
+            <AppearanceHeader {...headerPreviewProps(previewProps, theme)} />
+          </ScaledHeaderPreview>
         ) : normalizedModule === "header-ribbon" ? (
           <AppearanceHeaderRibbon {...previewProps} preview />
         ) : (

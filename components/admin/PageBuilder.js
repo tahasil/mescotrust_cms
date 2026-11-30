@@ -35,6 +35,7 @@ import {
   UnorderedListOutlined,
   HolderOutlined,
   EyeOutlined,
+  EyeInvisibleOutlined,
   StarOutlined,
   TeamOutlined,
   ClockCircleOutlined,
@@ -1411,6 +1412,7 @@ function SortableVisualBlock({
   onEdit,
   onDuplicate,
   onRemove,
+  onToggleHidden,
   onElementClick,
   paletteComponents = [],
 }) {
@@ -1428,6 +1430,8 @@ function SortableVisualBlock({
   );
   const catKey = comp?.category || "content";
   const catMeta = CATEGORY_META[catKey] || CATEGORY_META.content;
+  const isHidden = block.hidden === true;
+  const blockName = comp?.displayName || friendlyComponentName(block.baseComponent);
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -1469,10 +1473,11 @@ function SortableVisualBlock({
             position: "absolute",
             top: 8,
             left: 12,
-            display: isSelected || isDragging ? "flex" : "none",
+            // Hidden blocks always show their label so editors can tell them apart.
+            display: isSelected || isDragging || isHidden ? "flex" : "none",
             alignItems: "center",
             gap: 4,
-            background: catMeta.color,
+            background: isHidden && !isSelected ? "#595959" : catMeta.color,
             color: "#fff",
             padding: "4px 8px",
             borderRadius: 4,
@@ -1494,7 +1499,15 @@ function SortableVisualBlock({
           >
             <HolderOutlined style={{ fontSize: 12 }} />
           </span>
-          {comp?.displayName || friendlyComponentName(block.baseComponent)}
+          {blockName}
+          {isHidden && (
+            <Tag
+              color="default"
+              style={{ marginLeft: 6, marginInlineEnd: 0, fontSize: 11, lineHeight: "16px" }}
+            >
+              Hidden
+            </Tag>
+          )}
         </div>
 
         {/* Floating toolbar – inside block so always visible (not clipped above) */}
@@ -1526,6 +1539,27 @@ function SortableVisualBlock({
                 }}
               />
             </Tooltip>
+            {onToggleHidden && (
+              <Tooltip title={isHidden ? "Show on page" : "Hide from page"}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={
+                    isHidden ? (
+                      <EyeInvisibleOutlined style={{ fontSize: 13 }} />
+                    ) : (
+                      <EyeOutlined style={{ fontSize: 13 }} />
+                    )
+                  }
+                  aria-label={isHidden ? `Show ${blockName} on page` : `Hide ${blockName} from page`}
+                  aria-pressed={isHidden}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleHidden(index);
+                  }}
+                />
+              </Tooltip>
+            )}
             <Tooltip title="Duplicate">
               <Button
                 type="text"
@@ -1556,9 +1590,16 @@ function SortableVisualBlock({
 
         {/* Live rendered block – allow pointer events when selected so user can click individual elements */}
         <div
-          style={{ pointerEvents: isSelected ? "auto" : "none", minHeight: 20 }}
+          style={{
+            pointerEvents: isSelected ? "auto" : "none",
+            minHeight: 20,
+            // Hidden blocks stay editable here but look switched off.
+            opacity: isHidden ? 0.4 : 1,
+            filter: isHidden ? "grayscale(0.6)" : "none",
+          }}
         >
           <ComponentRenderer
+            showHidden
             layout={[{ ...block, order: 0 }]}
             onElementClick={
               isSelected && onElementClick
@@ -1951,6 +1992,9 @@ function SortableLayerRow({
   onEdit,
   onDuplicate,
   onRemove,
+  onMoveUp,
+  onMoveDown,
+  onToggleHidden,
   paletteComponents,
 }) {
   const {
@@ -1967,6 +2011,13 @@ function SortableLayerRow({
   const catKey = comp?.category || "content";
   const catMeta = CATEGORY_META[catKey] || CATEGORY_META.content;
   const isSelected = selectedIndex === index;
+  const isHidden = block.hidden === true;
+  const isFirst = index === 0;
+  const isLast = index === sorted.length - 1;
+  const blockName =
+    block.baseComponent === "AwardsRecognition"
+      ? "Overview of Our Work"
+      : comp?.displayName || friendlyComponentName(block.baseComponent);
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -1979,9 +2030,9 @@ function SortableLayerRow({
         ...style,
         display: "flex",
         alignItems: "center",
-        gap: 8,
-        padding: "8px 12px",
-        margin: "2px 8px",
+        gap: 6,
+        padding: "6px 8px",
+        margin: "2px 6px",
         borderRadius: 6,
         cursor: "pointer",
         background: isSelected ? catMeta.color + "18" : "transparent",
@@ -2007,29 +2058,61 @@ function SortableLayerRow({
       </span>
       <span style={{ color: "#999", fontSize: 12 }}>{index + 1}.</span>
       <span
+        title={isHidden ? `${blockName} (hidden from page)` : blockName}
         style={{
           flex: 1,
+          minWidth: 0,
           fontSize: 12,
           fontWeight: 500,
           overflow: "hidden",
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",
+          color: isHidden ? "#999" : undefined,
+          textDecoration: isHidden ? "line-through" : "none",
         }}
       >
-        {block.baseComponent === "AwardsRecognition"
-          ? "Overview of Our Work"
-          : comp?.displayName || friendlyComponentName(block.baseComponent)}
+        {blockName}
       </span>
       <div
-        style={{ display: "flex", alignItems: "center", gap: 2 }}
+        style={{ display: "flex", alignItems: "center", gap: 0 }}
         onClick={(e) => e.stopPropagation()}
       >
+        <Tooltip title="Move up">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowUpOutlined />}
+            aria-label={`Move ${blockName} up`}
+            disabled={isFirst}
+            onClick={() => onMoveUp?.(index)}
+          />
+        </Tooltip>
+        <Tooltip title="Move down">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowDownOutlined />}
+            aria-label={`Move ${blockName} down`}
+            disabled={isLast}
+            onClick={() => onMoveDown?.(index)}
+          />
+        </Tooltip>
+        <Tooltip title={isHidden ? "Show on page" : "Hide from page"}>
+          <Button
+            type="text"
+            size="small"
+            icon={isHidden ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+            aria-label={isHidden ? `Show ${blockName} on page` : `Hide ${blockName} from page`}
+            aria-pressed={isHidden}
+            onClick={() => onToggleHidden?.(index)}
+          />
+        </Tooltip>
         <Tooltip title="Edit">
           <Button
             type="text"
             size="small"
             icon={<EditOutlined />}
-            aria-label="Edit"
+            aria-label={`Edit ${blockName}`}
             onClick={() => onEdit(index)}
           />
         </Tooltip>
@@ -2038,7 +2121,7 @@ function SortableLayerRow({
             type="text"
             size="small"
             icon={<CopyOutlined />}
-            aria-label="Duplicate"
+            aria-label={`Duplicate ${blockName}`}
             onClick={() => onDuplicate(index)}
           />
         </Tooltip>
@@ -2048,7 +2131,7 @@ function SortableLayerRow({
             size="small"
             danger
             icon={<DeleteOutlined />}
-            aria-label="Delete"
+            aria-label={`Delete ${blockName}`}
             onClick={() => onRemove(index)}
           />
         </Tooltip>
@@ -2065,6 +2148,9 @@ function LayersPanel({
   onDuplicate,
   onRemove,
   onReorder,
+  onMoveUp,
+  onMoveDown,
+  onToggleHidden,
   onClose,
   paletteComponents = [],
 }) {
@@ -2085,7 +2171,7 @@ function LayersPanel({
   return (
     <div
       style={{
-        width: 260,
+        width: 320,
         flexShrink: 0,
         borderRight: "1px solid #e8e8e8",
         background: "#fafafa",
@@ -2151,6 +2237,9 @@ function LayersPanel({
                   onEdit={onEdit}
                   onDuplicate={onDuplicate}
                   onRemove={onRemove}
+                  onMoveUp={onMoveUp}
+                  onMoveDown={onMoveDown}
+                  onToggleHidden={onToggleHidden}
                   paletteComponents={paletteComponents}
                 />
               ))}
@@ -2158,6 +2247,11 @@ function LayersPanel({
           </DndContext>
         )}
       </div>
+      {sorted.length > 0 && (
+        <p style={{ margin: 0, padding: "8px 12px 12px", fontSize: 12, color: "#888" }}>
+          Drag the dots to reorder, or use the arrows. Hidden blocks stay saved but visitors don&apos;t see them.
+        </p>
+      )}
     </div>
   );
 }
@@ -2226,7 +2320,7 @@ export default function PageBuilder({
   const [paletteGroup, setPaletteGroup] = useState("all");
   const [drawerEdited, setDrawerEdited] = useState(false);
   const markDrawerEdited = useCallback(() => setDrawerEdited(true), []);
-  const [layersPanelOpen, setLayersPanelOpen] = useState(false);
+  const [layersPanelOpen, setLayersPanelOpen] = useState(true);
   const showLayersPanel = showLayers && layersPanelOpen;
   const [addToSectionBlockIndex, setAddToSectionBlockIndex] = useState(null);
   const [editingInnerBlock, setEditingInnerBlock] = useState(null);
@@ -2550,6 +2644,7 @@ export default function PageBuilder({
       baseComponent: block.baseComponent,
       props,
       order: 0,
+      ...(block.hidden === true ? { hidden: true } : {}),
     };
     const arr = [...sorted];
     arr.splice(index + 1, 0, clone);
@@ -2800,6 +2895,16 @@ export default function PageBuilder({
     setSelectedIndex(index + 1);
   };
 
+  const handleToggleHidden = (index) => {
+    const target = sorted[index];
+    if (!target) return;
+    const nextHidden = target.hidden !== true;
+    triggerChange(
+      sorted.map((b, i) => (i === index ? { ...b, hidden: nextHidden } : b)),
+    );
+    setSelectedIndex(index);
+  };
+
   const handleLayersReorder = (oldIndex, newIndex) => {
     if (oldIndex === newIndex) return;
     const reordered = arrayMove(sorted, oldIndex, newIndex);
@@ -2974,6 +3079,9 @@ export default function PageBuilder({
                 onDuplicate={handleDuplicate}
                 onRemove={handleRemove}
                 onReorder={handleLayersReorder}
+                onMoveUp={handleMoveUp}
+                onMoveDown={handleMoveDown}
+                onToggleHidden={handleToggleHidden}
                 onClose={() => setLayersPanelOpen(false)}
                 paletteComponents={fullPalette}
               />
@@ -3035,6 +3143,7 @@ export default function PageBuilder({
                             onEdit={openEdit}
                             onDuplicate={handleDuplicate}
                             onRemove={handleRemove}
+                            onToggleHidden={handleToggleHidden}
                             onElementClick={(instanceId, elementKey) => {
                               const idx = sorted.findIndex(
                                 (b) => b.instanceId === instanceId,

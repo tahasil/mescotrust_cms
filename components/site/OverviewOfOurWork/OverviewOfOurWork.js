@@ -756,6 +756,8 @@ export default function OverviewOfOurWork(props) {
                               alt=""
                               width={56}
                               height={56}
+                              loading="lazy"
+                              decoding="async"
                             />
                           ) : null}
                           <h3 style={{ color: titleColor(card.titleColorKey) }}>

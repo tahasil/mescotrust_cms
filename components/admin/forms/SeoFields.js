@@ -13,9 +13,17 @@
  *
  * Field names are `metaTitle`, `metaDescription`, `metaKeywords`, the same as
  * the page, blog and event editors already use.
+ *
+ * Pages also get, by opting in:
+ *   <SeoFields showSocialImage googlePreview={{ path: "/about", pageTitle }} />
+ * `showSocialImage` adds `metaImage` (only the Page schema stores it) and
+ * `googlePreview` shows a plain-text search result preview under the fields.
  */
 
+import { useEffect, useState } from "react";
 import { Form, Input } from "antd";
+import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
+import { validateMetaImage } from "@/lib/pageMeta";
 import {
   META_DESCRIPTION_MAX,
   META_DESCRIPTION_RECOMMENDED,
@@ -91,12 +99,125 @@ export function MetaKeywordsField({
   );
 }
 
-export default function SeoFields({ titleProps, descriptionProps, keywordsProps }) {
+/** Same check the server makes (lib/pageMeta.js), so the error shows on the field. */
+const metaImageRule = {
+  validator: (_, value) => {
+    const result = validateMetaImage(value);
+    return result.error ? Promise.reject(new Error(result.error)) : Promise.resolve();
+  },
+};
+
+export function SocialShareImageField({
+  name = "metaImage",
+  label = "Social share image",
+  extra = "Shown when the page is shared on WhatsApp, Facebook or LinkedIn. Best size 1200 × 630 px.",
+  ...itemProps
+}) {
+  return (
+    <Form.Item name={name} label={label} extra={extra} rules={[metaImageRule]} {...itemProps}>
+      <MediaPickerInput placeholder="/media/..." uiVariant="stacked" showVariants={false} />
+    </Form.Item>
+  );
+}
+
+/**
+ * Roughly how the page shows in Google: address, title, description. Reads
+ * the meta fields of the surrounding form as they're typed. Plain text only.
+ */
+export function GoogleResultPreview({ path = "/", pageTitle = "" }) {
+  const form = Form.useFormInstance();
+  const metaTitle = Form.useWatch("metaTitle", form);
+  const metaDescription = Form.useWatch("metaDescription", form);
+  // The site address is only known in the browser; set after mount so the
+  // server and browser render the same thing first.
+  const [host, setHost] = useState("");
+  useEffect(() => {
+    const configured = String(process.env.NEXT_PUBLIC_SITE_URL || "").trim();
+    try {
+      setHost(new URL(configured || window.location.origin).host);
+    } catch {
+      setHost(window.location.host);
+    }
+  }, []);
+
+  const title = String(metaTitle || "").trim() || String(pageTitle || "").trim() || "Page title";
+  const description =
+    String(metaDescription || "").trim() || "No description yet. Google will pick some text from the page.";
+  const address = `${host}${path === "/" ? "" : path}`;
+
+  return (
+    <Form.Item
+      label="Search result preview"
+      extra="Google may shorten these or show other text from the page."
+    >
+      <div
+        aria-label="Search result preview"
+        style={{
+          border: "1px solid #e8e8e8",
+          borderRadius: 8,
+          padding: "12px 14px",
+          background: "#fff",
+          fontFamily: "Arial, sans-serif",
+          maxWidth: 600,
+        }}
+      >
+        <div
+          style={{
+            fontSize: 12,
+            color: "#4d5156",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {address || path}
+        </div>
+        <div
+          style={{
+            fontSize: 18,
+            lineHeight: 1.3,
+            color: "#1a0dab",
+            margin: "2px 0 4px",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {title}
+        </div>
+        <div
+          style={{
+            fontSize: 13,
+            lineHeight: 1.5,
+            color: "#4d5156",
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          {description}
+        </div>
+      </div>
+    </Form.Item>
+  );
+}
+
+export default function SeoFields({
+  titleProps,
+  descriptionProps,
+  keywordsProps,
+  showSocialImage = false,
+  socialImageProps,
+  googlePreview = null,
+}) {
   return (
     <>
       <MetaTitleField {...titleProps} />
       <MetaDescriptionField {...descriptionProps} />
+      {googlePreview ? <GoogleResultPreview {...googlePreview} /> : null}
       <MetaKeywordsField {...keywordsProps} />
+      {showSocialImage ? <SocialShareImageField {...socialImageProps} /> : null}
     </>
   );
 }

@@ -13,6 +13,7 @@ import {
 } from "@/lib/breadcrumbSchema";
 import { connectDB } from "@/lib/db";
 import Page from "@/models/Page";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 import {
   extractFaqSchemaFromLayout,
   serializeFaqJsonLd,
@@ -351,7 +352,8 @@ export default async function RootLayout({ children }) {
       await connectDB();
       const faqPage = await Page.findOne({ slug: cleanPath, status: "published" }).lean();
       if (faqPage?.layout) {
-        faqJsonLd = extractFaqSchemaFromLayout(faqPage.layout, cleanPath, faqPage.title);
+        // Hidden blocks aren't on the page, so their questions aren't sent to Google either.
+        faqJsonLd = extractFaqSchemaFromLayout(withoutHiddenBlocks(faqPage.layout), cleanPath, faqPage.title);
       }
     } catch (e) {
       console.error("[layout] failed to extract FAQ schema:", e);

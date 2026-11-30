@@ -54,6 +54,29 @@ go through the normal middleware same-origin check.
 | GET | `/api/public/donor-history?page=1` | With a valid session: `{ signedIn: true, email, sessionExpiresAt, page, pageSize, total, totalPages, items[] }`, 20 per page, newest first. Items carry `orderId, date, amount, currency, purpose, schemes[{ name, quantity, subtotal }], category, paymentMode, transactionId` and never PAN, address or mobile. Only `status: "success"` and non-deleted rows. Without a valid session: 200 `{ signedIn: false }`. |
 | DELETE | `/api/public/donor-history` | Signs out (clears the cookie). |
 | POST | `/api/public/donor-history/receipt` | Body `{ orderId }`. Re-sends the receipt email for one of the session donor's own successful donations, donor only (no admin copy). 401 without a session, 404 for an order that isn't theirs, 429 after 3 re-sends of one order in 10 minutes, 502 if the mail provider didn't deliver. |
+| GET | `/api/public/donor-history/receipt/pdf?orderId=` | The PDF receipt for one of the session donor's own successful donations (`Content-Disposition: attachment`, `no-store`). 401 without a session, 404 for an order that isn't theirs, 429 after 20 downloads in 10 minutes. |
+| GET | `/api/public/donor-history/profile` | My details: `{ email, details{ name, mobile, address, city, state, country, pincode }, newsletter, updatedAt }`. Details come from the saved profile, or the latest successful donation when there is none. `newsletter` is the Subscriber record's status for that email. |
+| PUT | `/api/public/donor-history/profile` | Body: the details above plus optional `newsletter` (boolean). Validation matches the Donate form (10-digit mobile, 6-digit pincode); 400 `{ error, fields{} }` otherwise. The email can't be changed. Saved details prefill the next donation (both lookup paths and payment initiate); past donations and receipts are unchanged. 10 saves per 10 minutes. |
+
+### Receipt after payment
+
+`GET /api/public/donation-receipt?order=<orderId>` returns the PDF receipt
+straight after payment. The payment callback (CCAvenue and Razorpay) sets an
+httpOnly cookie `mesco_receipt` (`Path=/api/public/donation-receipt`,
+`SameSite=Lax`, 30 minutes, signed with its own key) on the redirect after a
+verified success, and Donate Now shows a "Download receipt (PDF)" button. The
+order in the cookie must equal `order`; otherwise 403. Receipt numbers
+(`<year><5 digits>`, e.g. `202600123`: calendar year in India time, count restarting each 1 January) are given when a donation first
+succeeds; donations from before this feature print "Not issued" until
+`scripts/backfill-receipt-numbers.js --apply` has run.
+
+### Footer feedback
+
+`POST /api/public/feedback` with `{ message, name?, email?, page?, website }`
+(`website` is a honeypot). Message 2 to 2000 characters, email optional but
+must be valid when given. Saved as a Contact message with
+`source: "footer-feedback"` and subject "Website feedback"; the admin
+notification goes out as usual. 5 per 10 minutes per IP.
 
 ## Event RSVP (public, UAT NEW-06)
 
@@ -127,8 +150,9 @@ All admin APIs require authentication via JWT and the operation-specific permiss
 
 | Method | Endpoint | Role | Description |
 |--------|----------|------|-------------|
-| GET/POST | `/api/admin/pages` | Admin, Editor | List/create pages |
-| GET/PUT/DELETE | `/api/admin/pages/[id]` | Admin, Editor | Read/update/delete page |
+| GET/POST | `/api/admin/pages` | Admin, Editor | List/create pages. GET `limit` up to 500 (default 50). POST with `status: "published"` needs `pages.publish`. `meta.metaImage` must be http(s) or a site path starting with "/", 1000 characters at most (400 otherwise). |
+| GET/PUT/DELETE | `/api/admin/pages/[id]` | Admin, Editor | Read/update/delete page. A PUT that changes status to or from published needs `pages.publish` (403). Same `meta.metaImage` rule. Blocks may carry `hidden: true` ("Hide from page"). |
+| POST | `/api/admin/pages/[id]/duplicate` | `pages.create` | Draft copy titled "<title> (copy)" at `<slug>-copy` (`-copy-2`...), same layout and meta, not added to any menu. 409 if the slug is taken at the same moment. |
 | GET/POST | `/api/admin/blogs` | Admin, Editor | List/create blog posts |
 | GET/PUT/DELETE | `/api/admin/blogs/[id]` | Admin, Editor | Read/update/delete post |
 | GET/POST | `/api/admin/blog-categories` | Admin, Editor | List/create categories |
@@ -146,7 +170,7 @@ All admin APIs require authentication via JWT and the operation-specific permiss
 | POST | `/api/admin/media/jobs` | Admin only | Start media optimization job |
 | GET | `/api/admin/media/jobs/[jobId]` | Admin only | Job progress/details |
 | POST | `/api/admin/media/jobs/[jobId]/cancel` | Admin only | Cancel running media job |
-| GET/POST | `/api/admin/menus` | Admin, Editor | List/create menus |
+| GET/POST | `/api/admin/menus` | Admin, Editor | List/create menus. `GET ?withHeader=1` returns `{ menus, headerMenuName }` (the menu named in Appearance > Header) instead of the bare array |
 | GET/PUT | `/api/admin/menus/[name]` | Admin, Editor | Read/update menu by name |
 | GET/POST | `/api/admin/forms` | Admin, Editor | List/create Form Builder forms |
 | GET/PUT/DELETE | `/api/admin/forms/[formId]` | Admin, Editor | Read/update/delete form metadata |
@@ -166,7 +190,7 @@ All admin APIs require authentication via JWT and the operation-specific permiss
 | POST | `/api/admin/event-registrations/export` | Roles with `submissions.export_data` | Export event registrations, including the `attendance` reply column and filter |
 | POST | `/api/admin/volunteers-feedback/export` | Roles with `submissions.export_data` | Export volunteers feedback submissions |
 | GET/POST | `/api/admin/donations/export` | Roles with `submissions.export_data` | Export donations/donate-now submissions |
-| GET/PUT | `/api/admin/settings/donation-receipt` | Roles with `settings.settings_access` | Donation receipt email wording, edited from the **Receipt email** button on Admin > Donations (see below) |
+| GET/PUT | `/api/admin/settings/donation-receipt` | Roles with `settings.settings_access` | Donation receipt email wording and PDF footer, edited on Admin > System > Receipts (`/admin/settings/donation-receipt`, see below) |
 | GET | `/api/admin/search?q=term` | Any signed-in admin user, filtered per module | Global admin search (Ctrl+K / Cmd+K, see below) |
 | GET/POST | `/api/admin/users` | Admin only | List/create users |
 | GET/PUT/DELETE | `/api/admin/users/[id]` | Admin only | Read/update/delete user |
@@ -216,15 +240,30 @@ Response:
 - Empty `q`: `{ query: "", groups: [] }`.
 - `503` with `{ query, groups, error: "Search is unavailable right now." }` when the database can't be reached (screen results are still included).
 
+### `GET/PUT /api/admin/donations/[id]/receipt`
+
+GET returns the donation's PDF receipt (`submissions.view`). PUT with
+`{ action: "resend" }` emails it to the donor again, without the admin copy
+(`submissions.edit`), and records the outcome on the donation
+(`receiptEmail.status`, `firstSentAt`, `lastSentAt`, `lastFailedAt`,
+`lastError`, `sendCount`, `lastSentBy`). `status` is `sent` once any send was
+delivered and stays so: a later failed resend only sets `lastFailedAt` and
+`lastError` (the real provider error, or "No email provider is set up on the
+server"). `failed` means no send was ever delivered; `untracked` marks
+donations from before tracking (set by the backfill script). Only successful
+donations (409 otherwise); 5 resends per donation per 10 minutes. A donation
+whose numbering failed part-way is numbered on its next download or resend.
+The donations list and exports show the receipt number and email status.
+
 ### `GET/PUT /api/admin/settings/donation-receipt`
 
 Wording of the donation receipt email (UAT BRD-22), used for the receipt sent after a successful payment and for receipts re-sent from `/my-donations`. Under `/api/admin/settings`, so both methods need `settings.settings_access` (Super Admin and Admin by default). Stored as one `DonationReceiptSettings` document (`key: "default"`).
 
 GET response:
-- `{ subject, openingText, closingText, defaults, limits, updatedAt, updatedBy }`. Empty strings mean the built-in wording in `defaults` is used.
+- `{ subject, openingText, closingText, receiptFooterText, defaults, limits, updatedAt, updatedBy }`. Empty strings mean the built-in wording in `defaults` is used.
 
 PUT request body:
-- `subject` (max 200, single line), `openingText` (max 2000), `closingText` (max 2000). Any omitted field is saved empty.
+- `subject` (max 200, single line), `openingText` (max 2000), `closingText` (max 2000), `receiptFooterText` (max 600, printed at the bottom of the PDF receipt, e.g. registration and 80G wording; empty prints nothing). Any omitted field is saved empty.
 - Placeholders `{donorName}`, `{orderId}`, `{amount}`, `{orgName}` are filled in per donation. Text is treated as plain text and escaped.
 - `400` for a non-string field, text over its limit, or invalid JSON. Returns the same shape as GET.
 
@@ -480,7 +519,7 @@ A page's `layout` is a **flat array** of blocks (no nesting). Each block has:
 
 ## Public Page API Layout Contract
 
-`GET /api/public/pages/[slug]` returns a published page with its `layout` array. Each block in the array includes:
+`GET /api/public/pages/[slug]` returns a published page with its `layout` array (hidden blocks left out, and no `createdBy`/`updatedBy`). Each block in the array includes:
 
 - `baseComponent` — resolved from the block itself or from the populated `componentId.baseComponent`
 - `componentId` — populated with the full component document (includes `propsSchema`, `defaultProps`, metadata)

@@ -34,6 +34,8 @@ import RichTextEditor from "@/components/admin/RichTextEditor";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import EventRsvpFields from "@/components/admin/events/EventRsvpFields";
+import EventApplicationFields from "@/components/admin/events/EventApplicationFields";
+import { indiaWallClockToInstant, instantToIndiaWallClock } from "@/lib/events/applications";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { useAdminAuth } from "@/components/admin/AdminAuthContext";
 import { CONTENT_STATUSES, getContentStatusMeta } from "@/lib/workflow/constants";
@@ -199,6 +201,9 @@ export default function AdminEventEditPage() {
         rsvpEnabled: initialSource.rsvpEnabled === true,
         rsvpCapacity: initialSource.rsvpCapacity ?? null,
         rsvpClosesAt: initialSource.rsvpClosesAt ? dayjs(initialSource.rsvpClosesAt) : null,
+        applicationDeadline: initialSource.applicationDeadline
+          ? dayjs(instantToIndiaWallClock(initialSource.applicationDeadline))
+          : null,
         location: initialSource.location,
         eventDateRange:
           startDateValue || endDateValue
@@ -255,6 +260,10 @@ export default function AdminEventEditPage() {
           featuredImageDesktop: values.featuredImageDesktop || "",
           featuredImageMobile: values.featuredImageMobile || "",
           tags: Array.isArray(values.tags) ? values.tags : [],
+          // The picker's time is India time (see EventApplicationFields).
+          applicationDeadline: values.rsvpEnabled
+            ? null
+            : indiaWallClockToInstant(values.applicationDeadline?.toDate?.() || null),
           meta: {
             metaTitle: values.metaTitle,
             metaDescription: values.metaDescription,
@@ -540,6 +549,7 @@ export default function AdminEventEditPage() {
 
           <Col span={24}>
             <EventRsvpFields />
+            <EventApplicationFields />
           </Col>
 
           <Col xs={24} sm={12} xl={6}>

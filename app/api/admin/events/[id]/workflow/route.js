@@ -91,6 +91,7 @@ export async function POST(req, { params }) {
           if (revData.rsvpEnabled !== undefined) doc.rsvpEnabled = revData.rsvpEnabled;
           if (revData.rsvpCapacity !== undefined) doc.rsvpCapacity = revData.rsvpCapacity;
           if (revData.rsvpClosesAt !== undefined) doc.rsvpClosesAt = revData.rsvpClosesAt;
+          if (revData.applicationDeadline !== undefined) doc.applicationDeadline = revData.applicationDeadline;
           if (Array.isArray(revData.tags)) doc.tags = revData.tags;
           if (revData.meta) doc.meta = revData.meta;
           if (revData.locale) doc.locale = revData.locale;
@@ -216,6 +217,7 @@ export async function POST(req, { params }) {
           if (revData.rsvpEnabled !== undefined) doc.rsvpEnabled = revData.rsvpEnabled;
           if (revData.rsvpCapacity !== undefined) doc.rsvpCapacity = revData.rsvpCapacity;
           if (revData.rsvpClosesAt !== undefined) doc.rsvpClosesAt = revData.rsvpClosesAt;
+          if (revData.applicationDeadline !== undefined) doc.applicationDeadline = revData.applicationDeadline;
           if (Array.isArray(revData.tags)) doc.tags = revData.tags;
           if (revData.meta) doc.meta = revData.meta;
           if (revData.locale) doc.locale = revData.locale;

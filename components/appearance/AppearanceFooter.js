@@ -15,6 +15,7 @@ import {
 import { resolveYearPlaceholder } from "@/lib/yearPlaceholder";
 import { PageContainer } from "@/styles/Theme";
 import { sanitizeUrl } from "@/lib/security/sanitize";
+import FooterFeedback from "./FooterFeedback";
 
 const SOCIAL_ICONS = {
   facebook: FacebookFilled,
@@ -77,6 +78,8 @@ export default function AppearanceFooter({
   footerRefundLabel = "Refund & Cancellation Policy",
   footerRefundUrl = "",
   footerRefundTarget = "_self",
+  footerFeedbackEnabled = true,
+  footerFeedbackLabel = "Feedback",
   footerBgValue = "",
   footerBackgroundImageUrl = "",
   footerTextValue = "",
@@ -179,6 +182,7 @@ export default function AppearanceFooter({
           <div className="footer-legal">
             {sanitizeUrl(footerPrivacyUrl, "") ? <a href={sanitizeUrl(footerPrivacyUrl, "#")} target={footerPrivacyTarget === "_blank" ? "_blank" : "_self"} rel={footerPrivacyTarget === "_blank" ? "noopener noreferrer" : undefined}>{footerPrivacyLabel}</a> : null}
             {sanitizeUrl(footerRefundUrl, "") ? <a href={sanitizeUrl(footerRefundUrl, "#")} target={footerRefundTarget === "_blank" ? "_blank" : "_self"} rel={footerRefundTarget === "_blank" ? "noopener noreferrer" : undefined}>{footerRefundLabel}</a> : null}
+            {footerFeedbackEnabled !== false ? <FooterFeedback label={String(footerFeedbackLabel || "").trim() || "Feedback"} /> : null}
           </div>
         </PageContainer>
       </div>
@@ -214,6 +218,31 @@ export default function AppearanceFooter({
         .appearance-footer .footer-bottom p { margin: 0; color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; -webkit-text-fill-color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; opacity: 1; }
         .appearance-footer .footer-legal { display: flex; flex-wrap: wrap; gap: 24px; opacity: 1; }
         .appearance-footer .footer-legal a { color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; -webkit-text-fill-color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; text-decoration: none !important; }
+        .appearance-footer .footer-feedback-link { appearance: none; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; -webkit-text-fill-color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; }
+        .appearance-footer .footer-feedback-link:hover, .appearance-footer .footer-feedback-link:focus-visible { text-decoration: underline; }
+        .footer-feedback-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 20px; background: #fff; color: #211e30; box-shadow: 0 30px 80px rgba(20,16,40,.35); }
+        .footer-feedback-dialog::backdrop { background: rgba(20,16,40,.55); }
+        /* The dialog sits inside .footer-bottom, whose p/a rules (!important,
+           footer colours) would otherwise win: match them with a longer selector. */
+        .appearance-footer .footer-bottom .footer-feedback-dialog * { color: #211e30 !important; -webkit-text-fill-color: #211e30 !important; }
+        .footer-feedback-panel { padding: clamp(20px, 4vw, 30px); display: grid; gap: 10px; }
+        .footer-feedback-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        .footer-feedback-head h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+        .footer-feedback-close { width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f2efe8; cursor: pointer; font-size: 22px; line-height: 1; }
+        .footer-feedback-intro, .footer-feedback-hint { margin: 0; font-size: 14px; opacity: .78; }
+        .footer-feedback-panel form { display: grid; gap: 10px; }
+        .footer-feedback-panel label { font-size: 14px; font-weight: 600; }
+        .footer-feedback-panel textarea, .footer-feedback-panel input { width: 100%; padding: 10px 12px; border: 1px solid rgba(33,30,48,.22); border-radius: 10px; font-size: 16px; background: #fff; }
+        .footer-feedback-panel textarea:focus, .footer-feedback-panel input:focus { outline: 2px solid var(--theme-primary, #c0392b); outline-offset: 1px; }
+        .footer-feedback-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .footer-feedback-row > div { display: grid; gap: 6px; }
+        .footer-feedback-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+        .appearance-footer .footer-bottom .footer-feedback-error { margin: 0; font-size: 14px; color: #b42318 !important; -webkit-text-fill-color: #b42318 !important; }
+        .appearance-footer .footer-bottom .footer-feedback-submit { justify-self: start; min-height: 44px; padding: 10px 24px; border: 0; border-radius: 999px; background: var(--theme-primary, #c0392b); color: #fff !important; -webkit-text-fill-color: #fff !important; font-weight: 600; font-size: 15px; cursor: pointer; }
+        .footer-feedback-submit[disabled] { opacity: .6; cursor: progress; }
+        .footer-feedback-done { display: grid; gap: 16px; }
+        .footer-feedback-done p { margin: 0; font-size: 16px; }
+        @media (max-width: 520px) { .footer-feedback-row { grid-template-columns: 1fr; } }
         @media (max-width: 1023px) {
           .appearance-footer .footer-grid { grid-template-columns: 1fr 1fr; }
         }

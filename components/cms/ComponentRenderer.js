@@ -1,5 +1,6 @@
 import { scrubUnsafeUrls } from "@/lib/security/urlScrub";
 import { getPageOpeningContext } from "@/lib/careers/openings";
+import { isHiddenBlock } from "@/lib/visibleBlocks";
 import ParagraphBlock from "@/components/cms/blocks/Paragraph";
 import HeadingBlock from "@/components/cms/blocks/Heading";
 import ImageBlock from "@/components/cms/blocks/Image";
@@ -209,10 +210,18 @@ export default function ComponentRenderer({
   wrapperContainer,
   onElementClick,
   pageTitle,
+  /**
+   * The Page Builder canvas passes true so a block hidden from the page can
+   * still be seen and edited. Everywhere else hidden blocks are skipped.
+   */
+  showHidden = false,
 }) {
   if (!Array.isArray(layout) || layout.length === 0) return null;
 
-  const sorted = [...layout].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const sorted = (showHidden ? [...layout] : layout.filter((block) => !isHiddenBlock(block))).sort(
+    (a, b) => (a.order ?? 0) - (b.order ?? 0),
+  );
+  if (sorted.length === 0) return null;
   const pageOpenings = sorted.some((block) => PAGE_OPENINGS_AWARE_COMPONENTS.has(block?.baseComponent))
     ? getPageOpeningContext(sorted)
     : null;

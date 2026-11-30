@@ -72,8 +72,22 @@ export default function AdminContactsPage() {
         locale={adminTableLocale(loading)}
         dataSource={list}
         columns={[
+          {
+            title: "Type",
+            dataIndex: "source",
+            key: "source",
+            width: 110,
+            filters: [
+              { text: "Feedback", value: "footer-feedback" },
+              { text: "Message", value: "message" },
+            ],
+            onFilter: (value, record) =>
+              value === "footer-feedback" ? record.source === "footer-feedback" : record.source !== "footer-feedback",
+            render: (sourceValue) =>
+              sourceValue === "footer-feedback" ? <Tag color="purple">Feedback</Tag> : <Tag>Message</Tag>,
+          },
           { title: "Name", dataIndex: ["payload", "name"], key: "name" },
-          { title: "Email", dataIndex: ["payload", "email"], key: "email" },
+          { title: "Email", dataIndex: ["payload", "email"], key: "email", render: (value) => value || "—" },
           { title: "Message", dataIndex: ["payload", "message"], key: "message", ellipsis: true },
           {
             title: "Read",

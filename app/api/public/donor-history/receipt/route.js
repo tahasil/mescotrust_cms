@@ -1,7 +1,7 @@
 import { connectDB } from "@/lib/db";
 import DonateNowSubmission from "@/models/DonateNowSubmission";
 import { createRateLimiter } from "@/lib/rateLimit";
-import { sendDonationReceiptSafely } from "@/lib/donationReceipt";
+import { ensureReceiptNumber, sendReceiptEmail } from "@/lib/donations/receipts";
 import { getHistoryFilter } from "@/lib/donations/donorHistoryAuth";
 import {
   getHistorySession,
@@ -49,9 +49,10 @@ export async function POST(req) {
       return jsonNoStore({ error: "We couldn't find that donation." }, { status: 404 });
     }
 
-    const result = await sendDonationReceiptSafely(donation, { adminCopy: false });
-    if (!result?.sent || !result?.delivered) {
-      console.error("[donor-history] receipt not delivered:", result?.error || "no mail provider");
+    // Recorded on the donation (Admin > Donations shows it); no admin copy.
+    const result = await sendReceiptEmail(await ensureReceiptNumber(donation), { by: "donor", adminCopy: false });
+    if (!result.delivered) {
+      console.error("[donor-history] receipt not delivered:", result.error || "no mail provider");
       return jsonNoStore(
         { error: "We couldn't send the receipt right now. Please try again later." },
         { status: 502 },

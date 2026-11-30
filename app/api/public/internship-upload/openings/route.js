@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Page from "@/models/Page";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 import {
   getBlockName,
   getDefaultOpeningKind,
@@ -33,7 +34,8 @@ export async function GET() {
       return NextResponse.json({ path: "", openings: [] }, { headers: { "Cache-Control": "no-store" } });
     }
 
-    const layout = Array.isArray(page.layout) ? page.layout : [];
+    // Hidden blocks aren't on the page, so their openings aren't offered.
+    const layout = withoutHiddenBlocks(page.layout);
     const context = getPageOpeningContext(layout);
     let openings = [];
     if (context.hasCareersSection) {

@@ -16,8 +16,10 @@ import {
 } from "@/components/site/titleUtils";
 import {
   buildShortcodeFromSelection,
+  faqCategoryFromShortcode,
   findComponentIdByShortcodeValue,
   getShortcodeTextFromProps,
+  isFaqShortcodeValue,
   normalizeShortcodeText,
   parseShortcodeInput,
 } from "@/lib/shortcode";
@@ -43,31 +45,6 @@ const PASSTHROUGH_COMPONENT_SHORTCODES = new Set([
   "TeamEmbed",
   "Faqs",
 ]);
-
-function isFaqShortcodeValue(value = "") {
-  const lower = String(value || "").trim().toLowerCase();
-  return (
-    lower === "faq" ||
-    lower === "faqs" ||
-    lower.startsWith("faq:") ||
-    lower.startsWith("faqs:")
-  );
-}
-
-function parseFaqCategoryFromShortcode(value = "") {
-  const clean = String(value || "").trim();
-  const lower = clean.toLowerCase();
-  if (lower === "faq" || lower === "faqs") return "";
-  if (lower.startsWith("faqs:") || lower.startsWith("faq:")) {
-    const colonIdx = clean.indexOf(":");
-    let cat = clean.slice(colonIdx + 1).trim();
-    if (cat.toLowerCase().startsWith("category=")) {
-      cat = cat.slice(9).trim();
-    }
-    return cat;
-  }
-  return "";
-}
 
 function sanitizePayload(data) {
   if (!data || typeof data !== "object") return {};
@@ -319,6 +296,15 @@ export default function ShortCode(props) {
   const dynamicKind = ["gallery", "team", "testimonial"].includes(props?._shortcodeDynamicKind)
     ? props._shortcodeDynamicKind
     : "";
+  // Testimonial group and pool loaded on the server (lib/serverBlockData.js):
+  // render straight away, no fetch, no late jump (BRD gap 15).
+  const serverTestimonial =
+    dynamicKind === "testimonial" && props?._shortcodeTestimonial && typeof props._shortcodeTestimonial === "object"
+      ? props._shortcodeTestimonial
+      : null;
+  const serverTestimonialItems = Array.isArray(props?._shortcodeTestimonialItems)
+    ? props._shortcodeTestimonialItems
+    : null;
 
   const [moduleProps, setModuleProps] = useState(serverModuleProps || {});
   const [moduleLoading, setModuleLoading] = useState(false);
@@ -326,10 +312,10 @@ export default function ShortCode(props) {
   const [loadedComponentId, setLoadedComponentId] = useState(serverTargetComponentId || "");
   const [galleryData, setGalleryData] = useState(null);
   const [teamData, setTeamData] = useState(null);
-  const [testimonialData, setTestimonialData] = useState(null);
+  const [testimonialData, setTestimonialData] = useState(serverTestimonial);
   // True while probing dynamic targets (gallery / team / testimonial) for this shortcode.
   const [resolvingDynamic, setResolvingDynamic] = useState(
-    !resolvedComponentId && Boolean(shortcodeValue) && !isFaqShortcode,
+    !serverTestimonial && !resolvedComponentId && Boolean(shortcodeValue) && !isFaqShortcode,
   );
 
   useEffect(() => {
@@ -351,6 +337,14 @@ export default function ShortCode(props) {
         setModuleError("");
         setModuleProps({});
         setLoadedComponentId("");
+
+        if (shortcodeValue && serverTestimonial) {
+          setGalleryData(null);
+          setTeamData(null);
+          setTestimonialData(serverTestimonial);
+          setResolvingDynamic(false);
+          return;
+        }
 
         if (shortcodeValue) {
           setResolvingDynamic(true);
@@ -460,7 +454,7 @@ export default function ShortCode(props) {
     return () => {
       cancelled = true;
     };
-  }, [resolvedComponentId, shortcodeValue, serverModuleProps, serverTargetComponentId, isFaqShortcode, dynamicKind]);
+  }, [resolvedComponentId, shortcodeValue, serverModuleProps, serverTargetComponentId, isFaqShortcode, dynamicKind, serverTestimonial]);
 
   const isGalleryShortcode = Boolean(galleryData);
   const isTeamShortcode = Boolean(teamData);
@@ -496,7 +490,7 @@ export default function ShortCode(props) {
 
     // Direct FAQ Shortcode handler
     if (isFaqShortcode) {
-      const cat = parseFaqCategoryFromShortcode(shortcodeValue);
+      const cat = faqCategoryFromShortcode(shortcodeValue);
       return (
         <PublicSiteComponents.Faqs
           categoryFilter={cat}
@@ -551,7 +545,13 @@ export default function ShortCode(props) {
     }
 
     if (testimonialData) {
-      return <TestimonialEmbed initialTestimonial={testimonialData} {...props} />;
+      return (
+        <TestimonialEmbed
+          initialTestimonial={testimonialData}
+          initialItems={serverTestimonialItems || undefined}
+          {...props}
+        />
+      );
     }
 
     return <FormEmbed mode="shortcode" shortcode={shortcodeValue.toLowerCase()} />;

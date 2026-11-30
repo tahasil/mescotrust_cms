@@ -7,6 +7,8 @@ import { normalizeAboutPageDesign } from "@/lib/aboutPageDesign";
 import { filterLayoutBlocksForPath } from "@/lib/routeComponentRules";
 import BreadcrumbJsonLd from "@/components/common/BreadcrumbJsonLd";
 import { resolveBreadcrumbsForPage } from "@/lib/breadcrumbSchema";
+import { attachServerBlockData } from "@/lib/serverBlockData";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 
 function getBaseComponent(block) {
   return (
@@ -24,7 +26,7 @@ export async function loadPageBuilderDocument({ pageId, slug, pathname, propOver
   const page = await Page.findOne(query).populate("layout.componentId").lean();
   if (!page) return null;
 
-  const normalized = normalizeAboutPageDesign(page.slug, page.layout || []);
+  const normalized = withoutHiddenBlocks(normalizeAboutPageDesign(page.slug, page.layout || []));
   const blocks = filterLayoutBlocksForPath(normalized, pathname || `/${page.slug}`);
   const baseComponents = [...new Set(blocks.map(getBaseComponent))].filter(Boolean);
   const componentDocs = await Component.find({
@@ -38,21 +40,22 @@ export async function loadPageBuilderDocument({ pageId, slug, pathname, propOver
       .map((component) => [component.baseComponent, component.defaultProps || {}]),
   );
 
-  return {
-    page,
-    layout: blocks.map((block) => {
-      const baseComponent = getBaseComponent(block);
-      return {
-        ...block,
-        baseComponent,
-        props: {
-          ...(defaultsByBase[baseComponent] || {}),
-          ...(block.props || {}),
-          ...(propOverrides?.[baseComponent] || {}),
-        },
-      };
-    }),
-  };
+  const merged = blocks.map((block) => {
+    const baseComponent = getBaseComponent(block);
+    return {
+      ...block,
+      baseComponent,
+      props: {
+        ...(defaultsByBase[baseComponent] || {}),
+        ...(block.props || {}),
+        ...(propOverrides?.[baseComponent] || {}),
+      },
+    };
+  });
+
+  // Same server-side data as the other page routes (shortcodes, Save the date,
+  // testimonials).
+  return { page, layout: await attachServerBlockData(merged) };
 }
 
 /**

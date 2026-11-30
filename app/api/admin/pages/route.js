@@ -12,6 +12,8 @@ import { syncMediaUsageForPage } from "@/lib/media/usageTracker";
 import { sanitizeVideoPlayingLayout } from "@/lib/videoPlayingImageValidation";
 import { sanitizePhotoGalleryLayout } from "@/lib/photoGalleryImageValidation";
 import { sanitizePlainText } from "@/lib/security/sanitize";
+import { hasPermissionKey } from "@/lib/rbac/permissionUtils";
+import { PAGE_STATUSES, validateMetaImage } from "@/lib/pageMeta";
 
 export async function GET(req) {
   const session = await requireAuth(req);
@@ -20,7 +22,9 @@ export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit")) || 50));
+    // Up to 500 so the Pages list and the Parent Menu selects get every page.
+    // Callers that ask for nothing still get 50.
+    const limit = Math.min(500, Math.max(1, Number(searchParams.get("limit")) || 50));
     const skip = (page - 1) * limit;
     const includeTotalParam = String(searchParams.get("includeTotal") || "").toLowerCase();
     const includeTotal = !(includeTotalParam === "0" || includeTotalParam === "false");
@@ -82,6 +86,23 @@ export async function POST(req) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
     const slug = result.slug;
+    if (status && !PAGE_STATUSES.includes(status)) {
+      return NextResponse.json({ error: "Status must be draft or published." }, { status: 400 });
+    }
+    // Creating a page that is live straight away is publishing it.
+    if (status === "published" && !hasPermissionKey(session.permissionKeys, "pages.publish")) {
+      return NextResponse.json(
+        {
+          error: "Your role can't publish pages. Save it as a draft and ask an admin to publish it.",
+          requiredPermission: "pages.publish",
+        },
+        { status: 403 },
+      );
+    }
+    const metaImage = meta && typeof meta === "object" ? validateMetaImage(meta.metaImage) : { value: "" };
+    if (metaImage.error) {
+      return NextResponse.json({ error: metaImage.error }, { status: 400 });
+    }
 
     await connectDB();
     const existing = await Page.findOne({ slug });
@@ -109,6 +130,7 @@ export async function POST(req) {
       metaTitle: sanitizePlainText(meta.metaTitle),
       metaDescription: sanitizePlainText(meta.metaDescription),
       metaKeywords: sanitizePlainText(meta.metaKeywords),
+      metaImage: metaImage.value,
     } : {};
 
     const page = await Page.create({

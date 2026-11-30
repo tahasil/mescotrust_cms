@@ -8,8 +8,9 @@ import ComponentRenderer from "@/components/cms/ComponentRenderer";
 import { filterLayoutBlocksForPath } from "@/lib/routeComponentRules";
 import { getPageSeoMetadata } from "@/lib/seo";
 import { normalizeAboutPageDesign } from "@/lib/aboutPageDesign";
-import { attachShortcodeModuleProps } from "@/lib/shortcodeServerProps";
+import { attachServerBlockData } from "@/lib/serverBlockData";
 import { resolveRedirect } from "@/lib/menuPageSync";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 
 const RESERVED = ["admin", "blog", "contact", "search", "api", "preview"];
 
@@ -100,7 +101,7 @@ function Unavailable() {
 
 /** Build the block list for a page document (layout + merged component defaults). */
 async function buildLayout(page, slug) {
-  const normalizedLayout = normalizeAboutPageDesign(slug, page.layout || []);
+  const normalizedLayout = withoutHiddenBlocks(normalizeAboutPageDesign(slug, page.layout || []));
   const layoutBlocks = filterLayoutBlocksForPath(normalizedLayout, `/${slug}`);
   const baseComponents = [
     ...new Set(
@@ -130,7 +131,7 @@ async function buildLayout(page, slug) {
     const mergedProps = { ...defaultProps, ...(block.props || {}) };
     return { ...block, baseComponent: base, props: mergedProps };
   });
-  return attachShortcodeModuleProps(layout);
+  return attachServerBlockData(layout);
 }
 
 /**

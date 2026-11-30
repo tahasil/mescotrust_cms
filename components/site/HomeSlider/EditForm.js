@@ -320,7 +320,7 @@ function HomeSliderEditForm(
                     move={move}
                     itemLabel="Slide"
                     addButtonText="Add slide"
-                    defaultAddPayload={normalizeSlide({ image: "", captionTitle: "New Slide" }, 0)}
+                    defaultAddPayload={normalizeSlide({ image: "", captionTitle: "" }, 0)}
                     reorderMovedIndex={reorderMovedIndex}
                     reorderDirection={reorderDirection}
                     onMoveWithTransition={(from, to) => {

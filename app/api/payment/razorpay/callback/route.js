@@ -8,7 +8,9 @@ import {
   isConfigured,
 } from "@/lib/razorpay";
 import { paymentRedirect } from "@/lib/paymentGateway";
-import { sendDonationReceiptSafely } from "@/lib/donationReceipt";
+import { issueReceiptForDonation } from "@/lib/donations/receipts";
+import { saveCallbackOutcome } from "@/lib/donations/callbackSave";
+import { receiptCookieFor } from "@/lib/donations/receiptCookie";
 
 export const dynamic = "force-dynamic";
 
@@ -150,7 +152,7 @@ export async function POST(req) {
             checkoutError.description || "Razorpay checkout reported a failure",
           callbackReceivedAt,
         };
-        await donation.save();
+        await saveCallbackOutcome(donation);
       }
       return paymentRedirect({ status: "failed", orderId, reason: "payment-failed" });
     }
@@ -173,7 +175,7 @@ export async function POST(req) {
           verificationMessage: "Razorpay callback signature verification failed",
           callbackReceivedAt,
         };
-        await donation.save();
+        await saveCallbackOutcome(donation);
       }
       return paymentRedirect({ status: "failed", orderId, reason: "verification-failed" });
     }
@@ -212,6 +214,7 @@ export async function POST(req) {
     const nextStatus = verified ? desiredStatus : "failed";
 
     // A duplicate/late callback must never downgrade an already verified payment.
+    let alreadySuccessful = wasSuccessful;
     if (!wasSuccessful) {
       donation.status = nextStatus;
       donation.completedAt = nextStatus === "pending" ? null : callbackReceivedAt;
@@ -240,18 +243,22 @@ export async function POST(req) {
         responseHash: crypto.createHash("sha256").update(signature).digest("hex"),
         callbackReceivedAt,
       };
-      await donation.save();
+      // Another callback may have marked it successful since we read it.
+      if (!(await saveCallbackOutcome(donation))) alreadySuccessful = true;
     }
 
-    if (!wasSuccessful && nextStatus === "success") {
-      await sendDonationReceiptSafely(donation);
+    if (!alreadySuccessful && nextStatus === "success") {
+      // Numbers the receipt and sends it once, even if the gateway calls back twice.
+      await issueReceiptForDonation(donation._id);
     }
 
-    const finalStatus = wasSuccessful ? "success" : nextStatus;
+    const finalStatus = alreadySuccessful ? "success" : nextStatus;
     return paymentRedirect({
       status: finalStatus,
       orderId,
       reason: verified ? "" : "verification-failed",
+      // Lets this browser download the receipt for the next 30 minutes.
+      setCookie: finalStatus === "success" && verified ? receiptCookieFor(donation.orderId) : "",
     });
   } catch (err) {
     console.error("Razorpay callback error:", err);

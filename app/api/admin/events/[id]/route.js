@@ -78,6 +78,7 @@ export async function PUT(req, { params }) {
       rsvpEnabled,
       rsvpCapacity,
       rsvpClosesAt,
+      applicationDeadline,
       tags,
       status: requestedStatus,
       publishedAt,
@@ -147,7 +148,13 @@ export async function PUT(req, { params }) {
       rsvpEnabled: rsvpEnabled !== undefined ? rsvpEnabled === true : doc.rsvpEnabled,
       rsvpCapacity: rsvpCapacity !== undefined ? normalizeRsvpCapacity(rsvpCapacity) : doc.rsvpCapacity,
       rsvpClosesAt: rsvpClosesAt !== undefined ? parseOptionalDate(rsvpClosesAt) : doc.rsvpClosesAt,
+      // Kept with the RSVP settings so the Author revision copy and the
+      // direct save below both carry it.
+      applicationDeadline:
+        applicationDeadline !== undefined ? parseOptionalDate(applicationDeadline) : doc.applicationDeadline,
     };
+    // RSVP events have their own closing date; a leftover deadline is dropped.
+    if (cleanRsvp.rsvpEnabled) cleanRsvp.applicationDeadline = null;
     const cleanTags = Array.isArray(tags) ? tags.map(sanitizePlainText).filter(Boolean) : doc.tags;
     const cleanMeta = meta && typeof meta === "object" ? {
       metaTitle: sanitizePlainText(meta.metaTitle),

@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import path from "path";
-import { createReadStream } from "fs";
 import { readFile, stat } from "fs/promises";
-import { Readable } from "stream";
 import { connectDB } from "@/lib/db";
 import Media from "@/models/Media";
 import { getStorageAdapter } from "@/lib/storage";
 import mediaDelivery from "@/lib/media/delivery";
+import { fileToWebStream } from "@/lib/media/fileStream";
 
 const MIME_BY_EXT = {
   ".jpg": "image/jpeg",
@@ -215,7 +214,7 @@ async function tryServeFromLocalStorage(media, selectedUrl, req) {
         });
       }
       const contentLength = end - start + 1;
-      const stream = Readable.toWeb(createReadStream(absolutePath, { start, end }));
+      const stream = fileToWebStream(absolutePath, { start, end });
       return new NextResponse(stream, {
         status: 206,
         headers: {
@@ -226,7 +225,7 @@ async function tryServeFromLocalStorage(media, selectedUrl, req) {
       });
     }
 
-    const stream = Readable.toWeb(createReadStream(absolutePath));
+    const stream = fileToWebStream(absolutePath);
     return new NextResponse(stream, {
       status: 200,
       headers: { ...headers, "Content-Length": String(fileSize) },

@@ -88,6 +88,7 @@ export async function POST(req) {
       rsvpEnabled,
       rsvpCapacity,
       rsvpClosesAt,
+      applicationDeadline,
       tags,
       status: requestedStatus,
       publishedAt,
@@ -154,6 +155,8 @@ export async function POST(req) {
       rsvpEnabled: rsvpEnabled === true,
       rsvpCapacity: normalizeRsvpCapacity(rsvpCapacity),
       rsvpClosesAt: parseOptionalDate(rsvpClosesAt),
+      // RSVP events have their own closing date; a leftover deadline is dropped.
+      applicationDeadline: rsvpEnabled === true ? null : parseOptionalDate(applicationDeadline),
       tags: Array.isArray(tags) ? tags.map(sanitizePlainText).filter(Boolean) : [],
       status: finalStatus,
       publishedAt: finalStatus === CONTENT_STATUSES.PUBLISHED ? (publishedAt ? new Date(publishedAt) : new Date()) : null,

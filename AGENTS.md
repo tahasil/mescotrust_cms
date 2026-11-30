@@ -53,6 +53,7 @@ Core rendering flow:
   - `lib/rbac/catalog.js` maps the current admin modules/pages/APIs to generated permissions
   - `lib/rbac/resolver.js` resolves active database-backed role permissions
   - middleware, the authenticated admin layout, and `requireAuth` enforce permissions
+  - publishing or unpublishing a page (a PUT that changes status to or from published, or a POST with status published) also needs `pages.publish`, otherwise 403
   - a new module goes at the END of `ADMIN_MODULES` (existing bitmask positions stay put) with an entry in `ADDITIVE_PERMISSION_GRANTS`; `lib/rbac/bootstrap.js` then gives the system roles their defaults for it once (recorded in `AdminRole.appliedPermissionGrants`) and bumps `permissionVersion` only, so nobody is signed out and customised roles aren't reset. Only bump `PERMISSION_CATALOG_VERSION` when removing or reordering permissions
 
 Security notes currently implemented:
@@ -62,7 +63,7 @@ Security notes currently implemented:
 ## 4. Data Model Inventory
 
 Models in `models/`:
-- `Page`
+- `Page` (blocks carry `hidden` for "Hide from page", skipped by the site, preview, search, careers openings, PDF index and public pages API through `lib/visibleBlocks.js`; `meta.metaImage` is the social share image)
 - `Component`
 - `SiteComponentMeta`
 - `Appearance` (collection: `appearance`; independent Header Ribbon/Header/Footer shell configuration)
@@ -75,12 +76,14 @@ Models in `models/`:
 - `Blog`
 - `BlogCategory`
 - `BlogComment`
-- `ContactSubmission`
+- `ContactSubmission` (which ones are volunteer submissions is decided in one place, `lib/contacts/submissionType.js`; footer feedback and the message pop-up always stay with contact messages)
 - `CareerSubmission`
 - `InternshipSubmission`
 - `Subscriber`
 - `Donation`
-- `DonateNowSubmission`
+- `DonateNowSubmission` (also `receiptNumber` "202600123" (calendar year in India time + 5-digit count, restarting each 1 January; a few early numbers may be in the older "MESCO/2026-27/000123" form), `receiptIssuedAt`, `receiptEmail` status/first and last delivered send/last failure/count; `status` stays "sent" once delivered, "untracked" marks donations from before tracking; receipt numbers are never changed once given. Payment callbacks save through `lib/donations/callbackSave.js`, so a late "failed" callback can't overwrite a success)
+- `ReceiptCounter` (collection: `receipt_counters`; one document per calendar year, `_id: "2026"`, `seq` incremented atomically; `"2026-27"`-style counters are from the earlier financial-year numbering and unused)
+- `DonorProfile` (collection: `donor_profiles`; a donor's own contact details from /my-donations, one per email, no PAN; used to prefill the next donation when it is newer than their latest donation; a number replaced here no longer finds or verifies the donor; overseas numbers keep their country code)
 - `DonationReceiptSettings` (collection: `donation_receipt_settings`; single document with the admin-edited receipt email subject, opening and closing text)
 - `DonorHistoryOtp` (collection: `donor_history_otps`; hashed one-time codes for the public donation history page, TTL-purged)
 - `AlumniProfile` (collection: `alumni_profiles`; one alumni member: private email/phone, institution, batch, country, profession, photo, privacy choices, status `pending`/`approved`/`rejected`/`archived`, featured for the Showcase)
@@ -127,7 +130,9 @@ Conventions:
 Key public groups:
 - Pages, blogs, categories, menus, search, theme, social wall, event registrations, faqs
 - Event RSVP under `/api/public/event-rsvp` (Yes/Maybe/No replies, capacity, signed change links) and `/api/public/event-rsvp/calendar` (.ics)
-- Donor history under `/api/public/donor-history/*` (email OTP, signed session cookie, donor's own successful donations, receipt re-send)
+- Donor history under `/api/public/donor-history/*` (email OTP, signed session cookie, donor's own successful donations, receipt re-send, `receipt/pdf?orderId=` PDF download, `profile` GET/PUT for My details)
+- Receipt straight after payment: `GET /api/public/donation-receipt?order=` (only with the 30-minute httpOnly `mesco_receipt` cookie the payment callback sets, path-scoped to that route)
+- Footer feedback `POST /api/public/feedback` (saved as a Contact message with source `footer-feedback`)
 - Internship openings for the Careers section under `/api/public/internship-upload/openings`
 - Home gallery under `/api/public/latest-image-gallery` (`?source=featured|latest`)
 - Public form pages at `/forms/<formId>` (published forms only, noindex), shared from Form Builder "Copy link"
@@ -140,7 +145,8 @@ Key admin groups:
 - Media, contacts, users, subscribers, donations, events, event-registrations, volunteers-feedback, fonts
 - Roles and permissions under `/api/admin/rbac/*`
 - Global admin search `GET /api/admin/search?q=` (Ctrl/Cmd + K). Results are filtered per module permission on the server, Authors only see their own blogs/events, and submissions, donations and contacts are never searched. `lib/rbac/catalog.js` maps the `search` segment to no module (like `workflow`), so only sign-in is checked there.
-- Donation receipt email settings under `/api/admin/settings/donation-receipt` (maps to `settings.settings_access`)
+- Donation receipt email settings under `/api/admin/settings/donation-receipt` (maps to `settings.settings_access`; also the PDF receipt footer text), edited on Admin > System > Receipts (`/admin/settings/donation-receipt`), not on the Donations screen
+- Donation receipt per donation: `GET /api/admin/donations/[id]/receipt` (PDF, `submissions.view`) and `PUT` `{ action: "resend" }` (`submissions.edit`; a POST would need `submissions.create`, which the module doesn't have)
 - Alumni under `/api/admin/alumni/*` (members, posts, replies, settings, member export) on `/admin/alumni`, module `alumni`. Members are archived rather than deleted; permanent delete (for erasure requests) only works on archived members and also removes their photo, posts and replies
 - Submission records can't be deleted: the DELETE handlers for donations, contacts, career/internship submissions, event registrations, volunteers feedback, subscribers and form submissions return 405 `SUBMISSION_DELETE_DISABLED`. `submissions.delete` still exists in the catalog because removing it needs a `PERMISSION_CATALOG_VERSION` bump (permissions are a bitmask over catalog order in the session JWT).
 
@@ -194,11 +200,15 @@ NPM scripts:
 - `npm run test:membership-button` -> 7-scenario contract test suite for Admin CMS management and frontend integration of Membership Header Button
 - `npm run test:careers-role` -> 20-scenario offline contract test suite for Careers: the application form lists the Careers cards' current openings plus Other, server-side role validation, and Job/Internship opening types (NEW-03, T3-09, T3-10)
 - `npm run test:internships` -> 14-scenario contract test suite for Internship Upload component and Internship Submissions admin management (including no delete on submissions)
+- `npm run test:page-redirects` -> offline tests for the redirects written when a page changes address (no database)
+- `npm run test:page-editor` -> offline contract tests for hidden blocks, share image validation, publish permission and the page editor buttons
+- `npm run test:receipts` -> offline contract tests for donation receipts: financial-year numbering, the PDF (MESCO's receipt design and logo, page breaks, footer line breaks), the logo inline in the receipt email, the settings screen under System > Receipts, the post-payment download pass, callback single-send and no downgrade, sent status, download scoping
+- `npm run test:donor-profile` -> offline contract tests for donor My details: validation (overseas numbers), newer details win, replaced numbers, session scoping, use in lookup and payment initiate, no stored details or PAN echoed to an unverified donor
 - `npm run test:donor-history` -> donation history (DON-05) contract tests: offline OTP/session/PII checks, plus HTTP scenarios when `npm run dev` is running (set `DONOR_HISTORY_TEST_EMAIL` to also exercise real code and receipt emails)
-- `npm run test:faqs` -> 10-scenario contract test suite for FAQ management, document section 6 requirements, admin sidebar, and shortcode integration
+- `npm run test:faqs` -> 13-scenario contract test suite for FAQ management, document section 6 requirements, admin sidebar, shortcode integration, and FAQ sections loaded on the server (FAQPage data in the first HTML)
 - `npm run test:event-rsvp` -> 19-scenario offline contract test suite for event RSVP (NEW-06): seat rules, closing rules, change links, calendar files and emails
 - `npm run test:alumni` -> 18-scenario offline contract test suite for the alumni portal (T3-14): profile and post rules, private-field whitelists, visibility settings, session keys, emails, permission mapping, the one-time permission grant, and section registration
-- `npm run test:dashboard` -> offline contract tests for the admin dashboard: permission filtering, real links, and no decorative data
+- `npm run test:dashboard` -> offline contract tests for the admin dashboard: permission filtering (including donations, events, alumni, subscribers and the weekly inbox counts), real links, no decorative data, and the shared contact/volunteer rule
 - `npm run test:documentation` -> 10-scenario contract test suite for the Documentation sidebar link, RBAC route access, the in-app documentation hub, 24-module guide coverage, real screen links, and plain writing
 
 ## 7. Standard Workflows
@@ -316,8 +326,13 @@ Guarantees the module provides:
    never keep a stale `pageSlug` or `url` for a page that moved.
 4. **Healed items are re-nested** under the parent they now belong to,
    otherwise the other menu would pull the page back on its next save.
-5. **Every rename writes a `PageSlugRedirect` row**, and the public routes
-   answer with a `permanentRedirect` instead of a 404.
+5. **Every address change writes a `PageSlugRedirect` row**, for the page
+   itself and each moved child, and the public routes answer with a
+   `permanentRedirect` instead of a 404. Redirects that led to the old address
+   are re-pointed at the new one (one hop), and a redirect away from an address
+   that is a page again is removed (`recordRedirects`). Public routes look the
+   page up before any redirect, so a published page always wins over a redirect
+   from its own address.
 6. **`order` is re-indexed per sibling group** after every mutation, so the
    header renders in the order shown in the editor.
 7. **Moves are atomic** — a slug collision aborts the whole batch and the menu
@@ -329,7 +344,8 @@ Guarantees the module provides:
 Verify with:
 
 ```
-npm run test:menu-page-sync   # round-trip tests (creates + removes its own data)
+npm run test:menu-page-sync   # round-trip tests (creates + removes its own data; uses MONGODB_URI, never run it against the live database)
+npm run test:page-redirects   # offline, no database
 npm run audit:menu-links      # read-only report of links that would 404
 npm run fix:menu-links        # re-point menu items at the slug that resolves
 ```
@@ -360,7 +376,7 @@ Core docs:
 Key implementation files:
 - `components/admin/loading/AdminLoading.js` (single source of truth for every admin loader/skeleton; colours come from Admin Settings → Admin Loader via `--admin-loader-color`)
 - `lib/admin/dashboardData.js` (Admin dashboard data, limited on the server to what the signed-in person can open)
-- `components/admin/dashboard/CommonDashboard.js` (Admin dashboard: needs your attention, quick actions, summary tiles, recent changes)
+- `components/admin/dashboard/CommonDashboard.js` (Admin dashboard: quick-action buttons, a key-numbers strip (donations this month (successful only, India time, `completedAt` falling back to `createdAt`), alumni, subscribers, staff), then two columns: needs your attention, latest donations and recent changes on the left; upcoming events with RSVP/registration counts, new in the last 7 days and website content counts on the right; responsive to the dashboard's own width with CSS container queries (so opening or collapsing the sidebar re-lays it out): one column in importance order below 760px, two columns above, key numbers on one row from 900px, capped at 1440px and centred)
 - `middleware.js`
 - `lib/auth.js`
 - `lib/apiAuth.js`
@@ -439,15 +455,16 @@ Key implementation files:
 - `models/Faq.js` (FAQ database schema)
 - `lib/faqDefaults.js` (12 baseline FAQs across 8 categories from document Section 6)
 - `app/api/admin/faqs/` (Admin FAQ management CRUD, seed, and reorder routes)
-- `app/api/public/faqs/` (Public FAQs endpoint with category and search filtering)
+- `app/api/public/faqs/` (Public FAQs endpoint with category and search filtering) + `lib/faqs/publicFaqs.js` (`loadPublicFaqs`, shared with the server render)
 - `app/admin/(authenticated)/faqs/page.js` (Admin FAQs module with category filtering, CRUD, and shortcode copy helper)
-- `components/site/Faqs/Faqs.js` (Public FAQs component with live search, category tabs, accessible accordion, and Schema.org FAQPage JSON-LD)
+- `components/site/Faqs/Faqs.js` (Public FAQs component with live search, category tabs, accessible accordion, and Schema.org FAQPage JSON-LD; takes `initialFaqs` from the server so the questions and the JSON-LD are in the first HTML). FAQ shortcode rules (`isFaqShortcodeValue`, `faqCategoryFromShortcode`) live in `lib/shortcode.js`
 - `scripts/test-faqs-contracts.js` (Automated 10-scenario contract test suite for FAQs and shortcode integration)
 - `lib/documentation/adminGuidesData.js` (Single source of truth for in-app CMS documentation: guide groups, common tasks and all 24 guides. Written for MESCO office staff, checked against the real screens)
 - `components/admin/documentation/DocumentationHub.js` (Documentation page: search, common tasks and guides grouped by topic)
 - `app/admin/(authenticated)/documentation/page.js` (Admin documentation hub route `/admin/documentation`)
 - `scripts/test-documentation-contracts.js` (Automated 10-scenario contract test suite for the Documentation link, RBAC route access, guide coverage, and plain writing)
 - `components/admin/search/AdminGlobalSearch.js` (Ctrl/Cmd + K admin search pop-up in the header) + `components/admin/search/adminSearchScreens.js` (list of admin screens it can find; add new sidebar pages here) + `app/api/admin/search/route.js` (permission-filtered search API)
+- `components/admin/AdminLayoutClient.js` scrolls to the top whenever the admin path changes (not on browser Back/Forward or `#anchors`); without it a long list's scroll carried into the editor opened from it. Editors show `AdminPageSkeleton` while loading, not a fixed overlay
 - `components/admin/forms/useUnsavedChangesGuard.js` (warns before leaving an editor with unsaved changes: reload/close, in-app links and browser Back; use `guard.leave(url)` after a successful create)
 - `components/admin/forms/saveFeedback.js` (`useSaveFeedback`: one consistent error toast + top-of-editor Alert for failed saves, scrolls to and opens the first invalid field)
 - `components/admin/forms/SeoFields.js` + `lib/admin/fieldLimits.js` (meta title/description fields with counters and Google-length warnings; shared field limits)
@@ -459,9 +476,16 @@ Key implementation files:
 - `components/site/shared/PdfDocumentViewer.js` (continuous scroll with lazy page rendering, text layer, search and go-to-page)
 - `lib/careers/openings.js` (Careers cards are the one list of current openings for the careers and internship forms; passed by `ComponentRenderer` as `pageOpenings`) + `app/api/public/internship-upload/openings/route.js`
 - `lib/donations/trustedSchemePrices.js` (Donate Now shows the same built-in scheme prices that `app/api/payment/initiate` charges; prices are read-only in the editor)
-- `models/DonationReceiptSettings.js` + `app/api/admin/settings/donation-receipt/route.js` + `components/admin/donations/ReceiptEmailSettingsModal.js` (admin-edited receipt email text used by `lib/emailTemplates/donationReceipt.js`)
+- `models/DonationReceiptSettings.js` + `app/api/admin/settings/donation-receipt/route.js` + `components/admin/donations/ReceiptSettingsForm.js` on `/admin/settings/donation-receipt` (admin-edited receipt email text used by `lib/emailTemplates/donationReceipt.js`, plus the PDF footer)
+- `lib/donations/receipts.js` (receipt numbering in the calendar year of the donation's completion date, India time, single first send via an atomic claim, send tracking, PDF rendering) + `lib/donations/receiptNumbers.js` + `lib/donations/receiptPdf.js` + `lib/pdf/simplePdf.js` (dependency-free PDF writer, Latin-1 text, JPEG images only) + `lib/donations/receiptToken.js` (post-payment download pass) + `lib/donations/receiptOrg.js` (MESCO name, contact and logo for both the receipt email and the PDF; the logo is the fixed file `public/images/receipt-logo.jpg`, made from `public/images/logo.svg`, so replace it if the logo changes. The email carries it as an inline `cid:` attachment through `lib/mailTransport.js`, since mail apps block remote images, and falls back to a text wordmark) + `lib/donations/paymentMode.js` (payment mode wording for both). Older donations get numbers only from `scripts/backfill-receipt-numbers.js` (dry run by default; run once at release with approval; dates their receipts by the donation and marks them "Not tracked"). A new donation whose numbering failed part-way gets its number on its next download or resend (`ensureReceiptNumber`)
+- `lib/donations/donorProfile.js` (My details rules: validation, profile over latest donation, mobile matching) + `components/donations/DonorDetailsForm.js`
+- `lib/events/publicEventsQuery.js` (public event list query shared by `/api/events` and server rendering; `PUBLIC_EVENT_EXCLUDE` keeps Author drafts, review notes and staff emails off the public site) + `lib/events/applications.js` (student event application deadline rules; the admin picker means India time wherever the admin is, and the date text uses fixed month names from `lib/events/months.js`) + `lib/events/sliderQuery.js` (the Save the date query shared by the slider and the server render)
+- `lib/serverBlockData.js` (`attachServerBlockData`: shortcode targets, Save the date events, testimonial shortcodes and FAQ sections loaded on the server so those sections, and the FAQPage data Google reads, are in the first paint)
+- `lib/visibleBlocks.js` (`withoutHiddenBlocks`: drop blocks hidden with "Hide from page" before rendering, search or indexing) + `lib/pageMeta.js` (share image validation, publish-state change check) + `components/admin/pages/pageEditorBar.js` (status pill, unsaved-changes text, Ctrl+S)
+- `lib/admin/pagesList.js` (Pages list helpers: section, address, header-menu order following Appearance > Header via `GET /api/admin/menus?withHeader=1`, filter and sort) + `app/api/admin/pages/[id]/duplicate/route.js` (draft copy at `<slug>-copy`, never added to a menu). The admin pages GET allows `limit` up to 500
+- `components/appearance/FooterFeedback.js` (footer Feedback link and form; switch and label in Appearance > Footer)
 - `app/(site)/forms/[formId]/page.js` (shareable public page for one published form)
-- `components/common/InlineStyle.js` (use for any `<style>` with CSS text: `<style>{css}</style>` escapes `>`/`&`/quotes on the server only and breaks hydration on every page that renders it)
+- `components/common/InlineStyle.js` (use for any `<style>` with CSS text, as `<InlineStyle cssText={...} />`: `<style>{css}</style>` escapes `>`/`&`/quotes on the server only and breaks hydration on every page that renders it. Never name the prop `css`: the styled-components compiler in `next.config.js` rewrites any JSX `css` prop and the style renders empty) + `components/admin/useHydrated.js` (`forceRender={hydrated}` for antd Modals that keep a form mounted while closed; a plain `forceRender` fails hydration)
 - `middleware.js` `PERMANENT_PUBLIC_REDIRECTS` (the Page Builder templates `/blogs`, `/blog-details`, `/event-list`, `/event-deatils` redirect to `/blog` and `/events`; the real routes load them by page ID). Blog/event detail routes pass `propOverrides` and `pageTitle` to `PageBuilderPage` so the post/event title is the only `<h1>` and ends the breadcrumb
 
 ---

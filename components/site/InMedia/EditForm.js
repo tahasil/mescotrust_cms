@@ -57,6 +57,9 @@ function normalizeItem(it) {
     imageMobile: mobileImage,
     image: desktopImage,
     source: it?.source != null ? String(it.source).trim() : "",
+    // In the News (BRD 5g): a short summary and a link to the full article.
+    description: it?.description != null ? String(it.description).trim().slice(0, 300) : "",
+    articleUrl: it?.articleUrl != null ? String(it.articleUrl).trim() : "",
   };
 }
 
@@ -236,6 +239,34 @@ function InMediaEditForm({ source, initialData: initialDataProp, onSaveToPage, o
                         <Col span={12}>
                           <Form.Item {...restField} name={[name, "source"]} label="Source">
                             <Input placeholder="e.g. Mumbai Mirror" size="large" />
+                          </Form.Item>
+                        </Col>
+                        <Col span={24}>
+                          <Form.Item
+                            {...restField}
+                            name={[name, "description"]}
+                            label="Short description"
+                            extra="One or two sentences shown under the headline."
+                          >
+                            <Input.TextArea rows={2} maxLength={300} showCount placeholder="What the article says about MESCO" />
+                          </Form.Item>
+                        </Col>
+                        <Col span={24}>
+                          <Form.Item
+                            {...restField}
+                            name={[name, "articleUrl"]}
+                            label="Link to the article"
+                            extra="Adds a Read the article link that opens the news site in a new tab."
+                            rules={[
+                              {
+                                validator: (_, value) =>
+                                  !value || /^https?:\/\/[^\s]+$/i.test(String(value).trim())
+                                    ? Promise.resolve()
+                                    : Promise.reject(new Error("Use a full web address starting with https://")),
+                              },
+                            ]}
+                          >
+                            <Input placeholder="https://www.newspaper.com/article" size="large" />
                           </Form.Item>
                         </Col>
                         <Col span={24}>

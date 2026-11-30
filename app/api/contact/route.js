@@ -14,9 +14,9 @@ export async function POST(req) {
 
   try {
     const body = await req.json();
-    const name = (body.name || "").trim();
-    const email = (body.email || "").trim();
-    const message = (body.message || "").trim();
+    const name = String(body?.name ?? "").trim();
+    const email = String(body?.email ?? "").trim();
+    const message = String(body?.message ?? "").trim();
 
     if (!name || !email || !message) {
       return NextResponse.json({ error: "Name, email, and message are required" }, { status: 400 });
@@ -26,10 +26,13 @@ export async function POST(req) {
     }
 
     await connectDB();
+    // Plain short strings only: the source decides which admin list the
+    // message lands in (lib/contacts/submissionType.js).
+    const text = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : "");
     const submission = await ContactSubmission.create({
       payload: { name, email, message },
-      page: body.page || "",
-      source: body.source || "",
+      page: text(body.page, 300),
+      source: text(body.source, 60),
     });
 
     try {

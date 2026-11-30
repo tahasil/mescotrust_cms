@@ -332,6 +332,8 @@ function VolunteerSubmitButton({
           src={iconUrl}
           alt={iconAlt || "Submit icon"}
           className="volunteer-submit-icon"
+          loading="lazy"
+          decoding="async"
           style={{ width: `${iconSize}px`, height: `${iconSize}px` }}
         />
       ) : null}

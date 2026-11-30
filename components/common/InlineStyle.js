@@ -8,8 +8,13 @@
  *
  * `<` is written as the CSS escape `\3c ` so a value interpolated into the
  * CSS (an admin colour, say) can never close the style tag.
+ *
+ * The prop is `cssText`, never `css`: next.config.js enables the
+ * styled-components compiler, which turns any JSX `css` prop into a scoped
+ * styled component. The CSS then lands under a generated class nothing uses
+ * and this <style> renders empty (that broke the whole admin layout).
  */
-export default function InlineStyle({ css }) {
-  const html = String(css || "").replace(/</g, "\\3c ");
+export default function InlineStyle({ cssText }) {
+  const html = String(cssText || "").replace(/</g, "\\3c ");
   return <style dangerouslySetInnerHTML={{ __html: html }} />;
 }

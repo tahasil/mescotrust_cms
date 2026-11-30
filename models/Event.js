@@ -19,6 +19,9 @@ const eventSchema = new mongoose.Schema(
     rsvpEnabled: { type: Boolean, default: false },
     rsvpCapacity: { type: Number, default: null, min: 1 },
     rsvpClosesAt: { type: Date, default: null },
+    // Student events (BRD "Latest Event Page"): the Register / Apply link stays
+    // on the event page until this moment instead of only while it runs.
+    applicationDeadline: { type: Date, default: null },
     tags: [{ type: String, trim: true }],
     status: {
       type: String,

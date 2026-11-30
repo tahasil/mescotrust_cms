@@ -4,7 +4,8 @@ const contactSubmissionSchema = new mongoose.Schema(
   {
     payload: {
       name: { type: String, required: true, trim: true },
-      email: { type: String, required: true, trim: true },
+      // Optional only for footer feedback; the contact routes still require it.
+      email: { type: String, default: "", trim: true },
       phone: { type: String, default: "", trim: true },
       subject: { type: String, default: "", trim: true },
       message: { type: String, required: true, trim: true },

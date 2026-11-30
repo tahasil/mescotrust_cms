@@ -11,16 +11,32 @@ import { useRouter } from "next/navigation";
 import { Button, Empty, Input, Modal, Spin, Tag, Tooltip, Typography } from "antd";
 import {
   ArrowRightOutlined,
+  CalendarOutlined,
   ClockCircleOutlined,
   CloseOutlined,
+  EditOutlined,
+  ExportOutlined,
+  FileAddOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
 import { clearStoredAdminFilters } from "@/lib/adminSearchState";
+import { getPermissionForAdminPage } from "@/lib/rbac/catalog";
+import { hasPermissionKey } from "@/lib/rbac/permissionUtils";
 
 const RECENT_STORAGE_KEY = "mesco-admin-global-search-recent";
 const RECENT_LIMIT = 6;
 const DEBOUNCE_MS = 250;
 const MAX_QUERY_LENGTH = 80;
+
+// Shown before anything is typed. Each one is checked with the same rule the
+// admin layout uses before opening the screen, so nobody sees an action their
+// role can't open. "View the website" needs no permission.
+const COMMON_ACTIONS = [
+  { key: "new-page", label: "Add a new page", href: "/admin/pages/new", Icon: FileAddOutlined },
+  { key: "new-post", label: "Add a blog post", href: "/admin/blogs/new", Icon: EditOutlined },
+  { key: "new-event", label: "Add an event", href: "/admin/events/new", Icon: CalendarOutlined },
+  { key: "view-site", label: "View the website", href: "/", external: true, Icon: ExportOutlined },
+];
 
 const STATUS_COLORS = {
   published: "green",
@@ -73,7 +89,12 @@ function statusLabel(status) {
   return String(status || "").replace(/_/g, " ");
 }
 
-export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0,0,0,0.65)", borderColor = "rgba(0,0,0,0.12)" }) {
+export default function AdminGlobalSearch({
+  compact = false,
+  textColor = "rgba(0,0,0,0.65)",
+  borderColor = "rgba(0,0,0,0.12)",
+  permissionKeys = [],
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -87,6 +108,16 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
   const listRef = useRef(null);
 
   const trimmedQuery = query.trim();
+
+  const actions = useMemo(
+    () =>
+      COMMON_ACTIONS.filter((action) => {
+        if (action.external) return true;
+        const required = getPermissionForAdminPage(action.href);
+        return !required || hasPermissionKey(permissionKeys, required);
+      }),
+    [permissionKeys],
+  );
 
   useEffect(() => {
     setIsMac(isMacPlatform());
@@ -158,7 +189,16 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
   // One flat list drives keyboard navigation across groups.
   const selectable = useMemo(() => {
     if (!trimmedQuery) {
-      return recent.map((text) => ({ kind: "recent", key: `recent:${text}`, text }));
+      return [
+        ...actions.map((action) => ({
+          kind: "action",
+          key: `action:${action.key}`,
+          action,
+          href: action.href,
+          external: Boolean(action.external),
+        })),
+        ...recent.map((text) => ({ kind: "recent", key: `recent:${text}`, text })),
+      ];
     }
     const rows = [];
     for (const group of results.groups) {
@@ -170,7 +210,7 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
       }
     }
     return rows;
-  }, [trimmedQuery, recent, results.groups]);
+  }, [trimmedQuery, actions, recent, results.groups]);
 
   useEffect(() => {
     if (activeIndex >= selectable.length) setActiveIndex(selectable.length > 0 ? selectable.length - 1 : 0);
@@ -223,6 +263,11 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
         inputRef.current?.focus?.();
         return;
       }
+      if (row.external) {
+        window.open(row.href, "_blank", "noopener,noreferrer");
+        setOpen(false);
+        return;
+      }
       goTo(row.href);
     },
     [goTo],
@@ -269,6 +314,20 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
         if (!active) setActiveIndex(index);
       },
     };
+    if (row.external) {
+      return (
+        <a
+          key={row.key}
+          {...common}
+          href={row.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setOpen(false)}
+        >
+          {content}
+        </a>
+      );
+    }
     if (row.href) {
       return (
         <Link key={row.key} {...common} href={row.href} prefetch={false} onClick={(event) => onResultClick(event, row)}>
@@ -285,43 +344,68 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
 
   let body;
   if (!trimmedQuery) {
-    body =
-      recent.length > 0 ? (
-        <div className="admin-gsearch-group">
-          <div className="admin-gsearch-group-head">
-            <span>Recent searches</span>
-            <Typography.Link onClick={clearRecent} style={{ fontSize: 12 }}>
-              Clear
-            </Typography.Link>
+    const actionRows = selectable.filter((row) => row.kind === "action");
+    const recentRows = selectable.filter((row) => row.kind === "recent");
+    body = (
+      <>
+        {actionRows.length > 0 ? (
+          <div className="admin-gsearch-group" role="group" aria-label="Common actions">
+            <div className="admin-gsearch-group-head">
+              <span>Common actions</span>
+            </div>
+            {actionRows.map((row) => {
+              const { Icon } = row.action;
+              return renderRow(
+                row,
+                <>
+                  <Icon className="admin-gsearch-icon" />
+                  <span className="admin-gsearch-title">{row.action.label}</span>
+                  {row.external ? <span className="admin-gsearch-subtitle">Opens in a new tab</span> : null}
+                  <ArrowRightOutlined className="admin-gsearch-enter" />
+                </>,
+              );
+            })}
           </div>
-          {selectable.map((row) =>
-            renderRow(
-              row,
-              <>
-                <ClockCircleOutlined className="admin-gsearch-icon" />
-                <span className="admin-gsearch-title">{row.text}</span>
-                <Tooltip title="Remove from recent searches">
-                  <Button
-                    type="text"
-                    size="small"
-                    aria-label={`Remove ${row.text} from recent searches`}
-                    icon={<CloseOutlined style={{ fontSize: 11 }} />}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      removeRecent(row.text);
-                    }}
-                  />
-                </Tooltip>
-              </>,
-            ),
-          )}
-        </div>
-      ) : (
-        <div className="admin-gsearch-hint">
-          Search admin screens, pages, blogs, events, forms, menus, FAQs, team, testimonials, galleries and media.
-          You only see what your role can open.
-        </div>
-      );
+        ) : null}
+        {recentRows.length > 0 ? (
+          <div className="admin-gsearch-group" role="group" aria-label="Recent searches">
+            <div className="admin-gsearch-group-head">
+              <span>Recent searches</span>
+              <Typography.Link onClick={clearRecent} style={{ fontSize: 12 }}>
+                Clear
+              </Typography.Link>
+            </div>
+            {recentRows.map((row) =>
+              renderRow(
+                row,
+                <>
+                  <ClockCircleOutlined className="admin-gsearch-icon" />
+                  <span className="admin-gsearch-title">{row.text}</span>
+                  <Tooltip title="Remove from recent searches">
+                    <Button
+                      type="text"
+                      size="small"
+                      aria-label={`Remove ${row.text} from recent searches`}
+                      icon={<CloseOutlined style={{ fontSize: 11 }} />}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        event.preventDefault();
+                        removeRecent(row.text);
+                      }}
+                    />
+                  </Tooltip>
+                </>,
+              ),
+            )}
+          </div>
+        ) : (
+          <div className="admin-gsearch-hint">
+            Search admin screens, pages, blogs, events, forms, menus, FAQs, team, testimonials, galleries and media.
+            You only see what your role can open.
+          </div>
+        )}
+      </>
+    );
   } else if (!hasResults && (loading || showingStale)) {
     body = (
       <div className="admin-gsearch-state">
@@ -392,7 +476,7 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
 
   return (
     <>
-      <InlineStyle css={`
+      <InlineStyle cssText={`
         .admin-gsearch-trigger {
           display: inline-flex;
           align-items: center;
@@ -551,7 +635,7 @@ export default function AdminGlobalSearch({ compact = false, textColor = "rgba(0
             size="large"
             allowClear
             prefix={loading ? <Spin size="small" /> : <SearchOutlined style={{ color: "rgba(0,0,0,0.35)" }} />}
-            placeholder="Search screens, pages, blogs, events, forms, menus…"
+            placeholder="Type a page name, menu item or action…"
             value={query}
             maxLength={MAX_QUERY_LENGTH}
             onChange={(event) => setQuery(event.target.value)}

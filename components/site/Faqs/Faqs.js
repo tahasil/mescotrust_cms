@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 import { PlusOutlined, SearchOutlined, CloseCircleOutlined } from "@ant-design/icons";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/styles/Theme";
 import SafeHtml from "@/components/cms/SafeHtml";
 import { serializeJsonLd } from "@/lib/security/jsonLd";
+import { cleanHtmlText } from "@/lib/faqSchema";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import {
   getTitleAlign,
@@ -431,15 +432,28 @@ export default function Faqs(props) {
   const showSearchBar = props?.faqsShowSearch !== false;
   const showCategoryTabs = !lockedCategory && props?.faqsShowTabs !== false;
 
-  const [items, setItems] = useState(props?.initialFaqs || []);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(!props?.initialFaqs?.length);
+  // Loaded on the server (lib/serverBlockData.js) when possible, so the
+  // questions and their FAQPage data are in the first HTML Google reads.
+  const hasInitialFaqs = Array.isArray(props?.initialFaqs);
+  const [items, setItems] = useState(hasInitialFaqs ? props.initialFaqs : []);
+  const [categories, setCategories] = useState(
+    Array.isArray(props?.initialFaqCategories) ? props.initialFaqCategories : [],
+  );
+  const [loading, setLoading] = useState(!hasInitialFaqs);
   const [selectedCategory, setSelectedCategory] = useState(lockedCategory || "all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [openIds, setOpenIds] = useState(new Set());
+  // The first question starts open, as after a browser fetch.
+  const [openIds, setOpenIds] = useState(() =>
+    hasInitialFaqs && props.initialFaqs[0]?._id ? new Set([props.initialFaqs[0]._id]) : new Set(),
+  );
+  const skipFirstFetch = useRef(hasInitialFaqs);
 
-  // Fetch published FAQs
+  // Fetch published FAQs (skipped once when the server already sent them)
   useEffect(() => {
+    if (skipFirstFetch.current) {
+      skipFirstFetch.current = false;
+      return undefined;
+    }
     let cancelled = false;
     const fetchUrl = lockedCategory
       ? `/api/public/faqs?category=${encodeURIComponent(lockedCategory)}`
@@ -523,10 +537,11 @@ export default function Faqs(props) {
       "@type": "FAQPage",
       mainEntity: filteredFaqs.map((faq) => ({
         "@type": "Question",
-        name: faq.question,
+        name: cleanHtmlText(faq.question || ""),
         acceptedAnswer: {
           "@type": "Answer",
-          text: (faq.answer || "").replace(/<[^>]+>/g, " ").trim(),
+          // Same plain text as the Accordion FAQ data: no tags, no HTML codes.
+          text: cleanHtmlText(faq.answer || ""),
         },
       })),
     };

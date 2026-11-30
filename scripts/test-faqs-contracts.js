@@ -156,8 +156,8 @@ function runTests() {
       "Must define isFaqShortcodeValue helper"
     );
     assert(
-      content.includes("parseFaqCategoryFromShortcode"),
-      "Must define parseFaqCategoryFromShortcode helper"
+      content.includes("faqCategoryFromShortcode"),
+      "Must use the shared faqCategoryFromShortcode helper (lib/shortcode.js)"
     );
     assert(
       content.includes("<PublicSiteComponents.Faqs") && content.includes("categoryFilter={cat}"),
@@ -280,10 +280,13 @@ function runTests() {
     );
 
     const publicContent = fs.readFileSync(publicRoute, "utf-8");
+    const loaderContent = fs.readFileSync(path.join(__dirname, "../lib/faqs/publicFaqs.js"), "utf-8");
+    assert(publicContent.includes("loadPublicFaqs("), "Public route must use the shared FAQ loader");
     assert(
-      publicContent.includes('status: "published"'),
-      "Public route must only return published FAQs"
+      loaderContent.includes('status: "published"'),
+      "Public FAQs must only include published FAQs"
     );
+    assert(loaderContent.includes("escapeRegex(cleanCategory)"), "The category filter must be escaped");
   });
 
   // Scenario 10: Admin FAQs UI Page Features
@@ -416,6 +419,21 @@ function runTests() {
     assert(faqEditContent.includes("faqsActiveQuestionTextColorKey"), "Faqs EditForm must handle faqsActiveQuestionTextColorKey");
     assert(faqEditContent.includes("faqsActiveIconBgColorKey"), "Faqs EditForm must handle faqsActiveIconBgColorKey");
     assert(faqEditContent.includes("faqsActiveIconTextColorKey"), "Faqs EditForm must handle faqsActiveIconTextColorKey");
+  });
+
+  // Scenario 13: FAQ questions and their FAQPage data are in the first HTML
+  test("Scenario 13: FAQ sections are loaded on the server, so Google gets the FAQPage data", () => {
+    const serverData = fs.readFileSync(path.join(__dirname, "../lib/serverBlockData.js"), "utf-8");
+    assert(serverData.includes("loadPublicFaqs({ category })"), "FAQ sections must be preloaded on the server");
+    assert(serverData.includes("initialFaqs, initialFaqCategories: categories"), "Preloaded FAQs must reach the section");
+    assert(serverData.includes("isFaqShortcodeValue(key)"), "FAQ shortcodes ([shortcode=\"faqs\"]) must be preloaded too");
+    const faqs = fs.readFileSync(path.join(__dirname, "../components/site/Faqs/Faqs.js"), "utf-8");
+    assert(faqs.includes("const skipFirstFetch = useRef(hasInitialFaqs);"), "No second fetch when the server sent the FAQs");
+    assert(faqs.includes('"@type": "FAQPage"'), "The Faqs section must output FAQPage data");
+    const shortcodeLib = fs.readFileSync(path.join(__dirname, "../lib/shortcode.js"), "utf-8");
+    assert(shortcodeLib.includes("export function isFaqShortcodeValue"), "One FAQ shortcode rule for server and browser");
+    const shortcodeComponent = fs.readFileSync(path.join(__dirname, "../components/site/ShortCode/ShortCode.js"), "utf-8");
+    assert(!shortcodeComponent.includes("function isFaqShortcodeValue"), "ShortCode must use the shared rule");
   });
 
   console.log("\n-------------------------------------------------");

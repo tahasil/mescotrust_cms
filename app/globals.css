@@ -1600,3 +1600,19 @@ div:has(> .fable-section.fable-scheme) {
 /* A blog sidebar card whose widget rendered nothing (e.g. Recent Posts on the
    only post) would show as an empty white box. */
 .blog-sidebar-card:empty { display: none; }
+
+/* Student events: "Apply by 12 Dec" on event cards while applications are open. */
+.event-apply-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 6px 0 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--theme-primary, #c0392b) 12%, transparent);
+  color: var(--theme-primary, #c0392b);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: .02em;
+}
+

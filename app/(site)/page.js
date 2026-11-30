@@ -4,7 +4,8 @@ import Page from "@/models/Page";
 import Component from "@/models/Component";
 import ComponentRenderer from "@/components/cms/ComponentRenderer";
 import { getPageSeoMetadata } from "@/lib/seo";
-import { attachShortcodeModuleProps } from "@/lib/shortcodeServerProps";
+import { attachServerBlockData } from "@/lib/serverBlockData";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ async function HomeContent() {
   }
 
   if (page) {
-    const layoutBlocks = page.layout || [];
+    const layoutBlocks = withoutHiddenBlocks(page.layout);
     const baseComponents = [...new Set(layoutBlocks.map((b) => b.baseComponent || (typeof b.componentId === "object" && b.componentId?.baseComponent) || (typeof b.componentId === "string" ? b.componentId : null) || "Paragraph"))].filter(Boolean);
     const componentDocs = await Component.find({ baseComponent: { $in: baseComponents } }).lean();
     const defaultPropsByBase = {};
@@ -48,7 +49,7 @@ async function HomeContent() {
       const mergedProps = { ...defaultProps, ...(block.props || {}) };
       return { ...block, baseComponent: base, props: mergedProps };
     });
-    const layoutWithShortcodeProps = await attachShortcodeModuleProps(layout);
+    const layoutWithShortcodeProps = await attachServerBlockData(layout);
     return <ComponentRenderer layout={layoutWithShortcodeProps} />;
   }
 

@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import CareerSubmission from "@/models/CareerSubmission";
 import Page from "@/models/Page";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
 import { getBlockName, getPageOpeningContext, isRoleAllowed, resolveFormRoles } from "@/lib/careers/openings";
 
@@ -208,8 +209,10 @@ export async function POST(req) {
           const cleanSlug = page.split(/[?#]/)[0].replace(/^\/+|\/+$/g, "").toLowerCase() || "home";
           const pageDoc = await Page.findOne({ slug: cleanSlug }, { layout: 1 }).lean();
           if (Array.isArray(pageDoc?.layout)) {
+            // getPageOpeningContext already leaves out hidden blocks; a hidden
+            // form section's saved roles don't count either.
             const context = getPageOpeningContext(pageDoc.layout);
-            const uploadBlock = pageDoc.layout.find((b) => getBlockName(b) === "CareersUpload");
+            const uploadBlock = withoutHiddenBlocks(pageDoc.layout).find((b) => getBlockName(b) === "CareersUpload");
             if (context.hasCareersSection || uploadBlock) {
               allowed = resolveFormRoles(context, "job", uploadBlock?.props?.careersUploadPositions);
             }

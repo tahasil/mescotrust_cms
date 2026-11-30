@@ -90,10 +90,15 @@ export default function LeaveusamessageModal(props = {}) {
   const handleSubmit = async (values) => {
     setSubmitting(true);
     try {
-      const res = await fetch("/api/public/contact", {
+      // /api/public/contact never existed, so every message failed (29 Nov check).
+      const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          ...values,
+          page: typeof window !== "undefined" ? window.location.pathname : "",
+          source: "leave-us-a-message",
+        }),
       });
       if (res.ok) {
         message.success("Thank you! Your message has been sent.");

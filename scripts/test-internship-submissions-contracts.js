@@ -188,11 +188,11 @@ test("9. Admin Internship Submissions page provides table, filters, quick status
 });
 
 /* ── Scenario 10: Admin Navigation & RBAC ── */
-test("10. AdminLayout and RBAC catalog include Internship Submissions", () => {
+test("10. AdminLayout and RBAC catalog include Internship applications", () => {
   const layoutSource = readFile("components/admin/AdminLayoutClient.js");
   assert.match(layoutSource, /key:\s*\"\/admin\/internship-submissions\"/);
   assert.match(layoutSource, /href=\"\/admin\/internship-submissions\"/);
-  assert.match(layoutSource, /Internship Submissions/);
+  assert.match(layoutSource, /Internship applications/);
 
   const catalogSource = readFile("lib/rbac/catalog.js");
   assert.match(catalogSource, /"internship-submissions":\s*"submissions"/);

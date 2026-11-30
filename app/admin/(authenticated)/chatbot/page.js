@@ -35,6 +35,7 @@ import RichTextEditor from "@/components/admin/RichTextEditor";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { isAdmin as hasAdminRole } from "@/lib/rbac/clientPermissions";
 import { LIST_HEADER_STYLE } from "@/lib/titleAndColorsConfig";
+import useHydrated from "@/components/admin/useHydrated";
 
 function reorderArray(list, fromIndex, toIndex) {
   const next = [...list];
@@ -160,6 +161,8 @@ export default function AdminChatbotPage() {
   const [isAdminRole, setIsAdminRole] = useState(true);
   const [answerEditorValue, setAnswerEditorValue] = useState("");
   const [faqForm] = Form.useForm();
+  // Mount the hidden settings form only once the page is live (see useHydrated).
+  const hydrated = useHydrated();
   const [settingsForm] = Form.useForm();
   const hasAutoSelectedInitialNode = useRef(false);
 
@@ -859,7 +862,7 @@ export default function AdminChatbotPage() {
         open={settingsOpen}
         onCancel={() => setSettingsOpen(false)}
         destroyOnClose={false}
-        forceRender
+        forceRender={hydrated}
         width={720}
         style={{ top: 24 }}
         styles={{

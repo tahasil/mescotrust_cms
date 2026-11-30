@@ -50,7 +50,7 @@ export async function PUT(req) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  for (const field of ["subject", "openingText", "closingText"]) {
+  for (const field of ["subject", "openingText", "closingText", "receiptFooterText"]) {
     const value = body?.[field];
     if (value != null && typeof value !== "string") {
       return NextResponse.json({ error: `${field} must be text` }, { status: 400 });

@@ -124,7 +124,7 @@ export default function RichTextEditor({
 
   return (
     <div ref={wrapperRef} style={{ marginBottom: 16 }}>
-      <InlineStyle css={`
+      <InlineStyle cssText={`
         .${className} {
           min-height: ${minHeight}px;
         }

@@ -7,6 +7,8 @@ import ThemeConfig from "@/models/ThemeConfig";
 import { encrypt } from "@/lib/ccavenue";
 import * as razorpay from "@/lib/razorpay";
 import { isValidPan, isValidPincode } from "@/lib/formValidation";
+import DonorProfile from "@/models/DonorProfile";
+import { mobileStillValid, overlayProfile } from "@/lib/donations/donorProfile";
 import {
   CCAVENUE,
   RAZORPAY,
@@ -258,6 +260,9 @@ export async function POST(req) {
           };
 
     let normalizedDonor = null;
+    // False only for a returning donor who hasn't proved the email code: their
+    // details come from the database, so none of them go back to the browser.
+    let donorDetailsTyped = true;
 
     if (donorType === "existing") {
       const linkedId = lookupMeta.matchedSubmissionId;
@@ -278,11 +283,12 @@ export async function POST(req) {
 
       const lookupQuery = lookupMeta.query.toLowerCase();
       const linkedEmail = toSafeString(linkedDonation?.donor?.email).toLowerCase();
-      const lookupMobile = toDigits(lookupMeta.query).slice(-10);
-      const linkedMobile = toDigits(linkedDonation?.donor?.mobile).slice(-10);
+      // Details the donor saved in My details (donor profile), if any.
+      const savedProfile = linkedEmail ? await DonorProfile.findOne({ email: linkedEmail }).lean() : null;
+      const donatedAt = linkedDonation?.completedAt || linkedDonation?.createdAt;
 
       const emailMatches = Boolean(lookupQuery && lookupQuery === linkedEmail);
-      const mobileMatches = Boolean(lookupMobile && lookupMobile === linkedMobile);
+      const mobileMatches = mobileStillValid(lookupMeta.query, linkedDonation?.donor?.mobile, savedProfile, donatedAt);
       const linkMatches = lookupMeta.method === "email" ? emailMatches : mobileMatches;
 
       if (!linkedDonation || !lookupMeta.matched || (!linkMatches && !emailMatches && !mobileMatches)) {
@@ -335,7 +341,9 @@ export async function POST(req) {
           pincode: toSafeString(donor?.pincode),
         };
       } else {
-        const linkedProfile = linkedDonation?.donor || {};
+        donorDetailsTyped = false;
+        // Saved details over the linked donation's; email and PAN stay as donated.
+        const linkedProfile = overlayProfile(linkedDonation?.donor || {}, savedProfile, donatedAt);
         const normEmail = toSafeString(linkedProfile.email, 254).toLowerCase();
         const normMobile = toDigits(linkedProfile.mobile);
         const normName = toSafeString(linkedProfile.name);
@@ -524,12 +532,17 @@ export async function POST(req) {
         callbackUrl: `${siteUrl}/api/payment/razorpay/callback`,
         name: toSafeString(theme?.siteTitle, 100) || "Donation",
         description: toSafeString(purpose, 200) || "Donation",
-        prefill: {
-          name: normalizedDonor.name,
-          email: normalizedDonor.email,
-          contact: normalizedDonor.mobile,
-        },
-        notes: razorpayOrder.notes || {},
+        // Only details the visitor typed themselves (or proved with the email
+        // code) are prefilled; an unverified returning donor's stored details
+        // never reach the browser. The PAN never does.
+        prefill: donorDetailsTyped
+          ? {
+              name: normalizedDonor.name,
+              email: normalizedDonor.email,
+              contact: normalizedDonor.mobile,
+            }
+          : {},
+        notes: { orderId },
       });
     }
 

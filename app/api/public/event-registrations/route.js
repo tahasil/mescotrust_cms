@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import EventRegistration from "@/models/EventRegistration";
+import Event from "@/models/Event";
+import { applicationsClosed } from "@/lib/events/applications";
 import ThemeConfig from "@/models/ThemeConfig";
 import { sendEventRegistrationAck } from "@/lib/email";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
@@ -48,6 +50,31 @@ export async function POST(req) {
     }
 
     await connectDB();
+
+    // Student events: once the application deadline passes, the form is
+    // refused here too, not only hidden on the event page.
+    // The form gets eventId/eventSlug from its link, so this only covers
+    // registrations made through the site's own form; an external
+    // registration link isn't controlled by the site.
+    // The event is found by its id, else its slug, else its exact title (the
+    // newest one), so a made-up id doesn't skip the check.
+    const lookups = [
+      /^[a-f0-9]{24}$/i.test(eventId) ? { _id: eventId } : null,
+      eventSlug ? { slug: eventSlug } : null,
+      { title: eventTitle },
+    ].filter(Boolean);
+    let event = null;
+    for (const lookup of lookups) {
+      event = await Event.findOne({ ...lookup, status: "published" })
+        .sort({ startDate: -1, createdAt: -1 })
+        .select("applicationDeadline rsvpEnabled")
+        .lean();
+      if (event) break;
+    }
+    if (event && applicationsClosed(event)) {
+      return NextResponse.json({ error: "Applications for this event have closed." }, { status: 400 });
+    }
+
     const registration = await EventRegistration.create({
       eventTitle,
       eventDate,

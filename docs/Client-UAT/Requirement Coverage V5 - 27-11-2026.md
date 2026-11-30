@@ -10,6 +10,16 @@ shift and the rest, see the UAT3 sheet rows OWN-03 to OWN-12) don't close any
 requirement below on their own, but search (CMS-7) and responsiveness are in
 better shape.
 
+## Update 30 Nov 2026
+
+Gaps 2, 4, 5, 6, 8, 9, 12 (phase 1), 14 and 15 below are built and checked on
+a local copy (plan and review notes: `docs/BRD_GAPS_PLAN_29-11-2026.md`). Not
+committed or deployed yet. Before release: run
+`scripts/backfill-receipt-numbers.js` once (dry run first) so older donations
+get receipt numbers in date order, and MESCO to supply the PDF receipt footer
+(registration / 80G wording). Still open: 1, 3, 7, 10, 11, 13 and the admin
+phase 2 (three-column editor, undo/redo, device preview).
+
 ## Gaps that need building (code)
 
 | # | Ref | Requirement | What exists today | Gap | Size |

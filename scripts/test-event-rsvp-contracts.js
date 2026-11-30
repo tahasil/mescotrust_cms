@@ -212,7 +212,7 @@ test("14. RSVP settings survive the Author revision workflow", () => {
   assert.match(put, /\.\.\.cleanRsvp,/, "pending revision keeps RSVP settings");
 
   const workflow = source("app/api/admin/events/[id]/workflow/route.js");
-  for (const field of ["rsvpEnabled", "rsvpCapacity", "rsvpClosesAt"]) {
+  for (const field of ["rsvpEnabled", "rsvpCapacity", "rsvpClosesAt", "applicationDeadline"]) {
     const copies = workflow.split(`doc.${field} = revData.${field}`).length - 1;
     assert.strictEqual(copies, 2, `${field} must copy in both publish paths`);
   }
@@ -241,4 +241,66 @@ test("15. Admin totals come from the server, and RSVP stays out of browser bundl
 
   assert.ok(!source("lib/events/rsvp.js").includes('from "crypto"'));
   assert.ok(!source("components/events/EventRsvp.js").includes("rsvpToken"));
+});
+
+const {
+  applicationsClosed,
+  formatApplicationDeadline,
+  getApplicationState,
+} = require("../lib/events/applications.js");
+
+test("16. Student events: applications are open until the deadline, before or during the event", () => {
+  const deadline = hoursFromNow(48);
+  assert.deepStrictEqual(getApplicationState({}, NOW), { hasDeadline: false, open: false, deadline: null });
+  assert.strictEqual(getApplicationState({ applicationDeadline: deadline }, NOW).open, true);
+  assert.strictEqual(getApplicationState({ applicationDeadline: deadline.toISOString() }, NOW).open, true);
+  assert.strictEqual(getApplicationState({ applicationDeadline: hoursFromNow(-1) }, NOW).open, false);
+  assert.strictEqual(applicationsClosed({ applicationDeadline: hoursFromNow(-1) }, NOW), true);
+  assert.strictEqual(applicationsClosed({ applicationDeadline: deadline }, NOW), false);
+  assert.strictEqual(applicationsClosed({}, NOW), false, "no deadline never blocks");
+  // RSVP has its own closing date; the deadline is ignored while RSVP is on.
+  assert.strictEqual(getApplicationState({ rsvpEnabled: true, applicationDeadline: hoursFromNow(-1) }, NOW).hasDeadline, false);
+  assert.strictEqual(applicationsClosed({ rsvpEnabled: true, applicationDeadline: hoursFromNow(-1) }, NOW), false);
+});
+
+test("17. Deadlines print in India time, without the time when it's the end of the day", () => {
+  assert.strictEqual(formatApplicationDeadline("2026-12-12T18:29:00.000Z"), "12 Dec 2026"); // 23:59 IST
+  assert.strictEqual(formatApplicationDeadline("2026-12-12T11:30:00.000Z"), "12 Dec 2026, 5:00 pm");
+  assert.strictEqual(formatApplicationDeadline("2026-12-12T11:30:00.000Z", { short: true }), "12 Dec");
+  assert.strictEqual(formatApplicationDeadline(null), "");
+  assert.strictEqual(formatApplicationDeadline("not a date"), "");
+});
+
+test("18. The deadline is saved everywhere an event is saved, and enforced on the form", () => {
+  assert.match(source("models/Event.js"), /applicationDeadline: \{ type: Date, default: null \}/);
+  // Saved on create and edit, and dropped while RSVP is on (RSVP has its own closing date).
+  assert.match(source("app/api/admin/events/route.js"), /applicationDeadline: rsvpEnabled === true \? null : parseOptionalDate\(applicationDeadline\)/);
+  const editRoute = source("app/api/admin/events/[id]/route.js");
+  assert.match(editRoute, /applicationDeadline !== undefined \? parseOptionalDate\(applicationDeadline\)/);
+  assert.match(editRoute, /if \(cleanRsvp\.rsvpEnabled\) cleanRsvp\.applicationDeadline = null;/);
+  // The admin picker means India time wherever the admin is.
+  assert.match(source("app/admin/(authenticated)/events/[id]/page.js"), /dayjs\(instantToIndiaWallClock\(initialSource\.applicationDeadline\)\)/);
+  for (const form of ["new/page.js", "[id]/page.js"]) {
+    const page = source(`app/admin/(authenticated)/events/${form}`);
+    assert.match(page, /<EventApplicationFields \/>/);
+    assert.match(page, /indiaWallClockToInstant\(values\.applicationDeadline/);
+  }
+  const registrations = source("app/api/public/event-registrations/route.js");
+  assert.match(registrations, /applicationsClosed\(event\)/);
+  assert.match(registrations, /Applications for this event have closed\./);
+  assert.match(registrations, /\{ title: eventTitle \}/, "a made-up id falls back to the slug and title");
+  assert.match(source("components/site/EventDetails/EventDetails.js"), /getApplicationState\(event\)/);
+  // Listed until the moment applications close, and never for RSVP events.
+  assert.match(source("lib/events/publicEventsQuery.js"), /applicationDeadline: \{ \$gte: new Date\(\) \}, rsvpEnabled: \{ \$ne: true \}/);
+});
+
+test("19. The admin deadline picker converts India time both ways, wherever the browser is", () => {
+  const { indiaWallClockToInstant, instantToIndiaWallClock } = require("../lib/events/applications.js");
+  const picked = new Date(2026, 11, 12, 17, 0); // what the picker shows: 12 Dec, 17:00
+  const stored = indiaWallClockToInstant(picked);
+  assert.strictEqual(stored.toISOString(), "2026-12-12T11:30:00.000Z");
+  const shown = instantToIndiaWallClock(stored);
+  assert.deepStrictEqual([shown.getFullYear(), shown.getMonth(), shown.getDate(), shown.getHours(), shown.getMinutes()], [2026, 11, 12, 17, 0]);
+  assert.strictEqual(indiaWallClockToInstant(null), null);
+  assert.strictEqual(formatApplicationDeadline("2026-09-03T11:30:00.000Z", { short: true }), "3 Sep", "fixed month names, never \"Sept\"");
 });

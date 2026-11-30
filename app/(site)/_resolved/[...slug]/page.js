@@ -3,8 +3,9 @@ import { connectDB } from "@/lib/db";
 import Page from "@/models/Page";
 import Component from "@/models/Component";
 import ComponentRenderer from "@/components/cms/ComponentRenderer";
-import { attachShortcodeModuleProps } from "@/lib/shortcodeServerProps";
+import { attachServerBlockData } from "@/lib/serverBlockData";
 import { resolveRedirect } from "@/lib/menuPageSync";
+import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ async function PageContent({ slug }) {
   if (redirectTo) permanentRedirect(`/${redirectTo}`);
   if (!page) notFound();
 
-  const layoutBlocks = page.layout || [];
+  const layoutBlocks = withoutHiddenBlocks(page.layout);
   const baseComponents = [
     ...new Set(
       layoutBlocks
@@ -74,7 +75,7 @@ async function PageContent({ slug }) {
     return { ...block, baseComponent: base, props: { ...defaultProps, ...(block.props || {}) } };
   });
 
-  const layoutWithShortcodeProps = await attachShortcodeModuleProps(layout);
+  const layoutWithShortcodeProps = await attachServerBlockData(layout);
   return <ComponentRenderer layout={layoutWithShortcodeProps} pageTitle={page.title} />;
 }
 

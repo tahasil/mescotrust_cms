@@ -1701,6 +1701,8 @@ export default function ChatbotWidget() {
               <img
                 src={resolveMediaSrc(settings.avatarMediaId)}
                 alt={settings.botName || "Bot"}
+                loading="lazy"
+                decoding="async"
                 style={{
                   width: 34,
                   height: 34,

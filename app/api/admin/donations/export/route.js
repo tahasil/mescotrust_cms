@@ -12,6 +12,7 @@ import {
   DONATION_EXPORT_FORMATS,
   donationFilterSummary,
   donationToExportRow,
+  receiptEmailSummary,
 } from "@/lib/donations/exportFiles";
 import DonateNowSubmission from "@/models/DonateNowSubmission";
 import { formatDateTime } from "@/lib/formatDate";
@@ -74,6 +75,12 @@ const DONATION_COLUMNS = [
   { key: "bankRefNo", label: "Bank Reference", accessor: (r) => String(r?.payment?.bankRefNo ?? "").trim() },
   { key: "paymentMode", label: "Payment Mode", accessor: (r) => String(r?.payment?.paymentMode ?? "").trim() },
   { key: "completedAt", label: "Completed Date & Time", accessor: (r) => (r?.completedAt ? formatDateTime(r.completedAt) : "") },
+  { key: "receiptNumber", label: "Receipt Number", accessor: (r) => String(r?.receiptNumber ?? "").trim() },
+  {
+    key: "receiptEmail",
+    label: "Receipt Email",
+    accessor: (r) => (r?.status === "success" ? receiptEmailSummary(r) : ""),
+  },
   { key: "note", label: "Note", accessor: (r) => String(r?.note ?? "").trim() },
 ];
 

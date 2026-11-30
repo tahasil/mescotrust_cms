@@ -21,6 +21,8 @@ import {
 } from "@/components/events/eventDisplay";
 import MediaImage from "@/components/shared/MediaImage";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
+import ApplyByBadge from "@/components/events/ApplyByBadge";
+import { eventsSliderQuery } from "@/lib/events/sliderQuery";
 
 const SliderWrapper = styled.div`
   --events-ink: #2a283e;
@@ -627,11 +629,8 @@ export default function EventsSlider(props) {
   const displayMainTitle = usesLegacyDefaultTitles ? "Save the date." : mainTitle;
   const titleEnabled = props?.eventsSliderTitleEnabled !== false;
   const subTitleEnabled = props?.eventsSliderSubTitleEnabled !== false;
-  const limit = Math.min(
-    20,
-    Math.max(1, Number(props?.eventsSliderLimit) || 8),
-  );
-  const sort = props?.eventsSliderSort === "recent" ? "recent" : "upcoming";
+  // Same query as the server render (lib/serverBlockData.js).
+  const { limit, sort } = eventsSliderQuery(props);
   const subTitleColorKey = (props?.eventsSliderSubTitleColorKey ?? "")
     .toString()
     .trim();
@@ -699,8 +698,12 @@ export default function EventsSlider(props) {
   const { sectionClassName, sectionProps, containerProps } =
     getManagedWrapperProps(props);
 
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Events loaded on the server (lib/serverBlockData.js), so the section is in
+  // the first paint instead of appearing after a client fetch (BRD gap 15).
+  const initialEvents = Array.isArray(props?._initialEvents) ? props._initialEvents : null;
+  const hasInitialEvents = Boolean(initialEvents);
+  const [items, setItems] = useState(initialEvents || []);
+  const [loading, setLoading] = useState(!initialEvents);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -713,15 +716,11 @@ export default function EventsSlider(props) {
 
   useEffect(() => {
     let cancelled = false;
-    let initialRequest = true;
+    let initialRequest = !hasInitialEvents;
 
     const loadFeaturedEvents = async () => {
       try {
-        const params = new URLSearchParams({
-          limit: String(limit),
-          sort,
-          featured: "true",
-        });
+        const params = new URLSearchParams({ limit, sort, featured: "true" });
         const res = await fetch(`/api/events?${params.toString()}`, {
           cache: "no-store",
         });
@@ -748,7 +747,9 @@ export default function EventsSlider(props) {
       if (document.visibilityState === "visible") loadFeaturedEvents();
     };
 
-    loadFeaturedEvents();
+    // With server data the first fetch is skipped; focus and tab changes
+    // still refresh it, as before.
+    if (!hasInitialEvents) loadFeaturedEvents();
     window.addEventListener("focus", loadFeaturedEvents);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
@@ -756,7 +757,7 @@ export default function EventsSlider(props) {
       window.removeEventListener("focus", loadFeaturedEvents);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [limit, sort]);
+  }, [limit, sort, hasInitialEvents]);
 
   if (loading) {
     return null;
@@ -848,6 +849,7 @@ export default function EventsSlider(props) {
                       </Link>
                       <div className="event-card__body">
                         {dateLabel ? <p className="event-card__date">{dateLabel}</p> : null}
+                        <ApplyByBadge event={ev} />
                         <h3 className="event-card__title">
                           <Link href={href}>{ev.title}</Link>
                         </h3>
@@ -927,6 +929,7 @@ export default function EventsSlider(props) {
                         {dateLabel ? (
                           <p className="slide-date">{dateLabel}</p>
                         ) : null}
+                        <ApplyByBadge event={ev} />
                         <h3 className="slide-title">
                           <Link href={href}>{ev.title}</Link>
                         </h3>

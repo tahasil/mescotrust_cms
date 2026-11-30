@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import ContactSubmission from "@/models/ContactSubmission";
+import { submissionTypeFilter } from "@/lib/contacts/submissionType";
 import { formatDateTime } from "@/lib/formatDate";
 import {
   createExportResponse,
@@ -62,20 +63,6 @@ const CONTACT_EXPORT_COLUMNS = [
   },
 ];
 
-function buildSubmissionTypeQuery(submissionType) {
-  const volunteerRegex = /volunteer/i;
-  const volunteerFilter = {
-    $or: [
-      { source: volunteerRegex },
-      { page: volunteerRegex },
-      { "payload.subject": volunteerRegex },
-    ],
-  };
-  if (submissionType === "volunteer") return volunteerFilter;
-  if (submissionType === "contact") return { $nor: volunteerFilter.$or };
-  return {};
-}
-
 export async function POST(req) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;
@@ -93,7 +80,7 @@ export async function POST(req) {
         ? parseRequestedColumns(body?.columns, CONTACT_EXPORT_COLUMNS)
         : CONTACT_EXPORT_COLUMNS;
 
-    const baseTypeQuery = buildSubmissionTypeQuery(submissionType);
+    const baseTypeQuery = submissionTypeFilter(submissionType);
     const filter = { ...baseTypeQuery, isDeleted: { $ne: true } };
 
     if (mode === "csv_filtered") {

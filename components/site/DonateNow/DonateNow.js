@@ -39,6 +39,7 @@ import {
   PURPOSE_ID_ALIASES,
 } from "@/lib/donateNowConfig";
 import { applyTrustedSchemePrices } from "@/lib/donations/trustedSchemePrices";
+import DonationSuccessPanel from "@/components/donations/DonationSuccessPanel";
 
 function resolveColor(key, fallback) {
   const colorKey = String(key ?? "").trim();
@@ -349,6 +350,8 @@ export default function DonateNow(props = {}) {
   const [encData, setEncData] = useState(null);
   const gatewayFormRef = useRef(null);
   const paymentResultHandledRef = useRef(false);
+  // Verified payment: the order ID for the success panel and receipt download.
+  const [paidOrderId, setPaidOrderId] = useState(null);
   const lookupTimerRef = useRef(null);
   const lastLookedUpRef = useRef("");
   const previousPurposeIdRef = useRef("");
@@ -443,14 +446,8 @@ export default function DonateNow(props = {}) {
 
     const orderId = params.get("order") || "";
     if (paymentResult === "success") {
-      notification.success({
-        message: "Donation successful",
-        description: orderId
-          ? `Your payment was verified. Order ID: ${orderId}`
-          : "Your payment was verified successfully.",
-        placement: "bottomRight",
-        duration: 8,
-      });
+      // A lasting panel with the receipt download, not a toast that disappears.
+      setPaidOrderId(orderId);
     } else {
       const status = params.get("status");
       notification.error({
@@ -2080,6 +2077,13 @@ export default function DonateNow(props = {}) {
           ref={donateRootRef}
           className={`fable-section ${selectedCount > 0 ? "has-mobile-cart" : ""}`}
         >
+        {paidOrderId !== null ? (
+          <DonationSuccessPanel
+            orderId={paidOrderId}
+            historyHref={historyLink?.href || "/my-donations"}
+            onClose={() => setPaidOrderId(null)}
+          />
+        ) : null}
         {(titleEnabled || subTitleEnabled) && (mainTitle || subTitle) ? (
           <Row gutter={[16, 16]}>
             <Col span={24} className="mb-4">

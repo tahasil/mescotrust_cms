@@ -8,7 +8,6 @@ import {
   resolveShareMetadata,
   toAbsoluteUrl,
 } from "@/helpers/socialShare";
-import Event from "@/models/Event";
 import ThemeConfig from "@/models/ThemeConfig";
 import {
   extractGlobalSeoFromTheme,
@@ -16,6 +15,7 @@ import {
 } from "@/lib/seo";
 import { getEventImageSources } from "@/components/events/eventDisplay";
 import PageBuilderPage from "@/components/cms/PageBuilderPage";
+import { findPublicEventBySlug } from "@/lib/events/publicEventsQuery";
 import { serializeJsonLd } from "@/lib/security/jsonLd";
 
 export const revalidate = 60;
@@ -25,9 +25,10 @@ const HERO_AS_TEXT = { InnerPageHero: { titleTag: "p" } };
 
 const EVENT_DETAILS_PAGE_ID = "6a607fd6c6f74b41ae902782";
 
+// Without drafts, review notes or staff emails (the event goes to the browser).
 const getPublishedEventBySlug = cache(async (slug) => {
   await connectDB();
-  return Event.findOne({ slug, status: "published" }).lean();
+  return findPublicEventBySlug(slug);
 });
 
 const getThemeForEventDetail = cache(async () => {
@@ -177,7 +178,11 @@ export default async function EventDetailPage({ params }) {
           pageId={EVENT_DETAILS_PAGE_ID}
           pathname={`/events/${params.slug}`}
           emitBreadcrumbs={false}
-          propOverrides={HERO_AS_TEXT}
+          propOverrides={{
+            ...HERO_AS_TEXT,
+            // Already loaded above; plain JSON like the /api/events response.
+            EventDetails: { initialEvent: JSON.parse(JSON.stringify(event)) },
+          }}
           pageTitle={event.title}
         />
       </main>

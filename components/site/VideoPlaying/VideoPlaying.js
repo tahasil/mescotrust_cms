@@ -356,7 +356,7 @@ export default function VideoPlaying(props) {
                   }
                 }}
               >
-                <img src={coverImageDesktop} alt={coverAlt} />
+                <img src={coverImageDesktop} alt={coverAlt} loading="lazy" decoding="async" />
                 <button
                   type="button"
                   className="chapterPlay"

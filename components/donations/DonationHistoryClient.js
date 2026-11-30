@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import DonorDetailsForm from "./DonorDetailsForm";
+import { saveResponseAsFile } from "./saveResponseAsFile";
 
 /**
  * Public donation history (UAT DON-05).
@@ -55,6 +57,17 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
   const [resendIn, setResendIn] = useState(0);
   const [history, setHistory] = useState(null);
   const [receipts, setReceipts] = useState({});
+  // "donations" or "details" (My details: contact details for the next donation).
+  const [tab, setTab] = useState("donations");
+  // Signing in again starts on the donations list, not the last tab.
+  useEffect(() => {
+    if (step === "identify") setTab("donations");
+  }, [step]);
+  const handleProfileSignedOut = useCallback(() => {
+    setHistory(null);
+    setStep("identify");
+    setNotice("Your session ended. Verify again to see your donations.");
+  }, []);
   const codeInputRef = useRef(null);
   const listTopRef = useRef(null);
 
@@ -235,6 +248,39 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
     }
   };
 
+  // Downloads through fetch so an expired session goes back to the sign-in
+  // step instead of showing raw JSON.
+  const downloadReceipt = async (orderId) => {
+    setReceipts((prev) => ({ ...prev, [orderId]: { status: "downloading" } }));
+    try {
+      const res = await fetch(`${API}/receipt/pdf?orderId=${encodeURIComponent(orderId)}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (res.status === 401) {
+        setHistory(null);
+        setStep("identify");
+        setNotice("Your session ended. Verify again to see your donations.");
+        return;
+      }
+      if (!res.ok) {
+        const data = await readJson(res);
+        setReceipts((prev) => ({
+          ...prev,
+          [orderId]: { status: "error", message: data.error || "Couldn't make the receipt." },
+        }));
+        return;
+      }
+      await saveResponseAsFile(res);
+      setReceipts((prev) => ({ ...prev, [orderId]: { status: "idle" } }));
+    } catch {
+      setReceipts((prev) => ({
+        ...prev,
+        [orderId]: { status: "error", message: "Couldn't reach the server." },
+      }));
+    }
+  };
+
   const items = history?.items || [];
 
   return (
@@ -357,6 +403,32 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
               </button>
             </div>
 
+            <div className="dh-tabs" role="tablist" aria-label="Donor area">
+              {[
+                ["donations", "My donations"],
+                ["details", "My details"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  id={`dh-tab-${key}`}
+                  aria-selected={tab === key}
+                  aria-controls={`dh-panel-${key}`}
+                  className={`dh-tab${tab === key ? " is-active" : ""}`}
+                  onClick={() => setTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {tab === "details" ? (
+              <div id="dh-panel-details" role="tabpanel" aria-labelledby="dh-tab-details">
+                <DonorDetailsForm email={history.email} onSignedOut={handleProfileSignedOut} />
+              </div>
+            ) : (
+            <div id="dh-panel-donations" role="tabpanel" aria-labelledby="dh-tab-donations">
             {error ? (
               <p className="dh-error" role="alert">
                 {error}
@@ -415,6 +487,14 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
                       <div className="dh-td dh-td-action" role="cell" data-label="Receipt">
                         <button
                           type="button"
+                          className="dh-btn-small dh-btn-primary"
+                          onClick={() => downloadReceipt(item.orderId)}
+                          disabled={receipt.status === "downloading"}
+                        >
+                          {receipt.status === "downloading" ? "Preparing…" : "Download PDF"}
+                        </button>
+                        <button
+                          type="button"
                           className="dh-btn-small"
                           onClick={() => emailReceipt(item.orderId)}
                           disabled={receipt.status === "sending"}
@@ -459,6 +539,8 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
                 </button>
               </nav>
             ) : null}
+            </div>
+            )}
           </div>
         ) : null}
       </div>
@@ -727,6 +809,36 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
         .dh-btn-small:hover:not(:disabled) {
           background: #a82d2d;
           color: #ffffff;
+        }
+        .dh-tabs {
+          display: flex;
+          gap: 8px;
+          margin: 4px 0 18px;
+          border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        }
+        .dh-tab {
+          appearance: none;
+          border: 0;
+          background: none;
+          padding: 10px 14px;
+          margin-bottom: -1px;
+          border-bottom: 2px solid transparent;
+          font: inherit;
+          font-weight: 600;
+          color: #666;
+          cursor: pointer;
+        }
+        .dh-tab.is-active {
+          color: #a82d2d;
+          border-bottom-color: #a82d2d;
+        }
+        .dh-btn-primary {
+          background: #a82d2d;
+          color: #ffffff;
+        }
+        .dh-btn-primary:hover:not(:disabled) {
+          background: #8c2323;
+          border-color: #8c2323;
         }
         .dh-receipt-ok {
           font-size: 12px;

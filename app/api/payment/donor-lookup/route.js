@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import DonateNowSubmission from "@/models/DonateNowSubmission";
+import DonorProfile from "@/models/DonorProfile";
+import { mobileStillValid, overlayProfile } from "@/lib/donations/donorProfile";
 import { maskMobile } from "@/lib/donateNowConfig";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
 import { signToken, verifySignedToken } from "@/lib/donations/signedToken";
@@ -218,6 +220,29 @@ export async function GET(req) {
         .lean();
     }
 
+    // A donor who has since saved a different number in My details is no
+    // longer found by the old one (still on their past donations).
+    if (donation && lookupByMobile && !lookupByEmail) {
+      const owner = await DonorProfile.findOne({ email: toTrimmedString(donation?.donor?.email).toLowerCase() })
+        .select("mobile updatedAt")
+        .lean();
+      if (!mobileStillValid(q, donation?.donor?.mobile, owner, donation.completedAt || donation.createdAt)) {
+        donation = null;
+      }
+    }
+
+    // A mobile the donor saved in My details (donor profile) finds them too.
+    if (!donation && lookupByMobile) {
+      const profile = mobileVariants.length
+        ? await DonorProfile.findOne({ mobile: { $in: mobileVariants } }).sort({ updatedAt: -1 }).select("email").lean()
+        : null;
+      if (profile?.email) {
+        donation = await DonateNowSubmission.findOne({ status: "success", "donor.email": profile.email })
+          .sort({ createdAt: -1 })
+          .lean();
+      }
+    }
+
     if (!donation) {
       logLookupDebug("not-found", {
         q,
@@ -228,10 +253,16 @@ export async function GET(req) {
       return NextResponse.json({ found: false, donor: null });
     }
 
+    // Saved details (donor profile) over the latest donation's, still masked.
+    const savedProfile = await DonorProfile.findOne({
+      email: toTrimmedString(donation?.donor?.email).toLowerCase(),
+    }).lean();
+    const shownDonor = overlayProfile(donation?.donor || {}, savedProfile, donation?.completedAt || donation?.createdAt);
+
     const allowedFields = include.length > 0 ? include : SAFE_REUSABLE_FIELDS;
     const donorMasked = {};
     allowedFields.forEach((fieldKey) => {
-      donorMasked[fieldKey] = maskByField(fieldKey, donation?.donor?.[fieldKey] || "");
+      donorMasked[fieldKey] = maskByField(fieldKey, shownDonor?.[fieldKey] || "");
     });
 
     const verificationToken = createVerificationToken({
@@ -249,7 +280,7 @@ export async function GET(req) {
       matchedStatus: toTrimmedString(donation?.status || ""),
       masked: {
         email: maskEmailStrict(donation?.donor?.email || ""),
-        mobile: maskMobile(donation?.donor?.mobile || ""),
+        mobile: maskMobile(shownDonor?.mobile || ""),
       },
       matchedSubmissionId: String(donation?._id || ""),
       lastDonation: {
@@ -319,18 +350,12 @@ export async function POST(req) {
     }
 
     const donorEmail = toTrimmedString(donation?.donor?.email).toLowerCase();
-    const donorMobileDigits = toDigits(donation?.donor?.mobile);
-    const donorMobileNational = donorMobileDigits.slice(-10);
+    const savedProfile = donorEmail ? await DonorProfile.findOne({ email: donorEmail }).lean() : null;
     const emailMatch = donorEmail && donorEmail === email;
-    const mobileMatch = mobileVariants.some((value) => {
-      const normalized = toDigits(value);
-      return (
-        normalized === donorMobileDigits ||
-        normalized === donorMobileNational ||
-        donorMobileDigits.endsWith(normalized) ||
-        normalized.endsWith(donorMobileNational)
-      );
-    });
+    const donatedAt = donation?.completedAt || donation?.createdAt;
+    // The donation's mobile, or the one saved in My details. Once the donor
+    // saves a different number there, the old one stops counting.
+    const mobileMatch = mobileVariants.some((value) => mobileStillValid(value, donation?.donor?.mobile, savedProfile, donatedAt));
 
     if (!emailMatch || !mobileMatch) {
       logLookupDebug("verify-failed", {
@@ -349,9 +374,10 @@ export async function POST(req) {
     }
 
     const allowedFields = include.length > 0 ? include : SAFE_REUSABLE_FIELDS;
+    const verifiedDonor = overlayProfile(donation?.donor || {}, savedProfile, donatedAt);
     const donor = {};
     allowedFields.forEach((fieldKey) => {
-      donor[fieldKey] = toTrimmedString(donation?.donor?.[fieldKey] || "");
+      donor[fieldKey] = toTrimmedString(verifiedDonor?.[fieldKey] || "");
     });
 
     return NextResponse.json({
@@ -373,7 +399,8 @@ export async function POST(req) {
         sid: String(donation?._id || ""),
         verified: true,
         email: donorEmail,
-        mobile: donorMobileNational,
+        // The number the donor is known by now (My details over the donation).
+        mobile: toDigits(verifiedDonor?.mobile).slice(-10),
         exp: Date.now() + VERIFICATION_TTL_MS,
       }),
     });
