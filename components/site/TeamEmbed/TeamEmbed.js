@@ -652,6 +652,10 @@ export default function TeamEmbed(props) {
     );
   }
 
+  // A group with nobody in it yet (e.g. Sub-Committees before MESCO sends the
+  // names) shows nothing rather than a heading over an empty grid.
+  if (!error && members.length === 0) return null;
+
   return (
     <FullWidthBackground className={sectionBgClassName} $managedStyle={sectionBgStyle}>
       <PageContainer $managedStyle={pageContainerBgStyle}>

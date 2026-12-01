@@ -84,6 +84,8 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
         careersBtnBgColorKey: data?.careersBtnBgColorKey != null ? String(data.careersBtnBgColorKey).trim() : "",
         careersBtnTextColorKey: data?.careersBtnTextColorKey != null ? String(data.careersBtnTextColorKey).trim() : "",
         careersShowInternshipOpenings: data?.careersShowInternshipOpenings === true,
+        careersInternshipLinkEnabled: data?.careersInternshipLinkEnabled !== false,
+        careersInternshipLinkText: data?.careersInternshipLinkText != null ? String(data.careersInternshipLinkText) : "",
         careersItems: items.length > 0 ? items : DEFAULT_ITEMS.map((it) => normalizeItem(it, defaultKind)),
       });
       if (theme) {
@@ -137,6 +139,8 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
         careersBtnBgColorKey: values.careersBtnBgColorKey != null ? String(values.careersBtnBgColorKey).trim() : "",
         careersBtnTextColorKey: values.careersBtnTextColorKey != null ? String(values.careersBtnTextColorKey).trim() : "",
         careersShowInternshipOpenings: values.careersShowInternshipOpenings === true,
+        careersInternshipLinkEnabled: values.careersInternshipLinkEnabled !== false,
+        careersInternshipLinkText: values.careersInternshipLinkText != null ? String(values.careersInternshipLinkText).trim() : "",
         careersItems: items,
       };
       if (isPageBlock && onSaveToPage) {
@@ -207,6 +211,21 @@ function CareersEditForm({ source, initialData: initialDataProp, onSaveToPage, o
               >
                 <Switch />
               </Form.Item>
+              {defaultKind !== "internship" ? (
+                <>
+                  <Form.Item
+                    name="careersInternshipLinkEnabled"
+                    label="Show a link to the Internships page under the job list"
+                    valuePropName="checked"
+                    extra="So people looking for an internship can find the Internships page from Careers."
+                  >
+                    <Switch />
+                  </Form.Item>
+                  <Form.Item name="careersInternshipLinkText" label="Internships link text">
+                    <Input placeholder="Looking for an internship? See internship opportunities" size="large" />
+                  </Form.Item>
+                </>
+              ) : null}
               <Form.List name="careersItems">
                 {(fields, { add, remove, move }) => (
                   <SortableFormList

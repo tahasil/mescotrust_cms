@@ -155,15 +155,17 @@ export default function CookieConsent() {
         .mesco-cookie-btn:hover {
           transform: translateY(-1px);
         }
+        /* 14px button text: white on the brand red is 4.3:1, under AA, so
+           both buttons use the text-safe red (5.6:1 with white). */
         .mesco-cookie-btn-primary {
-          background: var(--primary-color, var(--theme-primary, #E03C33));
-          border-color: var(--primary-color, var(--theme-primary, #E03C33));
+          background: var(--primary-text-color, #C0322A);
+          border-color: var(--primary-text-color, #C0322A);
           color: var(--button-color, #ffffff);
         }
         .mesco-cookie-btn-secondary {
           background: transparent;
-          border-color: var(--primary-color, var(--theme-primary, #E03C33));
-          color: var(--primary-color, var(--theme-primary, #E03C33));
+          border-color: var(--primary-text-color, #C0322A);
+          color: var(--primary-text-color, #C0322A);
         }
         @keyframes mescoCookieFadeIn {
           from {

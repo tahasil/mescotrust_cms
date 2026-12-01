@@ -82,6 +82,13 @@ const QuoteText = styled.p`
   font-size: calc(var(--donor-quote-text-size) * 1px);
   font-weight: 400;
   line-height: 1.48;
+
+  /* Quotes are long running text: justified from tablet width up, like CMS
+     rich text, unless Paragraph Alignment is set to centre or right. Phones
+     keep them left-aligned. */
+  @media (min-width: 768px) {
+    text-align: justify;
+  }
 `;
 
 const PersonDetails = styled.footer`
@@ -377,7 +384,7 @@ export default function DonorTestimonials(props) {
                 &ldquo;
               </QuoteIcon>
               {quote && (
-                <QuoteText style={{ textAlign: paragraphAlign }}>{quote}</QuoteText>
+                <QuoteText style={paragraphAlign === "left" ? undefined : { textAlign: paragraphAlign }}>{quote}</QuoteText>
               )}
               {name || role ? (
                 <PersonDetails style={{ textAlign: paragraphAlign }}>

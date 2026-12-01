@@ -10,6 +10,7 @@ import styled from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getTextColor,
   PageContainer,
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -63,7 +64,7 @@ const WorksWrapper = styled.div`
 
   .worksSubTitle {
     margin: 0 0 18px;
-    color: var(--sub-title-color, ${getColor("primary")});
+    color: var(--sub-title-color, ${getTextColor("primary")});
     font-size: 13px;
     font-weight: 650;
     letter-spacing: 0.16em;
@@ -695,11 +696,10 @@ export default function OverviewOfOurWork(props) {
                 : undefined
             }
             style={{
-              "--sub-title-color": colorFromProp(
-                "overviewOfOurWorkSubTitleColorKey",
-                previousSubTitleField(props, "ColorKey")
-                  ? getColor(previousSubTitleField(props, "ColorKey"))
-                  : getColor("primary"),
+              "--sub-title-color": getTextColor(
+                textValue(props?.overviewOfOurWorkSubTitleColorKey) ||
+                  textValue(previousSubTitleField(props, "ColorKey")) ||
+                  "primary",
               ),
               "--heading-color": colorFromProp(
                 "overviewOfOurWorkHeadingColorKey",

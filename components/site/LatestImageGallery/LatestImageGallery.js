@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import styled, { keyframes } from "styled-components";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 import { LATEST_IMAGE_GALLERY_DEFAULT_PROPS } from "./defaults";
@@ -337,7 +337,7 @@ export default function LatestImageGallery(inputProps) {
     "ltr",
   );
   const designStyle = {
-    "--latest-gallery-subtitle": resolveColor(props.latestImageGallerySubTitleColorKey, getColor("primary")),
+    "--latest-gallery-subtitle": getTextColor(text(props.latestImageGallerySubTitleColorKey) || "primary"),
     "--latest-gallery-title": resolveColor(props.latestImageGalleryTitleColorKey, getColor("black")),
     "--latest-gallery-accent": resolveColor(props.latestImageGalleryAccentColorKey, getColor("black")),
     "--latest-gallery-link": resolveColor(props.latestImageGalleryLinkColorKey, getColor("black")),

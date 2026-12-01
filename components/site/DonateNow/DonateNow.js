@@ -7,6 +7,7 @@ import styled, { createGlobalStyle } from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getTextColor,
   MainTitle,
   PageContainer,
   SubTitle,
@@ -946,9 +947,9 @@ export default function DonateNow(props = {}) {
     props?.donateNowCardTitleColorKey,
     "rgba(38, 42, 44, 0.9)",
   );
-  const cardAmountColor = resolveColor(
-    props?.donateNowCardAmountColorKey,
-    "#E03C33",
+  // Amounts are small bold text on white cards: use the text-safe red.
+  const cardAmountColor = getTextColor(
+    String(props?.donateNowCardAmountColorKey ?? "").trim() || "primary",
   );
   const cardDescColor = resolveColor(
     props?.donateNowCardDescriptionColorKey,
@@ -2957,7 +2958,7 @@ const HistoryLink = styled.a`
     margin-top: 6px;
     font-size: 13px;
     font-weight: 600;
-    color: #E03C33;
+    color: var(--primary-text-color, #c0322a);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -3262,12 +3263,11 @@ const PurposeCard = styled.div`
         ? props.$cardActiveAmount ||
           props.$cardActiveText ||
           props.$cardAmountColor ||
-          "#E03C33"
-        : props.$cardAmountColor || "#E03C33"};
+          "#C0322A"
+        : props.$cardAmountColor || "#C0322A"};
     font-size: 14px;
     font-weight: 700;
     line-height: 1.3;
-    opacity: 0.9;
     transition: color 0.15s ease;
     @media (max-width: 991px) {
       font-size: 13px;

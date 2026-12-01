@@ -22,6 +22,12 @@ export const THEME_COLOR_ALIASES = {
   primaryDark: "var(--theme-primary-dark, #B92E27)",
   primarySoft: "var(--theme-primary-soft, #F2867F)",
   primaryPale: "var(--theme-primary-pale, #F2A19B)",
+  // Text-safe versions of the brand reds, for text on light backgrounds (see
+  // getTextColor). Override them by adding "Primary Text" / "Primary Soft
+  // Text" to the theme colours.
+  primaryText: "var(--primary-text-color, var(--theme-primary-text, #C0322A))",
+  primarySoftText:
+    "var(--primary-soft-text-color, var(--theme-primary-soft-text, #DE5A52))",
   secondary: "var(--secondary-color, var(--theme-black, #2A283E))",
   white: "var(--theme-white, #FFFFFF)",
   cream: "var(--theme-cream, #FBFAF7)",
@@ -29,7 +35,7 @@ export const THEME_COLOR_ALIASES = {
   surface: "var(--theme-surface, #F2F0EA)",
   black: "var(--theme-black, #2A283E)",
   blackLight: "var(--theme-black-light, rgba(42, 40, 62, 0.76))",
-  blackMuted: "var(--theme-black-muted, rgba(42, 40, 62, 0.52))",
+  blackMuted: "var(--theme-black-muted, rgba(42, 40, 62, 0.68))",
   dark: "var(--theme-dark, #211E30)",
   border: "var(--theme-border, rgba(42, 40, 62, 0.14))",
   headerBg: "var(--theme-header-bg)",
@@ -55,10 +61,12 @@ const THEME_COLOR_FALLBACKS = {
   "primary-dark": "#B92E27",
   "primary-soft": "#F2867F",
   "primary-pale": "#F2A19B",
+  "primary-text": "#C0322A",
+  "primary-soft-text": "#DE5A52",
   secondary: "#2A283E",
   black: "#2A283E",
   "black-light": "rgba(42, 40, 62, 0.76)",
-  "black-muted": "rgba(42, 40, 62, 0.52)",
+  "black-muted": "rgba(42, 40, 62, 0.68)",
   white: "#FFFFFF",
   cream: "#FBFAF7",
   "warm-white": "#FAF6EF",
@@ -118,6 +126,41 @@ export const getColor = (key) => {
   }
   const fallback = THEME_COLOR_FALLBACKS[slug];
   return fallback ? `var(--theme-${slug}, ${fallback})` : `var(--theme-${slug})`;
+};
+
+/**
+ * Colour for text on a light background, chosen by the same key as getColor.
+ *
+ * The brand red (#E03C33) is 4.1:1 on the cream page background and the pinks
+ * are about 2:1, below WCAG AA (4.5:1, or 3:1 for text of 24px+ / 18.66px+
+ * bold). Fills, borders and icons keep using getColor; text picked as Primary
+ * gets the darker Primary Text red, and text picked as Primary Soft / Primary
+ * Pale gets Primary Soft Text when it is large (headings), or Primary Text
+ * when it is not. Large text picked as Primary keeps the brand red. Any other
+ * key resolves exactly as getColor does.
+ */
+const PRIMARY_TEXT_KEYS = new Set(["primary", "e03c33", "e35047"]);
+const SOFT_TEXT_KEYS = new Set(["primary-soft", "primary-pale", "f2867f", "f2a19b"]);
+
+export const getTextColor = (key, { large = false } = {}) => {
+  if (key == null || String(key).trim() === "") return undefined;
+  const slug = String(key)
+    .trim()
+    .replace(/^#/, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
+  if (PRIMARY_TEXT_KEYS.has(slug)) {
+    // The brand red already clears 3:1 for large text.
+    return large ? getColor("primary") : THEME_COLOR_ALIASES.primaryText;
+  }
+  if (SOFT_TEXT_KEYS.has(slug)) {
+    return large
+      ? THEME_COLOR_ALIASES.primarySoftText
+      : THEME_COLOR_ALIASES.primaryText;
+  }
+  return String(key).trim().startsWith("#") ? String(key).trim() : getColor(key);
 };
 
 export const GlobalStyle = createGlobalStyle`

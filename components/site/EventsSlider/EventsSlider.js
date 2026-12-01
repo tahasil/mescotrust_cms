@@ -13,6 +13,7 @@ import {
   FullWidthBackground,
   PageContainer,
   getColor,
+  getTextColor,
 } from "@/styles/Theme";
 import {
   formatEventDateRange,
@@ -27,9 +28,10 @@ import { eventsSliderQuery } from "@/lib/events/sliderQuery";
 const SliderWrapper = styled.div`
   --events-ink: #2a283e;
   --events-ink-soft: rgba(42, 40, 62, 0.76);
-  --events-ink-muted: rgba(42, 40, 62, 0.52);
+  --events-ink-muted: rgba(42, 40, 62, 0.68);
   --events-border: rgba(42, 40, 62, 0.14);
   --events-primary: #e03c33;
+  --events-primary-text: var(--primary-text-color, #c0322a);
   --events-surface: #fff;
   color: var(--events-ink);
   font-family: "Instrument Sans", system-ui, sans-serif;
@@ -47,7 +49,7 @@ const SliderWrapper = styled.div`
 
   .events-eyebrow {
     margin: 0 0 18px;
-    color: var(--events-eyebrow, var(--events-primary));
+    color: var(--events-eyebrow, var(--events-primary-text));
     font-size: 13px;
     font-weight: 650;
     letter-spacing: 0.16em;
@@ -158,7 +160,7 @@ const SliderWrapper = styled.div`
 
   .slide-date {
     margin: 0;
-    color: var(--events-date, var(--events-primary));
+    color: var(--events-date, var(--events-primary-text));
     font-size: 12.5px;
     font-weight: 700;
     letter-spacing: 0.14em;
@@ -414,7 +416,7 @@ const SliderWrapper = styled.div`
   }
   .event-card__date {
     margin: 0;
-    color: var(--events-date, var(--events-primary));
+    color: var(--events-date, var(--events-primary-text));
     font-size: 11.5px;
     font-weight: 700;
     letter-spacing: 0.12em;
@@ -638,8 +640,8 @@ export default function EventsSlider(props) {
     .toString()
     .trim();
   const subTitleColor = subTitleColorKey
-    ? getColor(subTitleColorKey)
-    : getColor("primary");
+    ? getTextColor(subTitleColorKey)
+    : getTextColor("primary");
   const mainTitleColor = mainTitleColorKey
     ? getColor(mainTitleColorKey)
     : getColor("black");
@@ -688,7 +690,7 @@ export default function EventsSlider(props) {
       ? Math.max(200, Number(props.eventsSliderSpeed))
       : 750;
 
-  const dateColor = dateColorKey ? getColor(dateColorKey) : null;
+  const dateColor = dateColorKey ? getTextColor(dateColorKey) : null;
   const descColor = descColorKey ? getColor(descColorKey) : null;
   const arrowColor = arrowColorKey ? getColor(arrowColorKey) : null;
   const arrowBgColor = arrowBgColorKey ? getColor(arrowBgColorKey) : null;

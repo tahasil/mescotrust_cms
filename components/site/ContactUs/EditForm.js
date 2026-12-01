@@ -93,9 +93,16 @@ const DEFAULT_DEPARTMENTS = [
 ];
 
 function normalizeDepartment(item) {
+  const hasPerson = item?.contactPerson != null;
   return {
     name: item?.name != null ? String(item.name).trim() : (item?.departmentName != null ? String(item.departmentName).trim() : ""),
-    contactPerson: item?.contactPerson != null ? String(item.contactPerson).trim() : (item?.designation != null ? String(item.designation).trim() : ""),
+    // Older rows kept the designation in the person field.
+    contactPerson: hasPerson ? String(item.contactPerson).trim() : (item?.designation != null ? String(item.designation).trim() : ""),
+    designation: hasPerson && item?.designation != null ? String(item.designation).trim() : "",
+    description: item?.description != null ? String(item.description).trim() : "",
+    officeHours: item?.officeHours != null ? String(item.officeHours).trim() : "",
+    location: item?.location != null ? String(item.location).trim() : "",
+    active: item?.active !== false,
     email: item?.email != null ? String(item.email).trim() : "",
     phone: item?.phone != null ? String(item.phone).trim() : "",
     enquiryLink: item?.enquiryLink != null ? String(item.enquiryLink).trim() : "",
@@ -158,9 +165,13 @@ function ContactUsEditForm({ source, initialData: initialDataProp, onSaveToPage,
         contactUsAdminOffice: data?.contactUsAdminOffice ?? "1 & 2, Plot No 423, Landmark Building, Next to Johnson & Johnson, Near Saraswati Mandir School, Senapati Bapat Marg, Mahim(W), Mumbai - 400016.",
         contactUsEmail: data?.contactUsEmail ?? "mescotrust@mescotrust.org",
         contactUsPhone: data?.contactUsPhone ?? "+91 22 2444 1442 / +91 22 2444 8637",
+        contactUsWhatsapp: data?.contactUsWhatsapp ?? "",
         contactUsSubjects: data?.contactUsSubjects ?? "General Inquiry, Volunteering, Donation, Partnership, Other",
         contactUsMapEmbedUrl: data?.contactUsMapEmbedUrl ?? "",
         contactUsShowDepartments: data?.contactUsShowDepartments !== false,
+        contactUsLayout: data?.contactUsLayout === "departments" ? "departments" : "form",
+        contactUsDeptSource: data?.contactUsDeptSource === "own" ? "own" : "contact-page",
+        contactUsDeptFilter: data?.contactUsDeptFilter != null ? String(data.contactUsDeptFilter) : "",
         contactUsDeptTitle: data?.contactUsDeptTitle ?? "Department Contacts",
         contactUsDeptSubtitle: data?.contactUsDeptSubtitle ?? "Connect directly with our specialized teams for faster assistance.",
         contactUsDepartments: initialDepartments,
@@ -227,9 +238,13 @@ function ContactUsEditForm({ source, initialData: initialDataProp, onSaveToPage,
         contactUsAdminOffice: values.contactUsAdminOffice != null ? String(values.contactUsAdminOffice).trim() : "",
         contactUsEmail: values.contactUsEmail != null ? String(values.contactUsEmail).trim() : "",
         contactUsPhone: values.contactUsPhone != null ? String(values.contactUsPhone).trim() : "",
+        contactUsWhatsapp: values.contactUsWhatsapp != null ? String(values.contactUsWhatsapp).trim() : "",
         contactUsSubjects: values.contactUsSubjects != null ? String(values.contactUsSubjects).trim() : "",
         contactUsMapEmbedUrl: values.contactUsMapEmbedUrl != null ? String(values.contactUsMapEmbedUrl).trim() : "",
         contactUsShowDepartments: values.contactUsShowDepartments !== false,
+        contactUsLayout: values.contactUsLayout === "departments" ? "departments" : "form",
+        contactUsDeptSource: values.contactUsDeptSource === "own" ? "own" : "contact-page",
+        contactUsDeptFilter: values.contactUsDeptFilter != null ? String(values.contactUsDeptFilter).trim() : "",
         contactUsDeptTitle: values.contactUsDeptTitle != null ? String(values.contactUsDeptTitle).trim() : "Department Contacts",
         contactUsDeptSubtitle: values.contactUsDeptSubtitle != null ? String(values.contactUsDeptSubtitle).trim() : "",
         contactUsDepartments: deptsValues,
@@ -368,6 +383,9 @@ function ContactUsEditForm({ source, initialData: initialDataProp, onSaveToPage,
                 <Form.Item name="contactUsPhone" label="Phone">
                   <Input placeholder="e.g. +91 22 2444 1442 / +91 22 2444 8637" />
                 </Form.Item>
+                <Form.Item name="contactUsWhatsapp" label="WhatsApp number" extra="Shown as a WhatsApp chat link under Phone. Leave empty to hide it.">
+                  <Input placeholder="e.g. +91 98765 43210" />
+                </Form.Item>
                 <Form.Item name="contactUsSubjects" label="Subject Options" extra="Comma-separated list of subjects for the dropdown">
                   <Input placeholder="General Inquiry, Volunteering, Donation, Partnership, Other" />
                 </Form.Item>
@@ -383,12 +401,52 @@ function ContactUsEditForm({ source, initialData: initialDataProp, onSaveToPage,
             children: (
               <>
                 <Form.Item
-                  name="contactUsShowDepartments"
-                  label="Show Department Contacts"
-                  valuePropName="checked"
-                  extra="Toggle to display or hide the Department Contacts directory on the page"
+                  name="contactUsLayout"
+                  label="What this section shows"
+                  extra="Use “Department contacts only” on other pages, for example the Volunteer page’s contact person. The Contact Us page keeps the full section."
                 >
-                  <Switch checkedChildren="Visible" unCheckedChildren="Hidden" />
+                  <Select
+                    options={[
+                      { value: "form", label: "Contact details, message form and department contacts" },
+                      { value: "departments", label: "Department contacts only" },
+                    ]}
+                  />
+                </Form.Item>
+                <Form.Item noStyle shouldUpdate={(prev, next) => prev.contactUsLayout !== next.contactUsLayout || prev.contactUsDeptSource !== next.contactUsDeptSource}>
+                  {({ getFieldValue }) =>
+                    getFieldValue("contactUsLayout") === "departments" ? (
+                      <>
+                        <Form.Item
+                          name="contactUsDeptSource"
+                          label="Department list"
+                          extra="Use the Contact Us page’s list so each contact is kept in one place."
+                        >
+                          <Select
+                            options={[
+                              { value: "contact-page", label: "Same as the Contact Us page" },
+                              { value: "own", label: "This section’s own list (below)" },
+                            ]}
+                          />
+                        </Form.Item>
+                        <Form.Item
+                          name="contactUsDeptFilter"
+                          label="Only these departments"
+                          extra="Department names as on the Contact Us page, separated by commas, e.g. Volunteering. Leave empty to show them all."
+                        >
+                          <Input placeholder="e.g. Volunteering" />
+                        </Form.Item>
+                      </>
+                    ) : (
+                      <Form.Item
+                        name="contactUsShowDepartments"
+                        label="Show Department Contacts"
+                        valuePropName="checked"
+                        extra="Toggle to display or hide the Department Contacts directory on the page"
+                      >
+                        <Switch checkedChildren="Visible" unCheckedChildren="Hidden" />
+                      </Form.Item>
+                    )
+                  }
                 </Form.Item>
                 <Form.Item name="contactUsDeptTitle" label="Section Title">
                   <Input placeholder="e.g. Department Contacts" />
@@ -412,6 +470,11 @@ function ContactUsEditForm({ source, initialData: initialDataProp, onSaveToPage,
                       defaultAddPayload={{
                         name: "",
                         contactPerson: "",
+                        designation: "",
+                        description: "",
+                        officeHours: "",
+                        location: "",
+                        active: true,
                         email: "",
                         phone: "",
                         enquiryLink: "",
@@ -443,10 +506,28 @@ function ContactUsEditForm({ source, initialData: initialDataProp, onSaveToPage,
                           <Col span={24}>
                             <Form.Item
                               {...restField}
-                              name={[name, "contactPerson"]}
-                              label="Contact Person & Designation"
+                              name={[name, "description"]}
+                              label="Short description"
                             >
-                              <Input placeholder="e.g. Mr. John Doe - Head of Department" />
+                              <Input.TextArea rows={2} placeholder="e.g. Volunteer sign-ups, placements and certificates" />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} sm={12}>
+                            <Form.Item
+                              {...restField}
+                              name={[name, "contactPerson"]}
+                              label="Contact person"
+                            >
+                              <Input placeholder="e.g. Ms. A. Shaikh" />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} sm={12}>
+                            <Form.Item
+                              {...restField}
+                              name={[name, "designation"]}
+                              label="Designation"
+                            >
+                              <Input placeholder="e.g. Volunteer Coordinator" />
                             </Form.Item>
                           </Col>
                           <Col xs={24} sm={12}>
@@ -467,12 +548,41 @@ function ContactUsEditForm({ source, initialData: initialDataProp, onSaveToPage,
                               <Input placeholder="e.g. +91 22 2444 1442" />
                             </Form.Item>
                           </Col>
+                          <Col xs={24} sm={12}>
+                            <Form.Item
+                              {...restField}
+                              name={[name, "officeHours"]}
+                              label="Office hours"
+                            >
+                              <Input placeholder="e.g. Mon to Sat, 10 am to 6 pm" />
+                            </Form.Item>
+                          </Col>
+                          <Col xs={24} sm={12}>
+                            <Form.Item
+                              {...restField}
+                              name={[name, "location"]}
+                              label="Location"
+                            >
+                              <Input placeholder="e.g. Admin Office, Mahim" />
+                            </Form.Item>
+                          </Col>
+                          <Col span={24}>
+                            <Form.Item
+                              {...restField}
+                              name={[name, "active"]}
+                              label="Show on the website"
+                              valuePropName="checked"
+                              extra="Turn off to hide this department without deleting it."
+                            >
+                              <Switch checkedChildren="Shown" unCheckedChildren="Hidden" />
+                            </Form.Item>
+                          </Col>
                           <Col span={24}>
                             <Form.Item
                               {...restField}
                               name={[name, "enquiryLink"]}
                               label="Enquiry Button / Link"
-                              tooltip="Link URL or mailto:. Leave empty to scroll to contact form."
+                              tooltip="Link URL or mailto:. Leave empty to go to the contact form (on a page without the form, it writes to the department's email)."
                             >
                               <Input placeholder="e.g. #contact-form or https://..." />
                             </Form.Item>

@@ -54,6 +54,11 @@ const Recognition = styled.div`
     font-size: 15.5px;
     line-height: 1.5;
   }
+  /* Body text is justified from tablet width up, like CMS rich text; phones
+     keep it left-aligned to avoid wide gaps between words. */
+  @media (min-width: 768px) {
+    .recognition-text { text-align: justify; }
+  }
   @media (max-width: 576px) {
     .recognition-heading { font-size: clamp(32px, 10vw, 48px); }
     .recognition-award { grid-template-columns: 72px minmax(0, 1fr); }

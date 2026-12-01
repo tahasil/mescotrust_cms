@@ -1,7 +1,7 @@
 "use client";
 
 import styled, { css } from "styled-components";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 
@@ -405,7 +405,8 @@ export default function TimelineTrack(props) {
   const subTitleColor = color("timelineTrackSubTitleColorKey", getColor("primary"));
   const headingColor = color("timelineTrackHeadingColorKey", getColor("black"));
   const introColor = color("timelineTrackIntroColorKey", getColor("blackMuted"));
-  const dateColor = color("timelineTrackDateColorKey", getColor("primary"));
+  // Year pills are small text on a pale red fill, so they take the text-safe red.
+  const dateColor = getTextColor(text(data.timelineTrackDateColorKey) || "primary");
   const itemTitleColor = color("timelineTrackItemTitleColorKey", getColor("black"));
   const badgeColor = color("timelineTrackBadgeColorKey", getColor("primary"));
   const bodyColor = color("timelineTrackTextColorKey", getColor("blackLight"));

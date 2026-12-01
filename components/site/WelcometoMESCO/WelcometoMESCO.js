@@ -13,6 +13,7 @@ import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles } from "@/co
 import {
   FullWidthBackground,
   getColor,
+  getTextColor,
   PageContainer,
 } from "@/styles/Theme";
 
@@ -475,9 +476,8 @@ export default function WelcometoMESCO(props) {
         <Statement
           ref={statementRef}
           style={{
-            "--statement-sub-title": colorValue(
-              props?.welcometoMESCOSubTitleColorKey,
-              getColor("primary"),
+            "--statement-sub-title": getTextColor(
+              textValue(props?.welcometoMESCOSubTitleColorKey) || "primary",
             ),
             "--statement-word-active": colorValue(
               props?.welcometoMESCOStatementColorKey,

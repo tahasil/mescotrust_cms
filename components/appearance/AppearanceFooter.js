@@ -183,6 +183,14 @@ export default function AppearanceFooter({
             {sanitizeUrl(footerPrivacyUrl, "") ? <a href={sanitizeUrl(footerPrivacyUrl, "#")} target={footerPrivacyTarget === "_blank" ? "_blank" : "_self"} rel={footerPrivacyTarget === "_blank" ? "noopener noreferrer" : undefined}>{footerPrivacyLabel}</a> : null}
             {sanitizeUrl(footerRefundUrl, "") ? <a href={sanitizeUrl(footerRefundUrl, "#")} target={footerRefundTarget === "_blank" ? "_blank" : "_self"} rel={footerRefundTarget === "_blank" ? "noopener noreferrer" : undefined}>{footerRefundLabel}</a> : null}
             {footerFeedbackEnabled !== false ? <FooterFeedback label={String(footerFeedbackLabel || "").trim() || "Feedback"} /> : null}
+            {/* The cookie banner promises this link: it reopens the banner so a visitor can change their choice. */}
+            <button
+              type="button"
+              className="footer-feedback-link footer-cookie-settings"
+              onClick={() => window.dispatchEvent(new Event("mesco:open-cookie-settings"))}
+            >
+              Cookie Settings
+            </button>
           </div>
         </PageContainer>
       </div>

@@ -6,6 +6,13 @@ import {
   PageContainer,
 } from "@/styles/Theme";
 import ContactForm from "@/components/forms/ContactForm";
+import {
+  DEFAULT_CONTACT_PAGE_PATH,
+  filterDepartments,
+  isDepartmentsOnlyBlock,
+  normalizeDepartments,
+  usesSharedDepartments,
+} from "@/lib/contacts/departmentContacts";
 
 function numberInRange(value, fallback, min, max) {
   const parsed = Number(value);
@@ -26,18 +33,23 @@ export default function ContactUs(props) {
     adminOffice: (props?.contactUsAdminOffice ?? "").toString().trim(),
     email: (props?.contactUsEmail ?? "").toString().trim(),
     phone: (props?.contactUsPhone ?? "").toString().trim(),
+    whatsapp: (props?.contactUsWhatsapp ?? "").toString().trim(),
   };
 
   /* ── Department Contacts ── */
-  let departments = props?.contactUsDepartments;
-  if (typeof departments === "string") {
-    try {
-      departments = JSON.parse(departments);
-    } catch {
-      departments = [];
-    }
-  }
-  const showDepartments = props?.contactUsShowDepartments !== false;
+  // "Department contacts only" sections (e.g. the Volunteer page's SPOC) show
+  // the Contact Us page's list by default, loaded on the server, filtered to
+  // the departments named in the section (lib/contacts/departmentContacts.js).
+  const departmentsOnly = isDepartmentsOnlyBlock(props);
+  const sharedDepartments =
+    usesSharedDepartments(props) && Array.isArray(props?._sharedDepartments) ? props._sharedDepartments : null;
+  const departments = departmentsOnly
+    ? filterDepartments(sharedDepartments ?? normalizeDepartments(props?.contactUsDepartments), props?.contactUsDeptFilter)
+    : props?.contactUsDepartments === undefined
+      ? undefined
+      : normalizeDepartments(props?.contactUsDepartments);
+  const contactPagePath = (props?._contactPagePath ?? "").toString().trim() || DEFAULT_CONTACT_PAGE_PATH;
+  const showDepartments = departmentsOnly || props?.contactUsShowDepartments !== false;
   const deptTitle = (props?.contactUsDeptTitle ?? "Department Contacts").toString().trim();
   const deptSubtitle = (props?.contactUsDeptSubtitle ?? "").toString().trim();
 
@@ -141,6 +153,8 @@ export default function ContactUs(props) {
             contactInfo={contactInfo}
             departments={departments}
             showDepartments={showDepartments}
+            departmentsOnly={departmentsOnly}
+            contactPagePath={contactPagePath}
             deptTitle={deptTitle}
             deptSubtitle={deptSubtitle}
             deptTitleColor={deptTitleColor}

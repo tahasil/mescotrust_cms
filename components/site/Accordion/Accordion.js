@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PlusOutlined } from "@ant-design/icons";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import SafeHtml from "@/components/cms/SafeHtml";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
@@ -234,10 +234,9 @@ export default function Accordion(props) {
   };
 
   const colorVars = {
-    "--accordion-subtitle": resolveColor(
-      props,
-      "accordionSubTitleColorKey",
-      "primary",
+    // Small eyebrow text: text-safe red instead of the brand red.
+    "--accordion-subtitle": getTextColor(
+      clean(props?.accordionSubTitleColorKey) || "primary",
     ),
     "--accordion-title": resolveColor(
       props,

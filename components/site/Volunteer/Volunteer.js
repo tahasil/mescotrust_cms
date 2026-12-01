@@ -5,7 +5,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import { Checkbox, Col, ConfigProvider, Row, notification } from "antd";
 import styled from "styled-components";
 import { submitContact } from "@/app/actions/contact";
-import { FullWidthBackground, PageContainer, getColor } from "@/styles/Theme";
+import { FullWidthBackground, PageContainer, getColor, getTextColor } from "@/styles/Theme";
 import {
   hasMinText,
   isValidAge,
@@ -649,9 +649,8 @@ export default function Volunteer(props = {}) {
 
   const submitBtnBgColor = colorFromKey(submitBtnBgColorKey, getColor("black"));
   const submitBtnTextColor = colorFromKey(submitBtnTextColorKey, "#ffffff");
-  const eligibilityTitleColor = colorFromKey(
-    eligibilityTitleColorKey,
-    getColor("primary"),
+  const eligibilityTitleColor = getTextColor(
+    text(eligibilityTitleColorKey) || "primary",
   );
   const eligibilityChipBgColor = colorFromKey(
     eligibilityChipBgColorKey,

@@ -5,7 +5,7 @@ import Image from "next/image";
 import SafeHtml from "@/components/cms/SafeHtml";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles } from "@/components/site/titleUtils";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import { VOLUNTEER_MESCO_DEFAULT_PROPS } from "./defaults";
 
 const VolunteerMescoSection = styled.div`
@@ -233,13 +233,14 @@ export default function VolunteerMesco(props) {
   const showPrimary = settings.volunteerMescoPrimaryButtonVisible === true && clean(settings.volunteerMescoPrimaryButtonText) && clean(settings.volunteerMescoPrimaryButtonLink);
   const showSecondary = settings.volunteerMescoSecondaryButtonVisible === true && clean(settings.volunteerMescoSecondaryButtonText) && clean(settings.volunteerMescoSecondaryButtonLink);
   const variables = {
-    "--volunteer-mesco-subtitle": resolveColor(settings.volunteerMescoSubTitleColorKey, "primary"),
+    "--volunteer-mesco-subtitle": getTextColor(clean(settings.volunteerMescoSubTitleColorKey) || "primary"),
     "--volunteer-mesco-title": resolveColor(settings.volunteerMescoTitleColorKey, "black"),
     "--volunteer-mesco-description": resolveColor(settings.volunteerMescoDescriptionColorKey, "blackLight"),
     "--volunteer-mesco-chip-text": resolveColor(settings.volunteerMescoChipTextColorKey, "black"),
     "--volunteer-mesco-chip-bg": resolveColor(settings.volunteerMescoChipBgColorKey, "surface"),
     "--volunteer-mesco-chip-border": resolveColor(settings.volunteerMescoChipBorderColorKey, "border"),
-    "--volunteer-mesco-primary-bg": resolveColor(settings.volunteerMescoPrimaryButtonBgColorKey, "primary"),
+    // White 15px text on the brand red is 4.3:1, so the fill uses the text-safe red.
+    "--volunteer-mesco-primary-bg": getTextColor(clean(settings.volunteerMescoPrimaryButtonBgColorKey) || "primary"),
     "--volunteer-mesco-primary-text": resolveColor(settings.volunteerMescoPrimaryButtonTextColorKey, "white"),
     "--volunteer-mesco-primary-hover-bg": resolveColor(settings.volunteerMescoPrimaryButtonHoverBgColorKey, "primaryDark"),
     "--volunteer-mesco-secondary-text": resolveColor(settings.volunteerMescoSecondaryButtonTextColorKey, "black"),

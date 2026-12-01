@@ -6,6 +6,7 @@ import { PlusOutlined, SearchOutlined, CloseCircleOutlined } from "@ant-design/i
 import {
   FullWidthBackground,
   getColor,
+  getTextColor,
   MainTitle,
   PageContainer,
   SubTitle,
@@ -22,6 +23,10 @@ import {
 } from "@/components/site/titleUtils";
 
 /* ── Styled Components for FAQs ── */
+// Small red text (category tags, open question) uses the text-safe red: the
+// brand red is under 4.5:1 on the pale tag and page backgrounds.
+const PRIMARY_TEXT = getTextColor("primary");
+
 const FaqWrapper = styled.div`
   width: 100%;
   margin: 0 auto;
@@ -100,7 +105,7 @@ const CategoryTabButton = styled.button`
   color: ${(props) =>
     props.$active
       ? props.$activeTextColor || "#ffffff"
-      : props.$btnTextColor || props.$primaryColor || "#104037"};
+      : props.$btnTextColor || PRIMARY_TEXT};
   background: ${(props) =>
     props.$active
       ? props.$activeBgColor || props.$primaryColor || "#104037"
@@ -179,7 +184,7 @@ const FaqItemCard = styled.div`
     font-weight: 600;
     color: ${(props) =>
       props.$isOpen
-        ? props.$activeQuestionColor || props.$primaryColor || "#104037"
+        ? props.$activeQuestionColor || PRIMARY_TEXT
         : props.$questionColor || "#1f2937"};
     line-height: 1.5;
     margin: 0;
@@ -196,7 +201,7 @@ const FaqItemCard = styled.div`
     padding: 2px 8px;
     border-radius: 12px;
     background: rgba(16, 64, 55, 0.08);
-    color: ${(props) => props.$primaryColor || "#104037"};
+    color: ${PRIMARY_TEXT};
   }
 
   .faq-toggle-icon {

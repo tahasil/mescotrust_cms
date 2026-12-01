@@ -48,9 +48,28 @@ export function formatEventDateRange(startDate, endDate) {
   return `${start.day} ${MONTHS_LONG[start.month]} ${start.year}\u2013${end.day} ${MONTHS_LONG[end.month]} ${end.year}`;
 }
 
+// The time field is one free-text range ("11:00 - 08:00"). For an event that
+// runs over several days that reads as ending before it starts, so each time
+// gets its own day: "11:00, 31 Dec – 08:00, 2 Jan". Single-day events keep
+// the text as entered.
+export function formatEventTimeText(event) {
+  const raw = (event?.time || "").toString().trim();
+  const start = toValidDate(event?.startDate);
+  const end = toValidDate(event?.endDate);
+  if (!raw || !start || !end) return raw;
+  const sameDay =
+    start.getUTCFullYear() === end.getUTCFullYear() &&
+    start.getUTCMonth() === end.getUTCMonth() &&
+    start.getUTCDate() === end.getUTCDate();
+  const parts = splitEventTimeRange(raw);
+  if (sameDay || parts.length !== 2) return raw;
+  const day = (date) => `${date.getUTCDate()} ${MONTHS_SHORT[date.getUTCMonth()]}`;
+  return `${parts[0]}, ${day(start)} – ${parts[1]}, ${day(end)}`;
+}
+
 export function formatEventDateTimeLine(event) {
   const datePart = formatEventDateRange(event?.startDate, event?.endDate);
-  const timePart = (event?.time || "").trim();
+  const timePart = formatEventTimeText(event);
   if (datePart && timePart) return `${datePart} | ${timePart}`;
   return datePart || timePart;
 }

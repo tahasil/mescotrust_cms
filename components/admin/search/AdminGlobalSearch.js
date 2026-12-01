@@ -48,6 +48,12 @@ const STATUS_COLORS = {
   draft: "default",
   inactive: "default",
   archived: "default",
+  // Donation payment states
+  success: "green",
+  pending: "gold",
+  failed: "red",
+  cancelled: "default",
+  aborted: "default",
 };
 
 function readRecent() {
@@ -86,6 +92,7 @@ function Highlight({ text, query }) {
 }
 
 function statusLabel(status) {
+  if (status === "success") return "paid";
   return String(status || "").replace(/_/g, " ");
 }
 
@@ -635,7 +642,7 @@ export default function AdminGlobalSearch({
             size="large"
             allowClear
             prefix={loading ? <Spin size="small" /> : <SearchOutlined style={{ color: "rgba(0,0,0,0.35)" }} />}
-            placeholder="Type a page name, menu item or action…"
+            placeholder="Type a page, donor name, menu item or action…"
             value={query}
             maxLength={MAX_QUERY_LENGTH}
             onChange={(event) => setQuery(event.target.value)}

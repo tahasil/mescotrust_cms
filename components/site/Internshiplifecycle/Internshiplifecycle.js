@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "styled-components";
-import { FullWidthBackground, PageContainer, getColor } from "@/styles/Theme";
+import { FullWidthBackground, PageContainer, getColor, getTextColor } from "@/styles/Theme";
 import { getInternshipLifecycleDefaults } from "./constants";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
@@ -12,13 +12,15 @@ const TimelineSection = styled.div`
   margin-inline: auto;
   --timeline-description-color: ${(p) => p.$descriptionColor};
   --timeline-accent-color: ${(p) => p.$accentColor};
+  --timeline-accent-text-color: ${(p) => p.$accentTextColor};
   --timeline-connector-color: ${(p) => p.$connectorColor};
   --timeline-connector-color-safe: ${(p) => p.$connectorColor || "#d9d9d9"};
 
   .internshipLifecycleTitle {
     margin: 0;
     padding-bottom: 22px;
-    color: var(--timeline-accent-color);
+    /* Small uppercase title: text-safe version of the accent colour. */
+    color: var(--timeline-accent-text-color, var(--timeline-accent-color));
     border-bottom: 1px solid var(--timeline-connector-color-safe);
     font-family: ${(p) =>
       p.$titleFontFamily ? p.$titleFontFamily : "inherit"};
@@ -262,6 +264,7 @@ export default function Internshiplifecycle(props) {
     data.internshiplifecycleDescriptionColorKey,
   );
   const accentColor = getColor(data.internshiplifecycleAccentColorKey);
+  const accentTextColor = getTextColor(data.internshiplifecycleAccentColorKey);
   const connectorColor = getColor(data.internshiplifecycleConnectorColorKey);
   const { sectionBgClassName, sectionBgStyle } = getSectionStyles(props);
   const { pageContainerBgStyle } = getContainerStyles(props);
@@ -273,6 +276,7 @@ export default function Internshiplifecycle(props) {
         <TimelineSection
           $descriptionColor={descriptionColor}
           $accentColor={accentColor}
+          $accentTextColor={accentTextColor}
           $connectorColor={connectorColor}
           $titleFontFamily={data.internshiplifecycleTitleFontFamily}
         >

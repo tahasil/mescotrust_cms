@@ -12,6 +12,7 @@ import {
   FullWidthBackground,
   PageContainer,
   getColor,
+  getTextColor,
 } from "@/styles/Theme";
 import EventContent from "@/components/events/EventContent";
 import MediaImage from "@/components/shared/MediaImage";
@@ -23,6 +24,7 @@ import {
   getEventStartTimeText,
   isEventPast,
   isEventStarted,
+  formatEventTimeText,
 } from "@/components/events/eventDisplay";
 import { buildEventRegistrationHref } from "@/components/events/eventRegistration";
 import EventRsvp from "@/components/events/EventRsvp";
@@ -130,7 +132,7 @@ const EventDetailsRoot = styled.div`
   }
 
   .event-detail-content a {
-    color: var(--event-detail-accent);
+    color: var(--event-detail-accent-text);
   }
 
   .event-detail-tags {
@@ -197,7 +199,7 @@ const EventDetailsRoot = styled.div`
 
   .event-detail-attachment:hover {
     border-color: var(--event-detail-accent);
-    color: var(--event-detail-accent);
+    color: var(--event-detail-accent-text);
   }
 
   .event-detail-sidebar {
@@ -218,7 +220,7 @@ const EventDetailsRoot = styled.div`
 
   .event-detail-card-title {
     margin: 0 0 18px;
-    color: var(--event-detail-accent);
+    color: var(--event-detail-accent-text);
     font-size: 12px;
     font-weight: 750;
     letter-spacing: 0.14em;
@@ -346,7 +348,7 @@ const EventDetailsRoot = styled.div`
   }
 
   .event-detail-related-title:hover {
-    color: var(--event-detail-accent);
+    color: var(--event-detail-accent-text);
   }
 
   .event-detail-related-date {
@@ -362,7 +364,7 @@ const EventDetailsRoot = styled.div`
     align-items: center;
     gap: 9px;
     margin-top: 42px;
-    color: var(--event-detail-accent);
+    color: var(--event-detail-accent-text);
     font-weight: 750;
     text-decoration: none;
   }
@@ -377,7 +379,7 @@ const EventDetailsRoot = styled.div`
   }
 
   .event-detail-state--error {
-    color: var(--event-detail-accent);
+    color: var(--event-detail-accent-text);
   }
 
   @media (max-width: 980px) {
@@ -661,6 +663,8 @@ export default function EventDetails(props) {
     "--event-detail-ink": themedColor(props?.eventDetailsTextColorKey, "Black"),
     "--event-detail-muted": themedColor(props?.eventDetailsMutedTextColorKey, "Black Light"),
     "--event-detail-accent": themedColor(props?.eventDetailsAccentColorKey, "Primary"),
+    // Accent text (labels, back link) uses the text-safe version of the accent.
+    "--event-detail-accent-text": getTextColor(text(props?.eventDetailsAccentColorKey) || "Primary"),
     "--event-detail-card": themedColor(props?.eventDetailsCardBgColorKey, "White"),
     "--event-detail-surface": themedColor(props?.eventDetailsSurfaceColorKey, "Surface"),
     "--event-detail-border": themedColor(props?.eventDetailsBorderColorKey, "Border"),
@@ -688,7 +692,7 @@ export default function EventDetails(props) {
 
   const { desktop, mobile } = getEventImageSources(event);
   const dateRange = formatEventDateRange(event.startDate, event.endDate);
-  const eventTime = text(event.time);
+  const eventTime = text(formatEventTimeText(event));
   const location = formatLocationLine(event) || labels.unavailable;
   const eventMode = event.isOnline ? "Online" : "In-person";
   const registrationLink = text(event.eventLink);

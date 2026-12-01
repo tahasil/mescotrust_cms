@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import styled, { keyframes } from "styled-components";
-import { FullWidthBackground, getColor, MainTitle, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, MainTitle, PageContainer } from "@/styles/Theme";
 import BlogSidebarFull from "@/components/blog/BlogSidebarFull";
 import MediaImage from "@/components/shared/MediaImage";
 import { getBlogImageSources } from "@/components/blog/blogDisplay";
@@ -40,7 +40,7 @@ const ListingRoot = styled.div`
     color: var(--blog-list-muted);
     text-align: center;
   }
-  .blog-list-state--error { color: var(--blog-list-accent); }
+  .blog-list-state--error { color: var(--blog-list-accent-text); }
   .blog-list-card {
     display: flex;
     align-items: stretch;
@@ -86,7 +86,7 @@ const ListingRoot = styled.div`
     flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center;
   }
   .blog-list-category {
-    margin-bottom: 8px; color: var(--blog-list-accent); font-size: 13px;
+    margin-bottom: 8px; color: var(--blog-list-accent-text); font-size: 13px;
     font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
   }
   .blog-list-title-link { color: inherit; text-decoration: none; }
@@ -277,6 +277,8 @@ export default function BlogListing(props) {
     "--blog-list-muted": color(props?.blogListingMutedColorKey, "rgba(0,0,0,0.55)"),
     "--blog-list-meta": color(props?.blogListingMetaColorKey, "rgba(0,0,0,0.35)"),
     "--blog-list-accent": color(props?.blogListingAccentColorKey, "var(--primary-color, #8b1a1a)"),
+    // Small accent text (category): the brand red is under 4.5:1 here.
+    "--blog-list-accent-text": getTextColor(text(props?.blogListingAccentColorKey) || "primary"),
     "--blog-sidebar-search-button": color(props?.blogListingSearchButtonColorKey, "var(--blog-list-accent)"),
     "--blog-sidebar-link": color(props?.blogListingSidebarLinkColorKey, "var(--blog-list-text)"),
     "--blog-list-card-bg": color(props?.blogListingCardBgColorKey, "#fff"),

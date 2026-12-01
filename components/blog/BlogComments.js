@@ -52,7 +52,7 @@ const CommentsSection = styled.div`
   }
   .comment-date {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.4);
+    color: rgba(0, 0, 0, 0.6);
     display: flex;
     align-items: center;
     gap: 4px;
@@ -76,7 +76,7 @@ const CommentForm = styled.div`
   }
   .form-desc {
     font-size: 14px;
-    color: rgba(0, 0, 0, 0.45);
+    color: rgba(0, 0, 0, 0.6);
     margin-bottom: 24px;
   }
   .form-field {
@@ -221,11 +221,11 @@ export default function BlogComments({ slug }) {
           {comments.length !== 1 ? "s" : ""}
         </div>
         {loading ? (
-          <div style={{ color: "rgba(0,0,0,0.35)", padding: "16px 0" }}>
+          <div style={{ color: "rgba(0,0,0,0.6)", padding: "16px 0" }}>
             Loading comments...
           </div>
         ) : comments.length === 0 ? (
-          <div style={{ color: "rgba(0,0,0,0.35)", padding: "16px 0" }}>
+          <div style={{ color: "rgba(0,0,0,0.6)", padding: "16px 0" }}>
             No comments yet. Be the first to comment!
           </div>
         ) : (

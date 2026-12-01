@@ -6,7 +6,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePathname } from "next/navigation";
 import styled from "styled-components";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 import {
@@ -489,9 +489,9 @@ export default function Notices(props) {
         className={`noticeBoard--${itemsStyle}`}
         style={{
           "--notice-ink": color(props?.noticesTextColorKey, getColor("black")),
-          "--notice-subtitle": color(
-            props?.noticesSubTitleColorKey || props?.titleColorKey,
-            getColor("primary"),
+          "--notice-subtitle": getTextColor(
+            text(props?.noticesSubTitleColorKey || props?.titleColorKey) ||
+              "primary",
           ),
           "--notice-heading": color(
             props?.noticesHeadingColorKey,
@@ -509,10 +509,13 @@ export default function Notices(props) {
             props?.noticesBorderColorKey,
             getColor("border"),
           ),
-          "--notice-index": color(
+          "--notice-index": text(
             props?.noticesIndexColorKey || props?.noticesMetaColorKey,
-            getColor("blackMuted"),
-          ),
+          )
+            ? getTextColor(
+                text(props?.noticesIndexColorKey || props?.noticesMetaColorKey),
+              )
+            : getColor("blackMuted"),
           "--notice-meta": color(
             props?.noticesMetaColorKey,
             getColor("blackMuted"),

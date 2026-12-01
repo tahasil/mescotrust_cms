@@ -231,9 +231,10 @@ Query params:
 Behavior:
 - The RBAC catalog lets the route through for any signed-in admin user; each group is then gated with the permission its own list needs.
 - Admin screens (`components/admin/search/adminSearchScreens.js`) match from the first character and only include screens the user can open (`getPermissionForAdminPage`), up to 8.
-- Content needs 2 or more characters and searches pages, blogs, events, forms, menus, FAQs, team, testimonials, galleries and media, up to 5 per type. Authors only get their own blogs and events.
-- Submission data (donations, contacts, careers, internships, registrations, subscribers, volunteers, form entries) is never searched.
-- Each item links to its editor when the user may open it, otherwise to the list filtered with `?q=`.
+- Content needs 2 or more characters and searches pages, blogs, events, forms, menus, FAQs, team, testimonials, galleries, donations and media, up to 5 per type. Authors only get their own blogs and events.
+- Donations (`submissions.view`): matches donor name, email, mobile, order ID or receipt number on `DonateNowSubmission` (deleted ones excluded). An item shows the donor's name, then amount, date (India time) and receipt number (or order ID), with the payment status; it links to `/admin/donations?search=<orderId>`, and "show all" to `/admin/donations?search=<q>`. PAN and contact details are not returned.
+- Other submission data (contacts, careers, internships, registrations, subscribers, volunteers, form entries) is not searched.
+- Each item links to its editor when the user may open it, otherwise to the list filtered with `?q=` (`?search=` for donations).
 
 Response:
 - `{ query, groups: [{ key, label, items: [{ id, title, subtitle, status?, href }], moreHref? }] }`. Screen results use `key: "screens"`, `label: "Admin screens"`. `moreHref` (list filtered by the query) is set when a type had more matches than shown.

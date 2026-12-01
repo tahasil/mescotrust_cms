@@ -30,7 +30,7 @@ const Root = styled.div`
   --bc-card-bg: var(--fable-white, #fff);
   --bc-card-border: var(--fable-border, rgba(42, 40, 62, 0.14));
   --bc-text: var(--fable-ink-soft, rgba(42, 40, 62, 0.76));
-  --bc-muted: var(--fable-ink-muted, rgba(42, 40, 62, 0.52));
+  --bc-muted: var(--fable-ink-muted, rgba(42, 40, 62, 0.68));
   --bc-grid: color-mix(in srgb, var(--fable-ink, #2a283e) 10%, transparent);
 
   .bc-header {

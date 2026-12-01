@@ -144,7 +144,7 @@ Key admin groups:
 - Sitemap and robots management under `/api/admin/settings/*`
 - Media, contacts, users, subscribers, donations, events, event-registrations, volunteers-feedback, fonts
 - Roles and permissions under `/api/admin/rbac/*`
-- Global admin search `GET /api/admin/search?q=` (Ctrl/Cmd + K). Results are filtered per module permission on the server, Authors only see their own blogs/events, and submissions, donations and contacts are never searched. `lib/rbac/catalog.js` maps the `search` segment to no module (like `workflow`), so only sign-in is checked there.
+- Global admin search `GET /api/admin/search?q=` (Ctrl/Cmd + K). Results are filtered per module permission on the server and Authors only see their own blogs/events. Donations are found by donor name, email, mobile, order ID or receipt number for people with `submissions.view`, showing only name, amount, date, receipt number and status, and open `/admin/donations?search=<orderId>`; contacts and other submissions are not searched. `lib/rbac/catalog.js` maps the `search` segment to no module (like `workflow`), so only sign-in is checked there.
 - Donation receipt email settings under `/api/admin/settings/donation-receipt` (maps to `settings.settings_access`; also the PDF receipt footer text), edited on Admin > System > Receipts (`/admin/settings/donation-receipt`), not on the Donations screen
 - Donation receipt per donation: `GET /api/admin/donations/[id]/receipt` (PDF, `submissions.view`) and `PUT` `{ action: "resend" }` (`submissions.edit`; a POST would need `submissions.create`, which the module doesn't have)
 - Alumni under `/api/admin/alumni/*` (members, posts, replies, settings, member export) on `/admin/alumni`, module `alumni`. Members are archived rather than deleted; permanent delete (for erasure requests) only works on archived members and also removes their photo, posts and replies
@@ -180,7 +180,7 @@ receipt with `npm run test:email-config -- --send <email>`.
 
 NPM scripts:
 - `npm run dev` -> start development server
-- `npm run build` -> production build
+- `npm run build` -> production build (runs Next with a 1.5 GB Node heap: the build needs about 1.2 GB, more than Node's default on a 2 GB server, where it failed with "JavaScript heap out of memory". Passed as a `node` flag, not `NODE_OPTIONS`, so it works on every OS; the flag reaches Next's compile worker)
 - `npm run start` -> start production server
 - `npm run lint` -> ESLint (`no-undef` is an error, so a missing import fails lint instead of crashing an admin Edit screen at runtime)
 - `npm run seed` -> initial admin + baseline CMS setup
@@ -210,6 +210,7 @@ NPM scripts:
 - `npm run test:alumni` -> 18-scenario offline contract test suite for the alumni portal (T3-14): profile and post rules, private-field whitelists, visibility settings, session keys, emails, permission mapping, the one-time permission grant, and section registration
 - `npm run test:dashboard` -> offline contract tests for the admin dashboard: permission filtering (including donations, events, alumni, subscribers and the weekly inbox counts), real links, no decorative data, and the shared contact/volunteer rule
 - `npm run test:form-builder` -> 15-scenario offline contract test suite for the Form Builder editor (reordering, status changes keep unsaved edits, unsaved-changes warning, Ctrl/Cmd+S, Add question by type, Advanced fields), shared link helpers, the public `/forms/<formId>` page, FormEmbed and the site form labels
+- `npm run test:qa-fixes` -> 10-scenario offline contract test suite for the 1 Dec 2026 QA fixes: donor search in the admin search, department contacts on other pages, Careers link to Internships, Contact Us WhatsApp, the footer Cookie Settings link, multi-day event times and empty team groups
 - `npm run test:documentation` -> 10-scenario contract test suite for the Documentation sidebar link, RBAC route access, the in-app documentation hub, 24-module guide coverage, real screen links, and plain writing
 
 ## 7. Standard Workflows
@@ -283,6 +284,8 @@ Reference: `docs/BACKUPS.md`
 - Keep component prop schemas aligned with `defaultProps`.
 - For public rendering, map by `baseComponent` through `ComponentRenderer`.
 - Prefer existing patterns in equivalent modules before introducing new abstractions.
+- Small text in the brand red or pinks fails WCAG AA on the light backgrounds. For text colours use `getTextColor(key)` from `styles/Theme.js` (Primary becomes the darker Primary Text `--primary-text-color` #C0322A; Primary Soft/Pale become Primary Soft Text #DE5A52 for `{ large: true }` headings); keep `getColor` for fills, borders and icons. `.fable-eyebrow`, `.partners-sub-title`, `.fable-heading em` and `.noticeHeading em` are remapped in `app/globals.css`. Black Muted is rgba(42, 40, 62, 0.68); a saved palette still holding the old 0.52 default is read as 0.68 (`lib/themeColorFallbacks.js`).
+- Long body text is justified from 768px up and left-aligned below (rich text via `app/globals.css`, component paragraphs with their own `@media (min-width: 768px)` rule); headings, buttons, centred intros, card captions and table cells are not.
 
 ### Permanent site-component wrapper invariant
 
@@ -484,7 +487,10 @@ Key implementation files:
 - `lib/serverBlockData.js` (`attachServerBlockData`: shortcode targets, Save the date events, testimonial shortcodes and FAQ sections loaded on the server so those sections, and the FAQPage data Google reads, are in the first paint)
 - `lib/visibleBlocks.js` (`withoutHiddenBlocks`: drop blocks hidden with "Hide from page" before rendering, search or indexing) + `lib/pageMeta.js` (share image validation, publish-state change check) + `components/admin/pages/pageEditorBar.js` (status pill, unsaved-changes text, Ctrl+S)
 - `lib/admin/pagesList.js` (Pages list helpers: section, address, header-menu order following Appearance > Header via `GET /api/admin/menus?withHeader=1`, filter and sort) + `app/api/admin/pages/[id]/duplicate/route.js` (draft copy at `<slug>-copy`, never added to a menu). The admin pages GET allows `limit` up to 500
-- `components/appearance/FooterFeedback.js` (footer Feedback link and form; switch and label in Appearance > Footer)
+- `components/appearance/FooterFeedback.js` (footer Feedback link and form; switch and label in Appearance > Footer). The footer also has a fixed **Cookie Settings** link that reopens the cookie banner (`mesco:open-cookie-settings`, handled in `components/site/CookieConsent/CookieConsent.js`)
+- `lib/contacts/departmentContacts.js` (pure) + `lib/contacts/departmentContactsServer.js` (department contacts, BRD-9/10: the list is kept once, on the Contact Us page's Contact Us section; another page adds a Contact Us section set to "Department contacts only", which by default shows that list filtered by department name, attached on the server by `lib/serverBlockData.js` as `_sharedDepartments`. Rows have designation, description, office hours, location and a "Show on the website" switch. The Contact Us section also has an optional WhatsApp number)
+- `components/site/Careers/Careers.js` shows a "Looking for an internship?" link to the Internships page under job lists (switch and text in the Careers editor; not on the Internships page itself). `components/site/TeamEmbed/TeamEmbed.js` renders nothing for a team with no members, so an empty group (e.g. Volunteers on the Advisors page) stays off the site until people are added
+- `components/events/eventDisplay.js` `formatEventTimeText`: a multi-day event's time range shows each time with its day ("11:00, 31 Dec – 08:00, 2 Jan"); single-day events keep the text as entered
 - `app/(site)/forms/[formId]/page.js` (shareable public page for one published form)
 - `components/admin/form-builder/FormBuilderParts.js` + `FormBuilder.module.css` (Form Builder editor parts: questions collapse to a one-line summary and one opens at a time, "Add question" picks the type first, field name/section/answer keys sit under Advanced, and `FormPreview` shows the form roughly as visitors see it). The editor page keeps the schema and handlers, warns on leaving with unsaved changes (More > Submissions included), saves on Ctrl/Cmd+S through `usePageSaveShortcut(..., { drawerBlocks: false })`, and offers Restore to draft for archived forms (the `unpublish` transition already allowed archived -> draft). Publish/Unpublish/Archive/Restore only update the status, never reload the form, so unsaved edits survive. Move up/down renumber `order`, since `normalizeSchema` re-sorts by it. `lib/forms/formLinks.js` holds the `/forms/<formId>` link and shortcode helpers, and `FormStatusPill` is the one status label for the list and the editor
 - `components/common/InlineStyle.js` (use for any `<style>` with CSS text, as `<InlineStyle cssText={...} />`: `<style>{css}</style>` escapes `>`/`&`/quotes on the server only and breaks hydration on every page that renders it. Never name the prop `css`: the styled-components compiler in `next.config.js` rewrites any JSX `css` prop and the style renders empty) + `components/admin/useHydrated.js` (`forceRender={hydrated}` for antd Modals that keep a form mounted while closed; a plain `forceRender` fails hydration)

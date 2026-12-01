@@ -809,6 +809,20 @@ export default function AppearanceHeader(props) {
         .appearance-header .appearance-search-result-meta { display: block; margin-top: 4px; color: rgba(42,40,62,.65); -webkit-text-fill-color: rgba(42,40,62,.65); font-size: 13px; }
         .appearance-header .appearance-search-view-all { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; padding: 12px 14px; background: rgba(168,45,45,.06); border: 1px solid rgba(168,45,45,.16); border-radius: 12px; color: #a82d2d !important; -webkit-text-fill-color: #a82d2d !important; font-size: 14px; font-weight: 600; text-decoration: none !important; transition: background .2s, transform .2s; cursor: pointer; }
         .appearance-header .appearance-search-view-all:hover { background: rgba(168,45,45,.12); transform: translateY(-1px); }
+        /* Laptop widths: with Search, Membership, Volunteer and Donate the row needs ~1360px but a 1280px screen gives it ~1140px, and the menu (allowed to shrink, never to wrap) spilled over the logo and the buttons. Tighter spacing here, and Search goes icon-only below 1366px. Heights are unchanged, so --appearance-header-offset still matches. */
+        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) and (max-width: 1535px) {
+          .appearance-header .appearance-nav-inner { gap: clamp(16px,1.6vw,28px); }
+          .appearance-header .appearance-links { gap: clamp(14px,1.5vw,30px); }
+          .appearance-header .appearance-nav-item > a { font-size: 15px; gap: 4px; }
+          .appearance-header .appearance-actions { gap: 8px; }
+          .appearance-header .appearance-desktop .appearance-actions a.appearance-membership,
+          .appearance-header .appearance-desktop .appearance-actions a.appearance-volunteer,
+          .appearance-header .appearance-desktop .appearance-actions a.appearance-donate { padding: 0 16px; font-size: 14px; }
+        }
+        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) and (max-width: 1365px) {
+          .appearance-header .appearance-desktop .appearance-actions button.appearance-search { width: 46px; padding: 0; }
+          .appearance-header .appearance-desktop .appearance-search > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        }
         @media (max-width: ${MOBILE_HEADER_MAX_WIDTH}px) {
           .appearance-header .appearance-desktop { display: none; }
           .appearance-header .current-mobile { display: block; }

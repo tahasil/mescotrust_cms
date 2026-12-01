@@ -170,6 +170,11 @@ export async function POST(req) {
       return NextResponse.json({ error: "Display name must contain at least one letter or number" }, { status: 400 });
     }
     if (!/^[a-zA-Z]/.test(baseName)) baseName = "C" + baseName;
+    // The ID names the generated React component and its `<ID>EditForm`, so it
+    // must start with a capital letter: "studycenter 1122" made a lowercase
+    // `studycenter1122EditForm`, which breaks the rules of hooks and fails
+    // `next build` at the lint step.
+    baseName = baseName.charAt(0).toUpperCase() + baseName.slice(1);
 
     await connectDB();
     let componentId = baseName;

@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import styled, { keyframes } from "styled-components";
 import SafeHtml from "@/components/cms/SafeHtml";
-import { FullWidthBackground, getColor, MainTitle, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, MainTitle, PageContainer } from "@/styles/Theme";
 import BlogSidebarFull from "@/components/blog/BlogSidebarFull";
 import MediaImage from "@/components/shared/MediaImage";
 import SocialShare from "@/components/common/SocialShare";
@@ -58,9 +58,9 @@ const DetailRoot = styled.div`
     padding: 60px 0; color: var(--blog-detail-muted); text-align: center;
     animation: ${revealBlogDetail} 420ms ease-out backwards;
   }
-  .blog-detail-state--error { color: var(--blog-detail-accent); }
+  .blog-detail-state--error { color: var(--blog-detail-accent-text); }
   .blog-detail-category {
-    margin-bottom: 8px; color: var(--blog-detail-accent); font-size: 13px;
+    margin-bottom: 8px; color: var(--blog-detail-accent-text); font-size: 13px;
     font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
   }
   .blog-detail-title { color: var(--blog-detail-title); }
@@ -94,7 +94,7 @@ const DetailRoot = styled.div`
     color: var(--blog-detail-muted); font-size: 13px;
     transition: transform 180ms ease, color 180ms ease, background-color 180ms ease;
   }
-  .blog-detail-tag:hover { transform: translateY(-2px); color: var(--blog-detail-accent); }
+  .blog-detail-tag:hover { transform: translateY(-2px); color: var(--blog-detail-accent-text); }
 
   @media (max-width: 1200px) { .blog-detail-layout { gap: 28px; } }
   @media (max-width: 992px) {
@@ -217,6 +217,8 @@ export default function BlogDetails(props) {
     "--blog-detail-muted": color(props?.blogDetailsMutedColorKey, "rgba(0,0,0,0.6)"),
     "--blog-detail-meta": color(props?.blogDetailsMetaColorKey, "rgba(0,0,0,0.45)"),
     "--blog-detail-accent": color(props?.blogDetailsAccentColorKey, "var(--primary-color, #8b1a1a)"),
+    // Small accent text (category, tag hover): the brand red is under 4.5:1 here.
+    "--blog-detail-accent-text": getTextColor(text(props?.blogDetailsAccentColorKey) || "primary"),
     "--blog-sidebar-search-button": color(props?.blogDetailsSearchButtonColorKey, "var(--blog-detail-accent)"),
     "--blog-sidebar-link": color(props?.blogDetailsSidebarLinkColorKey, "var(--blog-detail-text)"),
     "--blog-post-button-bg": color(props?.blogDetailsPostButtonBgColorKey, "var(--blog-detail-accent)"),

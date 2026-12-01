@@ -22,7 +22,7 @@ const PREFIX = DATA_TABLE_PREFIX;
 const Root = styled.div`
   --dt-text: var(--fable-ink-soft, rgba(42, 40, 62, 0.76));
   --dt-ink: var(--fable-ink, #2a283e);
-  --dt-muted: var(--fable-ink-muted, rgba(42, 40, 62, 0.52));
+  --dt-muted: var(--fable-ink-muted, rgba(42, 40, 62, 0.68));
   --dt-border: var(--fable-border, rgba(42, 40, 62, 0.14));
   --dt-card-bg: var(--fable-white, #fff);
   --dt-stripe-bg: color-mix(in srgb, var(--fable-surface, #f2f0ea) 70%, var(--dt-card-bg));

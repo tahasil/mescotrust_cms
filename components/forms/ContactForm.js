@@ -5,7 +5,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import { notification } from "antd";
 import styled from "styled-components";
 import { submitContact } from "@/app/actions/contact";
-import { getColor } from "@/styles/Theme";
+import { getColor, getTextColor } from "@/styles/Theme";
 import {
   hasMinText,
   isValidEmail,
@@ -400,6 +400,23 @@ const DepartmentsSection = styled.section`
     border-bottom: 1px solid var(--theme-border, rgba(42, 40, 62, 0.08));
   }
 
+  &.dept-only {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .dept-description {
+    margin: -4px 0 14px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--contact-info-text-color, #555);
+  }
+
+  .dept-designation {
+    color: var(--contact-info-text-color, #555);
+  }
+
   .dept-details {
     display: flex;
     flex-direction: column;
@@ -456,8 +473,8 @@ const DepartmentsSection = styled.section`
     gap: 7px;
     padding: 8px 18px;
     background: transparent;
-    color: var(--primary-color, #e03c33);
-    border: 1.5px solid var(--primary-color, #e03c33);
+    color: var(--primary-text-color, #c0322a);
+    border: 1.5px solid var(--primary-text-color, #c0322a);
     border-radius: 999px;
     font-size: 12.5px;
     font-weight: 600;
@@ -467,7 +484,7 @@ const DepartmentsSection = styled.section`
     transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 
     &:hover {
-      background: var(--primary-color, #e03c33);
+      background: var(--primary-text-color, #c0322a);
       color: #fff !important;
       transform: translateY(-1px);
     }
@@ -555,6 +572,8 @@ export default function ContactForm({
   contactInfo,
   departments: departmentsProp,
   showDepartments = true,
+  departmentsOnly = false,
+  contactPagePath = "/get-involved/contact-us",
   deptTitle = "Department Contacts",
   deptSubtitle = "",
   deptTitleColor,
@@ -603,18 +622,23 @@ export default function ContactForm({
     phone: "+91 22 2444 1442 / +91 22 2444 8637",
   };
 
-  const departments =
+  // UI-08: optional WhatsApp number, shown only once one is entered.
+  const whatsappDigits = String(info?.whatsapp || "").replace(/[^0-9]/g, "");
+  const whatsappHref = whatsappDigits.length >= 10 ? `https://wa.me/${whatsappDigits}` : "";
+
+  const departments = (
     Array.isArray(departmentsProp)
       ? departmentsProp
       : departmentsProp === undefined
         ? DEFAULT_DEPARTMENTS
-        : [];
+        : []
+  ).filter((dept) => dept && dept.active !== false);
 
   const filteredDepartments = departments.filter((dept) => {
     if (!deptSearch.trim()) return true;
     const q = deptSearch.toLowerCase().trim();
     const nameMatch = (dept?.name || "").toLowerCase().includes(q);
-    const personMatch = (dept?.contactPerson || "").toLowerCase().includes(q);
+    const personMatch = `${dept?.contactPerson || ""} ${dept?.designation || ""}`.toLowerCase().includes(q);
     const emailMatch = (dept?.email || "").toLowerCase().includes(q);
     const phoneMatch = (dept?.phone || "").toLowerCase().includes(q);
     return nameMatch || personMatch || emailMatch || phoneMatch;
@@ -627,6 +651,17 @@ export default function ContactForm({
       return;
     }
     const formHeading = document.getElementById("contact-form-title");
+    if (!formHeading) {
+      // "Department contacts only" section, no form on this page: write to the
+      // department, or go to the Contact Us form.
+      const email = (dept?.email || "").trim();
+      if (email) {
+        window.location.href = `mailto:${email}`;
+      } else {
+        window.location.href = `${contactPagePath || "/get-involved/contact-us"}#contact-form-title`;
+      }
+      return;
+    }
     if (formHeading) {
       formHeading.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -693,7 +728,9 @@ export default function ContactForm({
       style={{
         "--contact-form-heading-color": formHeadingColor,
         "--contact-dept-title-color": deptTitleColor,
-        "--contact-info-label-color": infoLabelColor,
+        // Labels are small text: the brand red is swapped for the text-safe red.
+        "--contact-info-label-color":
+          infoLabelColor === getColor("primary") ? getTextColor("primary") : infoLabelColor,
         "--contact-info-text-color": infoTextColor,
         "--contact-info-card-bg": infoCardBgColor,
         "--contact-info-card-border": infoCardBorderColor,
@@ -718,6 +755,7 @@ export default function ContactForm({
         "--contact-input-border": inputBorderColor,
       }}
     >
+      {departmentsOnly ? null : (
       <div className="contact-layout">
         <section className="contact-info-panel" aria-label="Contact information">
           <InfoCard>
@@ -758,6 +796,18 @@ export default function ContactForm({
                   <span className="info-title">Phone</span>
                 </div>
                 <p className="info-text">{info.phone}</p>
+              </InfoItem>
+            )}
+            {whatsappHref && (
+              <InfoItem>
+                <div className="info-header">
+                  <span className="info-title">WhatsApp</span>
+                </div>
+                <p className="info-text">
+                  <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
+                    {info.whatsapp}
+                  </a>
+                </p>
               </InfoItem>
             )}
           </InfoCard>
@@ -882,8 +932,10 @@ export default function ContactForm({
         </section>
       </div>
 
+      )}
+
       {showDepartments && departments.length > 0 && (
-        <DepartmentsSection aria-label="Department Contacts">
+        <DepartmentsSection aria-label={deptTitle || "Department Contacts"} className={departmentsOnly ? "dept-only" : undefined}>
           <div className="dept-header">
             <div className="dept-title-group">
               <h2 className="dept-section-title">{deptTitle || "Department Contacts"}</h2>
@@ -930,6 +982,7 @@ export default function ContactForm({
                   <div key={dept._id || dept.name || idx} className="dept-card">
                     <div className="dept-card-top">
                       {dept.name && <h3 className="dept-name">{dept.name}</h3>}
+                      {dept.description?.trim() ? <p className="dept-description">{dept.description.trim()}</p> : null}
                       <div className="dept-details">
                         {hasPerson && (
                           <div className="dept-row">
@@ -939,7 +992,10 @@ export default function ContactForm({
                                 <circle cx="12" cy="7" r="4" />
                               </svg>
                             </span>
-                            <span className="dept-val">{dept.contactPerson}</span>
+                            <span className="dept-val">
+                              {dept.contactPerson}
+                              {dept.designation?.trim() ? <span className="dept-designation">, {dept.designation.trim()}</span> : null}
+                            </span>
                           </div>
                         )}
                         {hasEmail && (
@@ -977,6 +1033,28 @@ export default function ContactForm({
                             </span>
                           </div>
                         )}
+                        {dept.officeHours?.trim() ? (
+                          <div className="dept-row">
+                            <span className="dept-icon" title="Office hours">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="10" />
+                                <path d="M12 6v6l4 2" />
+                              </svg>
+                            </span>
+                            <span className="dept-val">{dept.officeHours.trim()}</span>
+                          </div>
+                        ) : null}
+                        {dept.location?.trim() ? (
+                          <div className="dept-row">
+                            <span className="dept-icon" title="Location">
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                                <circle cx="12" cy="10" r="3" />
+                              </svg>
+                            </span>
+                            <span className="dept-val">{dept.location.trim()}</span>
+                          </div>
+                        ) : null}
                       </div>
                     </div>
 

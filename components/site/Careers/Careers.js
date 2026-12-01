@@ -126,6 +126,23 @@ const JobInfo = styled.div`
   }
 `;
 
+const InternshipLink = styled.p`
+  margin: 24px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+
+  a {
+    color: #8b1a1a;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  a:hover,
+  a:focus-visible {
+    text-decoration-thickness: 2px;
+  }
+`;
+
 const ApplyBtn = styled.a`
   flex-shrink: 0;
   display: inline-block;
@@ -240,6 +257,13 @@ export default function Careers(props) {
   }, [showInternshipOpenings]);
 
   const internshipsPath = pulledInternships.path || DEFAULT_INTERNSHIPS_PATH;
+  // BRD-16: a job list links on to the Internships page (not shown on the
+  // Internships page itself, whose cards are internships).
+  const showInternshipLink =
+    defaultKind !== OPENING_KIND_INTERNSHIP && props?.careersInternshipLinkEnabled !== false;
+  const internshipLinkText =
+    (props?.careersInternshipLinkText ?? "").toString().trim() ||
+    "Looking for an internship? See internship opportunities";
   const items = useMemo(() => {
     if (!showInternshipOpenings || pulledInternships.openings.length === 0) return ownItems;
     const seen = new Set(
@@ -611,6 +635,11 @@ export default function Careers(props) {
           );
         })}
         </div>
+        {showInternshipLink ? (
+          <InternshipLink className="career-internship-link">
+            <a href={internshipsPath}>{internshipLinkText}</a>
+          </InternshipLink>
+        ) : null}
         </div>
       </PageContainer>
     </FullWidthBackground>

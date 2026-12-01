@@ -10,7 +10,7 @@ import {
   SafetyCertificateOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import SafeHtml from "@/components/cms/SafeHtml";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
@@ -102,7 +102,8 @@ export default function MissionVision(props) {
   const iconHoverBg = color("missionVisionIconHoverBgColorKey", iconBg);
   const titleColor = color("missionVisionTitleColorKey", getColor("black"));
   const textColor = color("missionVisionTextColorKey", getColor("blackLight"));
-  const mobileColor = color("missionVisionMobileColorKey", getColor("primary"));
+  // Phone numbers are 16px link text on the card: use the text-safe red.
+  const mobileColor = getTextColor(clean(props.missionVisionMobileColorKey) || "primary");
   const cardsPerRow = Math.max(1, Math.min(4, Number(props.missionVisionCardsPerRow) || 2));
 
   const sectionBgType = clean(props[`${prefix}SectionBgType`], "default");

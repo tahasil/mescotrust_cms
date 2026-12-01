@@ -223,6 +223,12 @@ const Intro = styled.p`
   line-height: 1.65;
   color: ${(p) => p.$color || "rgba(0, 0, 0, 0.65)"};
 
+  /* Body text is justified from tablet width up, like CMS rich text; phones
+     keep it left-aligned. */
+  @media (min-width: 768px) {
+    text-align: justify;
+  }
+
   @media (max-width: 640px) {
     font-size: 14px;
     margin-bottom: 18px;

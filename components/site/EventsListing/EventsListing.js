@@ -13,6 +13,7 @@ import {
   FullWidthBackground,
   PageContainer,
   getColor,
+  getTextColor,
 } from "@/styles/Theme";
 import MediaImage from "@/components/shared/MediaImage";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -23,6 +24,7 @@ import {
   formatLocationLine,
   getEventDateStatus,
   getEventImageSources,
+  formatEventTimeText,
 } from "@/components/events/eventDisplay";
 
 const FILTERS = ["all", "live", "past"];
@@ -159,7 +161,7 @@ const ListingRoot = styled.div`
 
   .events-subtitle {
     margin: 0 0 8px;
-    color: var(--events-accent);
+    color: var(--events-accent-text);
     font-size: 12px;
     font-weight: 750;
     letter-spacing: 0.15em;
@@ -260,7 +262,7 @@ const ListingRoot = styled.div`
 
   .event-card__status {
     margin: 0 0 9px;
-    color: var(--events-accent);
+    color: var(--events-accent-text);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.09em;
@@ -353,8 +355,8 @@ const ListingRoot = styled.div`
   }
 
   .event-card__button:hover {
-    border-color: var(--events-accent);
-    color: var(--events-accent);
+    border-color: var(--events-accent-text);
+    color: var(--events-accent-text);
     background: transparent;
   }
 
@@ -399,7 +401,7 @@ const ListingRoot = styled.div`
   }
 
   .events-state--error {
-    color: var(--events-accent);
+    color: var(--events-accent-text);
   }
 
   @media (max-width: 1199px) {
@@ -484,7 +486,7 @@ function EventCard({ event, buttonLabel, showDescription }) {
   const dateLabel = date
     ? `${status === "live" ? "Live · " : status === "upcoming" ? "Upcoming · " : ""}${date}`
     : "";
-  const time = safeText(event?.time);
+  const time = safeText(formatEventTimeText(event));
   const location = formatLocationLine(event);
   const description = stripMarkup(event?.description || event?.content);
 
@@ -652,6 +654,8 @@ export default function EventsListing(props) {
     "--events-ink": themeColor(props?.eventsListingTextColorKey, "Black"),
     "--events-muted": themeColor(props?.eventsListingMutedTextColorKey, "Black Light"),
     "--events-accent": themeColor(props?.eventsListingAccentColorKey, "Primary"),
+    // Small accent text (eyebrow, dates) uses the text-safe version of the accent.
+    "--events-accent-text": getTextColor(safeText(props?.eventsListingAccentColorKey) || "Primary"),
     "--events-card-bg": themeColor(props?.eventsListingCardBgColorKey, "White"),
     "--events-surface": themeColor(props?.eventsListingSurfaceColorKey, "Surface"),
     "--events-border": themeColor(props?.eventsListingBorderColorKey, "Border"),

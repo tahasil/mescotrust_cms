@@ -11,7 +11,14 @@
   --heading-color: #2a283e;
   --link-color: #e03c33;
   --link-hover-color: #b92e27;
-  --muted-text-color: rgba(42, 40, 62, 0.52);
+  /* Text-safe reds for text on light backgrounds: the brand red is 4.1:1 on
+     the cream background and the pinks about 2:1, under WCAG AA. Primary Text
+     clears 4.5:1 on cream, white and the pale grey-green cards; Primary Soft
+     Text clears 3:1 for large headings. Theme colours named "Primary Text" /
+     "Primary Soft Text" override them. */
+  --primary-text-color: var(--theme-primary-text, #c0322a);
+  --primary-soft-text-color: var(--theme-primary-soft-text, #de5a52);
+  --muted-text-color: rgba(42, 40, 62, 0.68);
   --border-color: rgba(42, 40, 62, 0.14);
   --divider-color: rgba(42, 40, 62, 0.14);
   --input-border-color: rgba(42, 40, 62, 0.14);
@@ -200,6 +207,21 @@ h6 {
 
 a {
   color: var(--link-color);
+}
+
+/* Help text under form fields on the public site: antd's default 45% black is
+   3.4:1 on white, under WCAG AA. */
+.public-site .ant-form-item .ant-form-item-extra {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+/* Links inside CMS rich text sit in running text, so they use the text-safe
+   red (the brand red is 4.1:1 on the cream background). */
+.cms-rich-text a:not([style*="color"]) {
+  color: var(--primary-text-color);
+}
+.cms-rich-text a:not([style*="color"]):hover {
+  color: var(--link-hover-color);
 }
 
 /* Admin sidebar: white background, black nav text, no underline */
@@ -1129,11 +1151,22 @@ a {
    a narrow column leaves wide gaps. Explicitly centred or right-aligned content
    keeps its alignment. */
 @media (min-width: 768px) {
-  .rich-content :is(p, li):not(
+  :is(.rich-content, .cms-rich-text) :is(p, li):not(
     .ql-align-center, .ql-align-right,
     .text-center *,
     [style*="text-align:center"] *, [style*="text-align: center"] *,
     [style*="text-align:right"] *, [style*="text-align: right"] *
+  ) {
+    text-align: justify;
+  }
+  /* Rich text saved as plain text, with no paragraph inside (FAQ answers). */
+  :is(.rich-content, .cms-rich-text):not(
+    :has(> :is(p, ul, ol, div, blockquote, table, pre, h1, h2, h3, h4, h5, h6)),
+    .text-center, .text-center *,
+    [style*="text-align:center"], [style*="text-align:center"] *,
+    [style*="text-align: center"], [style*="text-align: center"] *,
+    [style*="text-align:right"], [style*="text-align:right"] *,
+    [style*="text-align: right"], [style*="text-align: right"] *
   ) {
     text-align: justify;
   }
@@ -1192,6 +1225,26 @@ a {
   line-height: 1.08;
 }
 .fable-heading em { color: inherit; font-style: normal; }
+/* Section eyebrows and the highlighted half of section headings get their
+   colour inline from the editor, usually as var(--primary-color) or
+   var(--theme-primary-soft / -pale). Pointing those variables at the text-safe
+   tones on these elements only darkens text that uses the brand red or pinks
+   (4.1:1 and 2:1 on cream); any other colour picked in the editor is kept. */
+.fable-eyebrow,
+.partners-sub-title,
+.internshipLifecycleTitle {
+  --fable-primary: var(--primary-text-color);
+  --primary-color: var(--primary-text-color);
+  --theme-primary: var(--primary-text-color);
+  --theme-primary-soft: var(--primary-text-color);
+  --theme-primary-pale: var(--primary-text-color);
+}
+.fable-heading em,
+.noticeHeading em,
+.recognition-heading em {
+  --theme-primary-soft: var(--primary-soft-text-color);
+  --theme-primary-pale: var(--primary-soft-text-color);
+}
 .fable-about-intro {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(0,1.1fr);
@@ -1481,7 +1534,8 @@ div:has(> .fable-section.fable-scheme) {
 .fable-field input, .fable-field select, .fable-field textarea { width: 100%; padding: 14px 20px; color: var(--fable-ink); background: var(--fable-white); border: 1px solid var(--fable-border); border-radius: 16px; font: 15.5px var(--fable-body); }
 .fable-field textarea { min-height: 140px; resize: vertical; }
 .fable-field input:focus, .fable-field select:focus, .fable-field textarea:focus { outline: 2px solid var(--fable-primary); outline-offset: 2px; }
-.fable-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: fit-content; padding: 13px 26px; color: var(--fable-white); background: var(--fable-primary); border: 1px solid transparent; border-radius: 999px; font: 600 15px var(--fable-body); cursor: pointer; transition: transform .25s,background .25s; }
+/* White 15px text on the brand red is 4.3:1, under AA, so the fill is the text-safe red (5.6:1). */
+.fable-button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: fit-content; padding: 13px 26px; color: var(--fable-white); background: var(--primary-text-color); border: 1px solid transparent; border-radius: 999px; font: 600 15px var(--fable-body); cursor: pointer; transition: transform .25s,background .25s; }
 .fable-button:hover { color: var(--fable-white); background: var(--fable-primary-dark); transform: translateY(-2px); }
 @media (max-width: 1023px) {
   .fable-split, .fable-feature-grid, .fable-about-intro, .fable-about-people { grid-template-columns: 1fr; }

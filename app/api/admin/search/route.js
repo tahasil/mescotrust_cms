@@ -16,6 +16,7 @@ import Team from "@/models/Team";
 import Testimonial from "@/models/Testimonial";
 import Gallery from "@/models/Gallery";
 import Media from "@/models/Media";
+import DonateNowSubmission from "@/models/DonateNowSubmission";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +25,12 @@ export const dynamic = "force-dynamic";
 // The RBAC catalog lets this route through for any signed-in admin user
 // (lib/rbac/catalog.js, "search" special case) because it spans many modules.
 // Every group below is therefore gated here, per module, with the same
-// permission the matching list API or admin page needs. Submission data
-// (donations, contacts, careers, internships, registrations, subscribers,
-// volunteers, form entries) is never searched or returned.
+// permission the matching list API or admin page needs. Donations are searched
+// by donor name, email, mobile, order ID or receipt number for people with
+// `submissions.view` (the Donations screen's own permission); a result shows the
+// donor's name, amount, status and date only and opens the Donations list
+// filtered to that order. Other submission data (contacts, careers, internships,
+// registrations, subscribers, volunteers, form entries) is not searched.
 
 const MAX_QUERY_LENGTH = 80;
 const MIN_CONTENT_QUERY_LENGTH = 2;
@@ -44,9 +48,9 @@ function canOpen(session, href) {
   return !required || hasPermissionKey(session.permissionKeys, required);
 }
 
-function listHrefWithQuery(listHref, text) {
+function listHrefWithQuery(listHref, text, param = "q") {
   const value = String(text || "").trim().slice(0, MAX_QUERY_LENGTH);
-  return value ? `${listHref}?q=${encodeURIComponent(value)}` : listHref;
+  return value ? `${listHref}?${param}=${encodeURIComponent(value)}` : listHref;
 }
 
 // Lower is better: whole title starts with the query, then a word in it does,
@@ -100,6 +104,25 @@ function searchScreens(session, needle) {
       subtitle: screen.section,
       href: screen.href,
     }));
+}
+
+const DONATION_DATE_FORMAT = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Kolkata",
+});
+
+function donationSubtitle(doc) {
+  const amount = Number(doc.amount);
+  const date = doc.completedAt || doc.createdAt;
+  return [
+    Number.isFinite(amount) ? `₹${amount.toLocaleString("en-IN")}` : "",
+    date ? DONATION_DATE_FORMAT.format(new Date(date)) : "",
+    doc.receiptNumber ? `Receipt ${doc.receiptNumber}` : doc.orderId,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function collectMenuLabels(items, regex, found = [], depth = 0) {
@@ -282,6 +305,36 @@ const CONTENT_SOURCES = [
     }),
   },
   {
+    key: "donations",
+    label: "Donations",
+    permission: "submissions.view",
+    listHref: "/admin/donations",
+    // The Donations screen reads its filter from ?search=, not ?q=.
+    listQueryParam: "search",
+    run: (regex) =>
+      DonateNowSubmission.find({
+        isDeleted: { $ne: true },
+        $or: [
+          { "donor.name": regex },
+          { "donor.email": regex },
+          { "donor.mobile": regex },
+          { orderId: regex },
+          { receiptNumber: regex },
+        ],
+      })
+        .select("donor.name orderId amount status receiptNumber createdAt completedAt")
+        .sort({ createdAt: -1 }),
+    toItem: (doc) => ({
+      id: String(doc._id),
+      title: doc.donor?.name || doc.orderId,
+      subtitle: donationSubtitle(doc),
+      status: doc.status,
+      // There is no single-donation screen: the list filtered by the order ID
+      // shows just this donation, with its receipt actions.
+      editHref: `/admin/donations?search=${encodeURIComponent(doc.orderId || "")}`,
+    }),
+  },
+  {
     key: "media",
     label: "Media",
     permission: "media.view",
@@ -353,7 +406,7 @@ export async function GET(req) {
         ? editHref
         : source.noListQuery
           ? source.listHref
-          : listHrefWithQuery(source.listHref, item.title),
+          : listHrefWithQuery(source.listHref, item.title, source.listQueryParam),
     }));
     if (items.length === 0) return;
     groups.push({
@@ -362,7 +415,7 @@ export async function GET(req) {
       items,
       moreHref:
         !source.noListQuery && docs.length > items.length && canOpen(session, source.listHref)
-          ? listHrefWithQuery(source.listHref, query)
+          ? listHrefWithQuery(source.listHref, query, source.listQueryParam)
           : null,
     });
   });
