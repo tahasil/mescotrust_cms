@@ -1,7 +1,8 @@
 const mongoose = require("mongoose");
 
 /**
- * One-time codes for the public donation history page (UAT DON-05).
+ * One-time donor email codes: the public donation history page (UAT DON-05)
+ * and the existing donor check on the Donate form (lib/donations/emailCodes.js).
  *
  * One document per code sent. The plain code is never stored: `codeHash` is an
  * HMAC bound to `challengeId` (see lib/donations/donorHistoryAuth.js).
@@ -14,6 +15,8 @@ const donorHistoryOtpSchema = new mongoose.Schema(
   {
     challengeId: { type: String, required: true, unique: true, trim: true },
     email: { type: String, required: true, trim: true, lowercase: true },
+    // What the code was sent for; it works for nothing else.
+    purpose: { type: String, default: "donor-history" },
     codeHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
     attempts: { type: Number, default: 0 },

@@ -390,12 +390,19 @@ function loadRazorpayCheckout() {
   return razorpayScriptPromise;
 }
 
+// challengeId is set once a code has been emailed; until then the donor is on
+// the email and mobile step.
 function getInitialVerificationState() {
   return {
     email: "",
     mobile: "",
+    code: "",
+    challengeId: "",
+    codeMessage: "",
   };
 }
+
+const VERIFICATION_CODE_LENGTH = 6;
 
 export default function DonateNow(props = {}) {
   const [submitting, setSubmitting] = useState(false);
@@ -601,6 +608,22 @@ export default function DonateNow(props = {}) {
     getInitialVerificationState(),
   );
   const [verifyingDonor, setVerifyingDonor] = useState(false);
+  const [codeResendIn, setCodeResendIn] = useState(0);
+  const codeInputRef = useRef(null);
+  // Which lookup a verification answer belongs to: the donor may look up
+  // someone else while a request is on its way.
+  const lookupIdRef = useRef("");
+  lookupIdRef.current = lookupState.found ? lookupState.matchedSubmissionId : "";
+
+  useEffect(() => {
+    if (codeResendIn <= 0) return undefined;
+    const timer = window.setTimeout(() => setCodeResendIn((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [codeResendIn]);
+
+  useEffect(() => {
+    if (verificationValues.challengeId) codeInputRef.current?.focus();
+  }, [verificationValues.challengeId]);
 
   const isExistingDonor = donorType === "existing";
   const isNewDonor = donorType === "new";
@@ -784,6 +807,12 @@ export default function DonateNow(props = {}) {
   // the type meanwhile, so they read the type when the answer arrives.
   const donationCategoryRef = useRef(donationCategory);
   donationCategoryRef.current = donationCategory;
+  // The cart and type as the lookup left them. Waiting for the emailed code
+  // takes a while, so verifying refills the previous schemes only if the donor
+  // hasn't changed either since.
+  const selectedSchemesRef = useRef(selectedSchemes);
+  selectedSchemesRef.current = selectedSchemes;
+  const afterLookupRef = useRef({ schemes: null, type: "" });
 
   const notifySchemesLeftOut = (names, type) => {
     if (names.length === 0) return;
@@ -1277,6 +1306,7 @@ export default function DonateNow(props = {}) {
       delete next.donorVerification;
       delete next.verifyEmail;
       delete next.verifyMobile;
+      delete next.verifyCode;
       return next;
     });
   };
@@ -1329,6 +1359,7 @@ export default function DonateNow(props = {}) {
     const errorKeyMap = {
       email: "verifyEmail",
       mobile: "verifyMobile",
+      code: "verifyCode",
     };
     const errorKey = errorKeyMap[fieldKey];
     setErrors((previous) => {
@@ -1414,6 +1445,7 @@ export default function DonateNow(props = {}) {
       delete next.donorVerification;
       delete next.verifyEmail;
       delete next.verifyMobile;
+      delete next.verifyCode;
       return next;
     });
     try {
@@ -1503,6 +1535,8 @@ export default function DonateNow(props = {}) {
       });
       setVerificationValues(getInitialVerificationState());
 
+      let schemesAfterLookup = selectedSchemesRef.current;
+      const typeAfterLookup = donationCategoryRef.current;
       if (data?.lastDonation) {
         const restored = keepSchemesForType(
           restorePreviousSchemes(data.lastDonation, selectablePurposes),
@@ -1510,15 +1544,20 @@ export default function DonateNow(props = {}) {
         );
         if (Object.keys(restored).length > 0) {
           setSelectedSchemes(restored);
+          schemesAfterLookup = restored;
         }
       }
+      afterLookupRef.current = {
+        schemes: schemesAfterLookup,
+        type: typeAfterLookup,
+      };
 
       if (copy.donorFoundMessage) {
         notification.success({
           key: "returning-donor-lookup-notice",
           message: "Returning donor found",
           description:
-            "Donor identified. You can proceed with your donation or verify identity to update personal details.",
+            "Donor identified. You can donate now, or verify with an emailed code to see and update your details.",
           placement: "bottomRight",
         });
       }
@@ -1544,59 +1583,127 @@ export default function DonateNow(props = {}) {
     }
   };
 
-  const verifyExistingDonor = async () => {
+  const verificationRequest = async (extra) => {
+    const response = await fetch("/api/payment/donor-lookup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        token: lookupState.verificationToken,
+        email: normalizeText(verificationValues.email).toLowerCase(),
+        mobile: normalizeText(verificationValues.mobile),
+        ...extra,
+      }),
+    });
+    const data = await response.json();
+    logDonorLookupClientDebug("verify-response", {
+      ok: response.ok,
+      status: response.status,
+      payload: data,
+    });
+    return { response, data };
+  };
+
+  const setVerificationError = (message) =>
+    setErrors((previous) => ({ ...previous, donorVerification: message }));
+
+  // Step 1: the email and mobile must match the donor's record before a code
+  // is emailed. Also used by "Resend code".
+  const sendVerificationCode = async () => {
     if (!lookupState.found || lookupState.verified || verifyingDonor) return;
 
-    const verifyEmail = normalizeText(verificationValues.email).toLowerCase();
-    const verifyMobile = normalizeText(verificationValues.mobile);
     const nextErrors = {};
-
-    if (!isValidEmail(verifyEmail)) {
+    if (!isValidEmail(normalizeText(verificationValues.email).toLowerCase())) {
       nextErrors.verifyEmail = "Please enter a valid email";
     }
-    if (!isValidPhone(verifyMobile, 10, 10)) {
+    if (!isValidPhone(normalizeText(verificationValues.mobile), 10, 10)) {
       nextErrors.verifyMobile = "Please enter a valid 10-digit mobile number";
     }
-
     if (Object.keys(nextErrors).length > 0) {
       setErrors((previous) => ({ ...previous, ...nextErrors }));
       return;
     }
     if (!lookupState.verificationToken) {
+      setVerificationError("Verification expired. Please lookup again.");
+      return;
+    }
+
+    const lookupId = lookupState.matchedSubmissionId;
+    setVerifyingDonor(true);
+    setErrors((previous) => {
+      const next = { ...previous };
+      delete next.donorVerification;
+      delete next.verifyCode;
+      return next;
+    });
+    try {
+      const { response, data } = await verificationRequest();
+      if (lookupIdRef.current !== lookupId) return;
+      if (!response.ok || !data?.codeSent || !data?.challengeId) {
+        setVerificationError(data?.error || "We couldn't send a code. Please try again.");
+        return;
+      }
+      if (data.verificationToken) {
+        setLookupState((previous) => ({
+          ...previous,
+          verificationToken: String(data.verificationToken),
+        }));
+      }
+      setVerificationValues((previous) => ({
+        ...previous,
+        code: "",
+        challengeId: String(data.challengeId),
+        codeMessage: String(data.message || ""),
+      }));
+      setCodeResendIn(Number(data.resendAfterSeconds) || 60);
+    } catch (error) {
+      logDonorLookupClientDebug("send-code-failed", { message: error?.message || "" });
+      if (lookupIdRef.current === lookupId) {
+        setVerificationError("We couldn't send a code. Please try again.");
+      }
+    } finally {
+      setVerifyingDonor(false);
+    }
+  };
+
+  const changeVerificationContact = () => {
+    setVerificationValues((previous) => ({
+      ...getInitialVerificationState(),
+      email: previous.email,
+      mobile: previous.mobile,
+    }));
+    setErrors((previous) => {
+      const next = { ...previous };
+      delete next.donorVerification;
+      delete next.verifyCode;
+      return next;
+    });
+  };
+
+  // Step 2: only a correct code brings back the donor's full details.
+  const verifyExistingDonor = async () => {
+    if (!lookupState.found || lookupState.verified || verifyingDonor) return;
+    if (verificationValues.code.length !== VERIFICATION_CODE_LENGTH) {
       setErrors((previous) => ({
         ...previous,
-        donorVerification: "Verification expired. Please lookup again.",
+        verifyCode: `Enter the ${VERIFICATION_CODE_LENGTH}-digit code from the email`,
       }));
       return;
     }
 
+    const lookupId = lookupState.matchedSubmissionId;
     setVerifyingDonor(true);
     try {
-      const response = await fetch("/api/payment/donor-lookup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token: lookupState.verificationToken,
-          email: verifyEmail,
-          mobile: verifyMobile,
-          include: lookupAutofillFields.join(","),
-        }),
+      const { response, data } = await verificationRequest({
+        challengeId: verificationValues.challengeId,
+        code: verificationValues.code,
+        include: lookupAutofillFields.join(","),
       });
-      const data = await response.json();
-      logDonorLookupClientDebug("verify-response", {
-        ok: response.ok,
-        status: response.status,
-        payload: data,
-      });
+      if (lookupIdRef.current !== lookupId) return;
 
       if (!response.ok || !data?.verified || !data?.donor) {
-        setErrors((previous) => ({
-          ...previous,
-          donorVerification:
-            data?.error ||
-            "Verification failed. Please check your details and try again.",
-        }));
-        setVerifyingDonor(false);
+        setVerificationError(
+          data?.error || "Verification failed. Please check your details and try again.",
+        );
         return;
       }
 
@@ -1622,7 +1729,10 @@ export default function DonateNow(props = {}) {
       });
 
       const lastDonationData = data?.lastDonation || lookupState?.lastDonation;
-      if (lastDonationData) {
+      const cartUntouched =
+        selectedSchemesRef.current === afterLookupRef.current.schemes &&
+        donationCategoryRef.current === afterLookupRef.current.type;
+      if (lastDonationData && cartUntouched) {
         const previousSchemes = restorePreviousSchemes(
           lastDonationData,
           selectablePurposes,
@@ -1664,6 +1774,7 @@ export default function DonateNow(props = {}) {
         delete next.donorVerification;
         delete next.verifyEmail;
         delete next.verifyMobile;
+        delete next.verifyCode;
         return next;
       });
       notification.success({
@@ -2282,6 +2393,13 @@ export default function DonateNow(props = {}) {
     );
   };
 
+  const codeStep = Boolean(verificationValues.challengeId);
+  const onVerifyEnter = (event, action) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    action();
+  };
+
   const summaryCategoryText = isNonZakatOnlyEnforced
     ? "Non-Zakat"
     : donationCategory || "Not chosen yet";
@@ -2551,10 +2669,12 @@ export default function DonateNow(props = {}) {
                   {isExistingDonor && lookupState.found && !lookupState.verified ? (
                     <Col {...FORM_GRID_FULL_COL_PROPS}>
                       <VerificationPanel>
-                        <h4>Verify Identity to Edit Personal Details</h4>
+                        <h4>Verify Your Identity to See Your Details</h4>
                         <p>
-                          For security, donor details are masked. If you want to
-                          update your personal or contact details, verify below.
+                          For security, your saved details are masked. Enter your
+                          registered email and mobile number and we&apos;ll email
+                          you a {VERIFICATION_CODE_LENGTH}-digit code. Your full
+                          details show once the code is checked.
                         </p>
                         <Row gutter={[12, 8]}>
                           <Col xs={24} md={12}>
@@ -2565,6 +2685,9 @@ export default function DonateNow(props = {}) {
                             <FieldInput
                               type="email"
                               value={verificationValues.email}
+                              aria-label="Verification Email"
+                              disabled={verifyingDonor || codeStep}
+                              onKeyDown={(event) => onVerifyEnter(event, sendVerificationCode)}
                               placeholder="Enter registered email"
                               onChange={(event) =>
                                 handleVerificationValue(
@@ -2587,6 +2710,9 @@ export default function DonateNow(props = {}) {
                               inputMode="numeric"
                               maxLength={10}
                               value={verificationValues.mobile}
+                              aria-label="Verification Mobile"
+                              disabled={verifyingDonor || codeStep}
+                              onKeyDown={(event) => onVerifyEnter(event, sendVerificationCode)}
                               placeholder="Enter registered mobile"
                               onChange={(event) =>
                                 handleVerificationValue(
@@ -2599,17 +2725,84 @@ export default function DonateNow(props = {}) {
                               <FieldError>{errors.verifyMobile}</FieldError>
                             ) : null}
                           </Col>
+                          {codeStep ? (
+                            <Col xs={24} md={12}>
+                              <FieldLabel>
+                                Verification Code
+                                <span className="req">*</span>
+                              </FieldLabel>
+                              <FieldInput
+                                ref={codeInputRef}
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                maxLength={VERIFICATION_CODE_LENGTH}
+                                value={verificationValues.code}
+                                aria-label="Verification Code"
+                                placeholder={`Enter the ${VERIFICATION_CODE_LENGTH}-digit code`}
+                                disabled={verifyingDonor}
+                                onKeyDown={(event) => onVerifyEnter(event, verifyExistingDonor)}
+                                onChange={(event) =>
+                                  handleVerificationValue(
+                                    "code",
+                                    toDigits(event.target.value).slice(
+                                      0,
+                                      VERIFICATION_CODE_LENGTH,
+                                    ),
+                                  )
+                                }
+                              />
+                              {errors.verifyCode ? (
+                                <FieldError>{errors.verifyCode}</FieldError>
+                              ) : null}
+                            </Col>
+                          ) : null}
                         </Row>
+                        <div role="status">
+                          {codeStep ? (
+                            <p className="code-message">{verificationValues.codeMessage}</p>
+                          ) : null}
+                        </div>
                         {errors.donorVerification ? (
                           <FieldError>{errors.donorVerification}</FieldError>
                         ) : null}
-                        <VerifyButton
-                          type="button"
-                          disabled={verifyingDonor}
-                          onClick={verifyExistingDonor}
-                        >
-                          {verifyingDonor ? "Verifying..." : "Verify & Unlock"}
-                        </VerifyButton>
+                        <VerifyActions>
+                          <VerifyButton
+                            type="button"
+                            disabled={verifyingDonor}
+                            onClick={codeStep ? verifyExistingDonor : sendVerificationCode}
+                          >
+                            {codeStep
+                              ? verifyingDonor
+                                ? "Please wait..."
+                                : "Verify & Show My Details"
+                              : verifyingDonor
+                                ? "Sending code..."
+                                : "Email Me a Code"}
+                          </VerifyButton>
+                          {codeStep ? (
+                            <>
+                              <button
+                                type="button"
+                                className="verify-link"
+                                disabled={verifyingDonor || codeResendIn > 0}
+                                onClick={sendVerificationCode}
+                              >
+                                {codeResendIn > 0
+                                  ? `Resend code in ${codeResendIn}s`
+                                  : "Resend code"}
+                              </button>
+                              <button
+                                type="button"
+                                className="verify-link"
+                                disabled={verifyingDonor}
+                                onClick={changeVerificationContact}
+                              >
+                                Change email or mobile
+                              </button>
+                            </>
+                          ) : null}
+                        </VerifyActions>
                       </VerificationPanel>
                     </Col>
                   ) : null}
@@ -3006,10 +3199,37 @@ const VerificationPanel = styled.div`
     font-size: 12px;
     line-height: 1.5;
   }
+  .code-message {
+    margin: 10px 0 0;
+    font-size: 13px;
+  }
+`;
+
+const VerifyActions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 10px;
+  .verify-link {
+    border: 0;
+    padding: 6px 0;
+    background: none;
+    color: ${getTextColor("primary")};
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .verify-link:disabled {
+    color: rgba(0, 0, 0, 0.6);
+    text-decoration: none;
+    cursor: not-allowed;
+  }
 `;
 
 const VerifyButton = styled.button`
-  margin-top: 10px;
   min-height: 40px;
   border-radius: 999px;
   border: 1px solid ${getColor("primary")};

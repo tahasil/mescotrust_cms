@@ -3,6 +3,9 @@ const mongoose = require("mongoose");
 require("dotenv").config({ path: ".env" });
 
 const DonateNowSubmission = require("../models/DonateNowSubmission");
+const DonorHistoryOtp = require("../models/DonorHistoryOtp");
+const { CODE_PURPOSES } = require("../lib/donations/emailCodes");
+const { generateChallengeId, getHistoryKey, hashOtp } = require("../lib/donations/donorHistoryAuth");
 
 function fieldByLabel(page, label) {
   return page
@@ -320,6 +323,77 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     } finally {
       // Clean up seeded document
       await DonateNowSubmission.deleteOne({ _id: seededDoc._id });
+    }
+  });
+
+  test("Existing Donor: full details show only after the emailed code is checked", async ({ page }) => {
+    const stamp = Date.now();
+    const email = `donor.code.${stamp}@example.com`;
+    const mobile = `97${String(stamp).slice(-8)}`;
+    const challengeId = generateChallengeId();
+    const seeded = await DonateNowSubmission.create({
+      orderId: `DON_E2E_CODE_${stamp}`,
+      amount: 9000,
+      currency: "INR",
+      purpose: "Sewing Machine Sponsorship",
+      donationCategory: "Zakat",
+      schemes: [{ schemeId: "sewing-machine", schemeName: "Sewing Machine Sponsorship", amount: 9000, quantity: 1, subtotal: 9000 }],
+      donor: { name: "Code Test Donor", email, mobile, pan: "ABCDE1234F", address: "123 Marine Drive", city: "Mumbai", state: "Maharashtra", country: "India", pincode: "400001" },
+      source: "DonateNow",
+      donorType: "new",
+      status: "success",
+    });
+    // The code is seeded and only the "email me a code" answer is faked, so no
+    // email goes out; the code itself is checked by the real route.
+    await DonorHistoryOtp.create({
+      challengeId,
+      email,
+      purpose: CODE_PURPOSES.donateForm,
+      codeHash: hashOtp(challengeId, "123456", getHistoryKey()),
+      expiresAt: new Date(Date.now() + 5 * 60_000),
+      purgeAt: new Date(Date.now() + 5 * 60_000),
+    });
+    await page.route("**/api/payment/donor-lookup", async (route) => {
+      const body = route.request().postDataJSON() || {};
+      if (body.challengeId) return route.continue();
+      return route.fulfill({ json: { ok: true, verified: false, codeSent: true, challengeId, message: "We've emailed a 6-digit code.", resendAfterSeconds: 60 } });
+    });
+
+    try {
+      await openDonationForm(page);
+      await selectAntOption(page, "Select donor type", "Existing Donor");
+      const lookupInput = fieldByLabel(page, "Email / Mobile No.");
+      await lookupInput.fill(email);
+      await lookupInput.press("Enter");
+      const name = fieldByLabel(page, "Full Name");
+      await expect(name).toHaveValue(/\*/);
+
+      await expect(page.getByLabel("Verification Code")).toHaveCount(0);
+      await page.getByLabel("Verification Email").fill(email);
+      await page.getByLabel("Verification Mobile").fill(mobile);
+      await page.getByRole("button", { name: "Email Me a Code" }).click();
+
+      const code = page.getByLabel("Verification Code");
+      await expect(code).toBeFocused();
+      await expect(name).toHaveValue(/\*/);
+      await expect(page.getByRole("button", { name: /Resend code in/ })).toBeDisabled();
+
+      await code.fill("654321");
+      await page.getByRole("button", { name: "Verify & Show My Details" }).click();
+      await expect(page.getByText("That code is incorrect or has expired")).toBeVisible();
+      await expect(name).toHaveValue(/\*/);
+
+      // A cart changed while waiting for the code is left alone.
+      await schemeCard(page, "Medical AID").click();
+      await code.fill("123456");
+      await code.press("Enter");
+      await expect(name).toHaveValue("Code Test Donor");
+      await expect(fieldByLabel(page, "PAN")).toHaveValue("ABCDE1234F");
+      await expect(page.getByLabel("Verification Code")).toHaveCount(0);
+      await expect(page.locator('section[aria-label="Your donation"] .item-title')).toHaveText(["Sewing Machine Sponsorship", "Medical AID"]);
+    } finally {
+      await DonateNowSubmission.deleteOne({ _id: seeded._id });
+      await DonorHistoryOtp.deleteOne({ challengeId });
     }
   });
 

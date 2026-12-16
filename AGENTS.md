@@ -85,7 +85,7 @@ Models in `models/`:
 - `ReceiptCounter` (collection: `receipt_counters`; one document per calendar year, `_id: "2026"`, `seq` incremented atomically; `"2026-27"`-style counters are from the earlier financial-year numbering and unused)
 - `DonorProfile` (collection: `donor_profiles`; a donor's own contact details from /my-donations, one per email, no PAN; used to prefill the next donation when it is newer than their latest donation; a number replaced here no longer finds or verifies the donor; overseas numbers keep their country code)
 - `DonationReceiptSettings` (collection: `donation_receipt_settings`; single document with the admin-edited receipt email subject, opening and closing text)
-- `DonorHistoryOtp` (collection: `donor_history_otps`; hashed one-time codes for the public donation history page, TTL-purged)
+- `DonorHistoryOtp` (collection: `donor_history_otps`; hashed one-time codes for the public donation history page and the Donate form's existing donor check, kept apart by `purpose`, TTL-purged)
 - `AlumniProfile` (collection: `alumni_profiles`; one alumni member: private email/phone, institution, batch, country, profession, photo, privacy choices, status `pending`/`approved`/`rejected`/`archived`, featured for the Showcase)
 - `AlumniPost` (collection: `alumni_posts`; `job`/`story`/`community`/`meetup` posts by members or MESCO, moderated)
 - `AlumniReply` (collection: `alumni_replies`; members' replies to posts)
@@ -204,7 +204,7 @@ NPM scripts:
 - `npm run test:page-redirects` -> offline tests for the redirects written when a page changes address (no database)
 - `npm run test:page-editor` -> offline contract tests for hidden blocks, share image validation, publish permission and the page editor buttons
 - `npm run test:receipts` -> offline contract tests for donation receipts: financial-year numbering, the PDF (MESCO's receipt design and logo, page breaks, footer line breaks), the logo inline in the receipt email, the settings screen under System > Receipts, the post-payment download pass, callback single-send and no downgrade, sent status, download scoping
-- `npm run test:donor-profile` -> offline contract tests for donor My details: validation (overseas numbers), newer details win, replaced numbers, session scoping, use in lookup and payment initiate, no stored details or PAN echoed to an unverified donor
+- `npm run test:donor-profile` -> offline contract tests for donor My details: validation (overseas numbers), newer details win, replaced numbers, session scoping, use in lookup and payment initiate, no stored details or PAN echoed to an unverified donor, and the emailed codes (single use, per page and donor, lock, expiry, resend wait)
 - `npm run test:donor-history` -> donation history (DON-05) contract tests: offline OTP/session/PII checks, plus HTTP scenarios when `npm run dev` is running (set `DONOR_HISTORY_TEST_EMAIL` to also exercise real code and receipt emails)
 - `npm run test:faqs` -> 13-scenario contract test suite for FAQ management, document section 6 requirements, admin sidebar, shortcode integration, and FAQ sections loaded on the server (FAQPage data in the first HTML)
 - `npm run test:event-rsvp` -> 19-scenario offline contract test suite for event RSVP (NEW-06): seat rules, closing rules, change links, calendar files and emails
@@ -445,6 +445,7 @@ Key implementation files:
 - `app/admin/(authenticated)/career-submissions/page.js` (Admin career submissions list, review, export, and status management UI)
 - `scripts/test-internship-submissions-contracts.js` (Automated 14-scenario contract test suite for Internship component, submissions, compact CV ellipsis, and exports)
 - `lib/donations/donorHistoryAuth.js` (Donation history OTP, session token, identifier parsing and PII-safe row mapping; builtin imports only so scripts can require it)
+- `lib/donations/emailCodes.js` (sends and checks the donor email codes for both My Donations and `app/api/payment/donor-lookup`. On the Donate form an existing donor sees masked details until the email and mobile match and the emailed code is correct; they can still donate unverified with the details on file. Verifying refills the previous schemes only if the cart hasn't changed since the lookup)
 - `lib/donations/signedToken.js` (HMAC token sign/verify shared by donor lookup and donor history, each with its own key)
 - `app/api/public/donor-history/` (request-otp, verify-otp, list/sign-out, receipt re-send routes)
 - `app/(site)/my-donations/page.js` + `components/donations/DonationHistoryClient.js` (Public donation history page)

@@ -375,12 +375,13 @@ Tracks background bulk optimization jobs.
 **File:** `models/DonorHistoryOtp.js`
 **Collection:** `donor_history_otps`
 
-One-time codes for the public donation history page (UAT DON-05). One row per code sent.
+One-time donor email codes, for the public donation history page (UAT DON-05) and the Donate form's existing donor check. One row per code sent.
 
 | Field         | Type   | Required | Description |
 |---------------|--------|----------|-------------|
 | challengeId   | String | yes      | Random 32-hex id returned to the browser; unique |
 | email         | String | yes      | Donor email the code was sent to (lowercase) |
+| purpose       | String | no       | `donor-history` (default) or `donate-form`; the code works for nothing else |
 | codeHash      | String | yes      | HMAC of `challengeId` + code; the plain code is never stored |
 | expiresAt     | Date   | yes      | Code stops working (10 minutes) |
 | attempts      | Number | no       | Verify attempts so far; locked at 5 |
@@ -614,9 +615,14 @@ Utility file: `lib/ccavenue.js` â€” exports `encrypt(data, workingKey)` and
 ### 4.5 Auto-fill Donor Lookup
 
 `GET /api/payment/donor-lookup?q=<email_or_mobile>`
-- Searches `donations` collection for latest successful donation matching email or mobile
-- Returns donor details (name, email, mobile, PAN, address, city, state, country, pincode)
-- Used by the "Email / Mobile No." field at top of form to pre-fill fields
+- Finds the latest donation matching the email or mobile and returns the donor's details **masked**, plus a 10-minute `verificationToken`
+- Used by the "Email / Mobile No." field at top of form; the donor can donate with the masked details on file
+
+`POST /api/payment/donor-lookup` returns the full details, in two steps:
+1. `{ token, email, mobile }`: both must match the donor's record, then a 6-digit code is emailed. Answer: `{ verified: false, codeSent: true, challengeId, sentTo, message, resendAfterSeconds, verificationToken }`, no details.
+2. The same plus `{ challengeId, code }`: `{ verified: true, donor, lastDonation, verificationProof }`. Payment initiate needs the proof to accept edited details.
+
+Codes are shared with donation history (`lib/donations/emailCodes.js`): 10-minute expiry, 5 attempts, 60 seconds between sends, 5 an hour per email. A code only works for the page it was sent for (`purpose`).
 
 ### 4.5.1 Donation History (UAT DON-05)
 

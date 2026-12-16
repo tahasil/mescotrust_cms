@@ -12,6 +12,9 @@ const {
   computeMultipleSchemesAmount,
 } = require("../lib/donateNowConfig");
 const DonateNowSubmission = require("../models/DonateNowSubmission");
+const DonorHistoryOtp = require("../models/DonorHistoryOtp");
+const { CODE_PURPOSES } = require("../lib/donations/emailCodes");
+const { generateChallengeId, getHistoryKey, hashOtp } = require("../lib/donations/donorHistoryAuth");
 
 const TEST_PURPOSES = [
   {
@@ -373,7 +376,16 @@ async function runTests() {
     assert.strictEqual(getData.lastDonation.schemes[0].schemeId, "education-adoption-scheme");
     assert.strictEqual(getData.lastDonation.schemes[0].quantity, 2);
 
-    // Test POST verify
+    // Test POST verify. The code row is created here, so no email is sent.
+    const challengeId = generateChallengeId();
+    await DonorHistoryOtp.create({
+      challengeId,
+      email: testEmail,
+      purpose: CODE_PURPOSES.donateForm,
+      codeHash: hashOtp(challengeId, "123456", getHistoryKey()),
+      expiresAt: new Date(Date.now() + 60_000),
+      purgeAt: new Date(Date.now() + 60_000),
+    });
     const postRes = await fetch("http://localhost:3000/api/payment/donor-lookup", {
       method: "POST",
       headers: {
@@ -385,6 +397,8 @@ async function runTests() {
         token: getData.verificationToken,
         email: testEmail,
         mobile: testMobile,
+        challengeId,
+        code: "123456",
         include: "name,email,mobile,pan",
       }),
     });
@@ -396,6 +410,7 @@ async function runTests() {
 
     // Clean up
     await DonateNowSubmission.deleteOne({ _id: seed._id });
+    await DonorHistoryOtp.deleteOne({ challengeId });
   });
 
   console.log(`\n=== Summary: ${passed}/${total} passed ===`);

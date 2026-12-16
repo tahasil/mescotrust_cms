@@ -6,8 +6,13 @@ import { mobileStillValid, overlayProfile } from "@/lib/donations/donorProfile";
 import { maskMobile } from "@/lib/donateNowConfig";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
 import { signToken, verifySignedToken } from "@/lib/donations/signedToken";
+import { isEmailConfigured } from "@/lib/email";
+import { CODE_PURPOSES, consumeEmailCode, issueEmailCode } from "@/lib/donations/emailCodes";
+import { emailDonorCode } from "@/lib/donations/donorHistoryServer";
 import {
+  VERIFY_OTP_FAILED_MESSAGE,
   escapeRegex,
+  getHistoryKey,
   getMobileVariants,
   isValidEmail,
   toDigits,
@@ -300,7 +305,12 @@ export async function GET(req) {
 }
 
 /**
- * Secure verification before exposing full donor details.
+ * Verification before exposing full donor details, in two steps:
+ *   1. `{ token, email, mobile }`: both must match the donor's record; a
+ *      6-digit code is emailed and `{ verified: false, codeSent: true,
+ *      challengeId }` comes back, with no donor details.
+ *   2. The same plus `{ challengeId, code }`: the full details and the proof
+ *      that payment initiate needs to accept edited details.
  */
 export async function POST(req) {
   try {
@@ -315,7 +325,7 @@ export async function POST(req) {
     const token = toTrimmedString(body?.token);
     const email = toTrimmedString(body?.email).toLowerCase();
     const mobile = toTrimmedString(body?.mobile);
-    const panLast4 = toTrimmedString(body?.panLast4).toUpperCase();
+    const challengeId = toTrimmedString(body?.challengeId);
     const include = getReusableFieldKeys(body?.include);
 
     const tokenPayload = verifyVerificationToken(token);
@@ -370,6 +380,58 @@ export async function POST(req) {
             "Verification failed. Please check your registered email and mobile number.",
         },
         { status: 401 },
+      );
+    }
+
+    const key = getHistoryKey();
+    if (!challengeId) {
+      if (!key || !isEmailConfigured()) {
+        console.error("[donor-lookup] can't send codes: NEXTAUTH_SECRET or mail provider missing");
+        return NextResponse.json(
+          {
+            verified: false,
+            error:
+              "We can't email a code right now. You can still donate with the details we have on file.",
+          },
+          { status: 503 },
+        );
+      }
+      const { status, body: result } = await issueEmailCode({
+        email: donorEmail,
+        purpose: CODE_PURPOSES.donateForm,
+        key,
+        send: (message) => emailDonorCode({ ...message, purpose: CODE_PURPOSES.donateForm }),
+      });
+      return NextResponse.json(
+        {
+          ...result,
+          verified: false,
+          codeSent: status === 200,
+          // A fresh token, so the lookup doesn't expire before the code does.
+          ...(status === 200
+            ? {
+                verificationToken: createVerificationToken({
+                  sid: tokenPayload.sid,
+                  exp: Date.now() + VERIFICATION_TTL_MS,
+                }),
+              }
+            : {}),
+        },
+        { status },
+      );
+    }
+
+    const codeEmail = await consumeEmailCode({
+      challengeId,
+      code: body?.code,
+      purpose: CODE_PURPOSES.donateForm,
+      key,
+      email: donorEmail,
+    });
+    if (!codeEmail) {
+      return NextResponse.json(
+        { verified: false, error: VERIFY_OTP_FAILED_MESSAGE },
+        { status: 400 },
       );
     }
 

@@ -107,6 +107,11 @@ test("5. Saved details are used for the next donation, verified or not", () => {
   assert.match(lookup, /overlayProfile\(donation\?\.donor \|\| \{\}, savedProfile, donation\?\.completedAt \|\| donation\?\.createdAt\)/);
   assert.match(lookup, /DonorProfile\.findOne\(\{ mobile: \{ \$in: mobileVariants \} \}\)\.sort\(\{ updatedAt: -1 \}\)/);
   assert.match(lookup, /if \(!emailMatch \|\| !mobileMatch\)/, "email is still required");
+  // Email and mobile alone never return the details: the code is checked first.
+  const post = lookup.slice(lookup.indexOf("export async function POST"));
+  const mismatch = post.indexOf("if (!emailMatch || !mobileMatch)");
+  const codeCheck = post.indexOf("if (!codeEmail)");
+  assert.ok(mismatch > 0 && codeCheck > mismatch && post.indexOf("verified: true") > codeCheck);
   assert.match(lookup, /mobileStillValid\(q, donation\?\.donor\?\.mobile, owner/, "a replaced number no longer finds the donor");
   const initiate = source("app/api/payment/initiate/route.js");
   assert.match(initiate, /const linkedProfile = overlayProfile\(linkedDonation\?\.donor \|\| \{\}, savedProfile, donatedAt\)/);
@@ -125,4 +130,128 @@ test("7. The details form never unsubscribes a donor whose choice it couldn't lo
   const form = source("components/donations/DonorDetailsForm.js");
   assert.match(form, /\.\.\.\(newsletterKnown \? \{ newsletter \} : \{\}\)/);
   assert.match(form, /maxLength: PROFILE_LIMITS\.name/);
+});
+
+// ---- Emailed codes (lib/donations/emailCodes.js), with the model stubbed ----
+
+const DonorHistoryOtp = require("../models/DonorHistoryOtp");
+const { CODE_PURPOSES, consumeEmailCode, issueEmailCode } = require("../lib/donations/emailCodes.js");
+const { OTP_MAX_ATTEMPTS, getHistoryKey } = require("../lib/donations/donorHistoryAuth.js");
+
+// Just enough of MongoDB for the queries emailCodes.js makes.
+function stubOtpModel(t) {
+  const rows = [];
+  const matches = (row, filter) =>
+    Object.entries(filter).every(([field, want]) => {
+      const value = row[field] ?? null;
+      if (want && typeof want === "object" && !(want instanceof Date)) {
+        if ("$gt" in want) return value > want.$gt;
+        if ("$lt" in want) return value < want.$lt;
+        if ("$ne" in want) return value !== want.$ne;
+      }
+      return value === want;
+    });
+  const apply = (row, update) => {
+    Object.assign(row, update.$set);
+    Object.entries(update.$inc || {}).forEach(([field, by]) => (row[field] += by));
+  };
+  t.mock.method(DonorHistoryOtp, "create", async (doc) => {
+    rows.unshift({ attempts: 0, createdAt: new Date(), ...doc });
+  });
+  t.mock.method(DonorHistoryOtp, "find", (filter) => {
+    const query = { sort: () => query, select: () => query, lean: async () => rows.filter((row) => matches(row, filter)) };
+    return query;
+  });
+  t.mock.method(DonorHistoryOtp, "findOneAndUpdate", (filter, update) => ({
+    lean: async () => {
+      const row = rows.find((item) => matches(item, filter));
+      if (row) apply(row, update);
+      return row ? { ...row } : null;
+    },
+  }));
+  const updateAll = (limit) => async (filter, update) => {
+    const hit = rows.filter((row) => matches(row, filter)).slice(0, limit);
+    hit.forEach((row) => apply(row, update));
+    return { modifiedCount: hit.length };
+  };
+  t.mock.method(DonorHistoryOtp, "updateOne", updateAll(1));
+  t.mock.method(DonorHistoryOtp, "updateMany", updateAll(Infinity));
+  return rows;
+}
+
+const codeKey = getHistoryKey({ NEXTAUTH_SECRET: "unit-test-secret" });
+
+async function sendCode(purpose, email = "donor@example.test") {
+  let sent = null;
+  const result = await issueEmailCode({
+    email,
+    purpose,
+    key: codeKey,
+    send: async (message) => {
+      sent = message;
+      return { delivered: true };
+    },
+  });
+  return { ...result, sent };
+}
+
+test("8. A code works once, only for the donor and the page it was sent for", async (t) => {
+  const rows = stubOtpModel(t);
+  const { status, body, sent } = await sendCode(CODE_PURPOSES.donateForm);
+  assert.strictEqual(status, 200);
+  assert.match(sent.code, /^\d{6}$/);
+  assert.ok(!JSON.stringify([rows, body]).includes(sent.code), "the code is only in the email");
+  const check = (extra) =>
+    consumeEmailCode({
+      challengeId: body.challengeId,
+      code: sent.code,
+      purpose: CODE_PURPOSES.donateForm,
+      key: codeKey,
+      email: "donor@example.test",
+      ...extra,
+    });
+  assert.strictEqual(await check({ purpose: CODE_PURPOSES.history }), "", "not for My Donations");
+  assert.strictEqual(await check({ email: "someone.else@example.test" }), "", "not for another donor");
+  assert.strictEqual(await check({ key: "" }), "");
+  assert.strictEqual(await check(), "donor@example.test");
+  assert.strictEqual(await check(), "", "used up");
+});
+
+test("9. Codes lock after too many wrong tries and expire", async (t) => {
+  const rows = stubOtpModel(t);
+  const { body, sent } = await sendCode(CODE_PURPOSES.donateForm);
+  const args = { challengeId: body.challengeId, purpose: CODE_PURPOSES.donateForm, key: codeKey };
+  const wrong = sent.code === "000000" ? "111111" : "000000";
+  for (let i = 0; i < OTP_MAX_ATTEMPTS; i += 1) {
+    assert.strictEqual(await consumeEmailCode({ ...args, code: wrong }), "");
+  }
+  assert.strictEqual(await consumeEmailCode({ ...args, code: sent.code }), "", "locked");
+  rows[0].attempts = 0;
+  rows[0].expiresAt = new Date(Date.now() - 1);
+  assert.strictEqual(await consumeEmailCode({ ...args, code: sent.code }), "", "expired");
+});
+
+test("10. Asking again within a minute sends nothing new, and a failed email leaves no usable code", async (t) => {
+  const rows = stubOtpModel(t);
+  const first = await sendCode(CODE_PURPOSES.donateForm);
+  const again = await sendCode(CODE_PURPOSES.donateForm);
+  assert.strictEqual(again.sent, null);
+  assert.strictEqual(again.body.challengeId, first.body.challengeId);
+  assert.ok((await sendCode(CODE_PURPOSES.history)).sent, "My Donations has its own wait");
+
+  const failed = await issueEmailCode({
+    email: "other@example.test",
+    purpose: CODE_PURPOSES.donateForm,
+    key: codeKey,
+    send: async () => ({ delivered: false, error: "test" }),
+  });
+  assert.strictEqual(failed.status, 502);
+  assert.ok(rows.find((row) => row.email === "other@example.test").invalidatedAt);
+});
+
+test("11. The email says what the code is for", () => {
+  const template = source("lib/emailTemplates/donorHistoryOtp.js");
+  for (const purpose of Object.values(CODE_PURPOSES)) {
+    assert.ok(template.includes(`"${purpose}": {`), `${purpose} has its own wording`);
+  }
 });

@@ -1,15 +1,10 @@
 import { connectDB } from "@/lib/db";
-import DonorHistoryOtp from "@/models/DonorHistoryOtp";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
+import { CODE_PURPOSES, consumeEmailCode } from "@/lib/donations/emailCodes";
 import {
-  OTP_LENGTH,
-  OTP_MAX_ATTEMPTS,
   VERIFY_OTP_FAILED_MESSAGE,
   getHistoryKey,
-  isValidChallengeId,
   issueHistorySession,
-  otpMatches,
-  toDigits,
 } from "@/lib/donations/donorHistoryAuth";
 import {
   historyUnavailable,
@@ -40,38 +35,19 @@ export async function POST(req) {
   if (!key) return historyUnavailable("NEXTAUTH_SECRET is not set");
 
   const body = await readJsonBody(req);
-  const challengeId = String(body?.challengeId ?? "").trim().toLowerCase();
-  const code = toDigits(body?.code);
-  if (!isValidChallengeId(challengeId) || code.length !== OTP_LENGTH) return failed();
 
   try {
     await connectDB();
-    const now = new Date();
+    const email = await consumeEmailCode({
+      challengeId: body?.challengeId,
+      code: body?.code,
+      purpose: CODE_PURPOSES.history,
+      key,
+    });
+    if (!email) return failed();
 
-    // Count the attempt atomically before comparing, so parallel guesses
-    // can't get past the attempt limit.
-    const otp = await DonorHistoryOtp.findOneAndUpdate(
-      {
-        challengeId,
-        consumedAt: null,
-        invalidatedAt: null,
-        expiresAt: { $gt: now },
-        attempts: { $lt: OTP_MAX_ATTEMPTS },
-      },
-      { $inc: { attempts: 1 } },
-      { new: true },
-    ).lean();
-
-    if (!otp || !otpMatches(challengeId, code, otp.codeHash, key)) return failed();
-
-    const consumed = await DonorHistoryOtp.updateOne(
-      { challengeId, consumedAt: null },
-      { $set: { consumedAt: now } },
-    );
-    if (!consumed.modifiedCount) return failed();
-
-    const res = jsonNoStore({ ok: true, email: otp.email });
-    return setHistorySessionCookie(res, req, issueHistorySession(otp.email, key));
+    const res = jsonNoStore({ ok: true, email });
+    return setHistorySessionCookie(res, req, issueHistorySession(email, key));
   } catch (err) {
     console.error("[donor-history] verify-otp failed:", err?.message || err);
     return jsonNoStore(
