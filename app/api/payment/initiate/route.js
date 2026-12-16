@@ -18,19 +18,24 @@ import {
   getSiteUrl,
 } from "@/lib/paymentGateway";
 import {
-  getDefaultDonateNowPurposes,
   isPanRequiredForAmount,
-  isSchemeNonZakatOnly,
   PAN_REQUIRED_MESSAGE,
   PAN_REQUIRED_VERIFY_MESSAGE,
-  PURPOSE_ID_ALIASES,
 } from "@/lib/donateNowConfig";
+import {
+  resolveDonationCategory,
+  verifyDonationRequest,
+} from "@/lib/donations/donationRequest";
+import {
+  isNonZakatOnlyOnPage,
+  loadNonZakatRulesForPage,
+} from "@/lib/donations/donateNowPageRules";
 
 function toSafeString(value, maxLength = 500) {
   return String(value ?? "").trim().slice(0, maxLength);
 }
 
-// Multi-scheme support: validates schemes array and computes trusted totals
+
 function toDigits(value) {
   return String(value ?? "").replace(/\D/g, "");
 }
@@ -84,122 +89,33 @@ function verifyDonorProof(token) {
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { amount, purpose, purposeId, zakat, note, donor, schemes } = body;
+    const { note, donor, purpose, purposeId } = body;
 
-    const rawCategory = toSafeString(body?.donationCategory);
-    let resolvedCategory = rawCategory;
-    if (!resolvedCategory) {
-      if (toSafeString(zakat) === "Yes") {
-        resolvedCategory = "Zakat";
-      } else if (toSafeString(body?.interestMoney) === "Yes") {
-        resolvedCategory = "Interest Money";
-      } else {
-        resolvedCategory = "Non-Zakat";
-      }
+    const categoryResult = resolveDonationCategory(body);
+    if (categoryResult.error) {
+      return NextResponse.json({ error: categoryResult.error }, { status: 400 });
     }
-
+    const resolvedCategory = categoryResult.category;
     const effectiveZakat = resolvedCategory === "Zakat" ? "Yes" : "No";
     const effectiveInterestMoney = resolvedCategory === "Interest Money" ? "Yes" : "No";
 
-    let verifiedSchemes = [];
-    let computedAmount = 0;
-    let effectivePurpose = toSafeString(purpose);
-    let resolvedStudentsCount = toSafeString(body?.studentsCount);
-
-    const trustedPurposes = getDefaultDonateNowPurposes();
-
-    if (Array.isArray(schemes) && schemes.length > 0) {
-      for (const item of schemes) {
-        const rawId = toSafeString(item.schemeId || item.id);
-        const rawName = toSafeString(item.schemeName || item.name).toLowerCase();
-        const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
-
-        const matched = trustedPurposes.find(
-          (p) =>
-            p.id === rawId ||
-            PURPOSE_ID_ALIASES[rawId] === p.id ||
-            p.name.toLowerCase() === rawName ||
-            (p.cardTitle && p.cardTitle.toLowerCase() === rawName),
-        );
-
-        if (!matched) {
-          return NextResponse.json(
-            { error: `Invalid donation scheme selected: ${rawId || rawName}` },
-            { status: 400 },
-          );
-        }
-
-        const unitAmount = Number(
-          matched.fixedAmount || matched.defaultAmount || matched.amount || 0,
-        );
-        const subtotal = unitAmount * qty;
-        computedAmount += subtotal;
-
-        verifiedSchemes.push({
-          schemeId: matched.id,
-          schemeName: matched.name,
-          amount: unitAmount,
-          quantity: qty,
-          subtotal,
-        });
-      }
-
-      if (verifiedSchemes.length === 1) {
-        effectivePurpose = verifiedSchemes[0].schemeName;
-        resolvedStudentsCount = String(verifiedSchemes[0].quantity);
-      } else if (verifiedSchemes.length > 1) {
-        effectivePurpose = verifiedSchemes
-          .map((s) => `${s.schemeName} (${s.quantity})`)
-          .join(", ");
-        resolvedStudentsCount = "";
-      }
+    // Which schemes are Non-Zakat only is the admin switch on the published
+    // Donate Now section (HCES by default). Not needed for a Non-Zakat gift.
+    const nonZakatRules =
+      resolvedCategory === "Non-Zakat"
+        ? null
+        : await loadNonZakatRulesForPage(body?.pagePath);
+    const checked = verifyDonationRequest(body, {
+      category: resolvedCategory,
+      isNonZakatOnly: (scheme) => isNonZakatOnlyOnPage(nonZakatRules, scheme),
+    });
+    if (checked.error) {
+      return NextResponse.json({ error: checked.error }, { status: 400 });
     }
-
-    // Enforce scheme donation category eligibility (e.g. Non-Zakat only for HCES)
-    if (verifiedSchemes.length > 0) {
-      for (const schemeItem of verifiedSchemes) {
-        const matched = trustedPurposes.find((p) => p.id === schemeItem.schemeId);
-        if (matched && isSchemeNonZakatOnly(matched)) {
-          if (resolvedCategory !== "Non-Zakat") {
-            return NextResponse.json(
-              { error: `${matched.name} accepts Non-Zakat donations only.` },
-              { status: 400 },
-            );
-          }
-        }
-      }
-    } else if (effectivePurpose) {
-      const matched = trustedPurposes.find(
-        (p) =>
-          p.id === purposeId ||
-          p.name.toLowerCase() === effectivePurpose.toLowerCase() ||
-          (p.cardTitle && p.cardTitle.toLowerCase() === effectivePurpose.toLowerCase()),
-      );
-      if (matched && isSchemeNonZakatOnly(matched) && resolvedCategory !== "Non-Zakat") {
-        return NextResponse.json(
-          { error: `${matched.name} accepts Non-Zakat donations only.` },
-          { status: 400 },
-        );
-      }
-    }
-
-    const normalizedAmount =
-      computedAmount > 0 ? computedAmount : Number(amount);
-
-    // Validate required fields
-    if (!normalizedAmount || !effectivePurpose) {
-      return NextResponse.json(
-        { error: "Amount and purpose are required" },
-        { status: 400 },
-      );
-    }
-
-    if (!Number.isFinite(normalizedAmount) || normalizedAmount <= 0) {
-      return NextResponse.json(
-        { error: "Amount must be greater than 0" },
-        { status: 400 },
-      );
-    }
+    const verifiedSchemes = checked.schemes;
+    const normalizedAmount = checked.amount;
+    const effectivePurpose = checked.purpose;
+    const resolvedStudentsCount = checked.studentsCount;
 
     // PAYMENT_GATEWAY decides which provider collects this donation.
     const activeGateway = getActiveGateway();

@@ -27,7 +27,11 @@ import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
 import {
   DONATE_NOW_BASE_FIELDS,
   DONATE_NOW_OTHER_PURPOSE_ID,
+  DONATION_CATEGORY_OPTIONS,
+  isNonZakatOnlyByDefault,
+  MAX_SCHEME_QUANTITY,
   normalizeDonateNowConfig,
+  normalizeDonationTypeSelector,
   PAN_REQUIRED_MIN_AMOUNT,
 } from "@/lib/donateNowConfig";
 import { findTrustedScheme } from "@/lib/donations/trustedSchemePrices";
@@ -170,10 +174,15 @@ function normalizePurposeForSave(purpose = {}, index = 0) {
   const defaultStudentsCount =
     Number.isFinite(Number(purpose.defaultStudentsCount)) &&
     Number(purpose.defaultStudentsCount) >= 1
-      ? Math.round(Number(purpose.defaultStudentsCount))
+      ? Math.min(MAX_SCHEME_QUANTITY, Math.round(Number(purpose.defaultStudentsCount)))
       : 1;
   const name = toTrimmedString(purpose.name);
   const id = isOtherDonation ? DONATE_NOW_OTHER_PURPOSE_ID : purposeId;
+  // The switch decides; a scheme saved before it existed uses the built-in rule.
+  const isNonZakatOnly =
+    typeof purpose.isNonZakatOnly === "boolean"
+      ? purpose.isNonZakatOnly
+      : isNonZakatOnlyByDefault({ id, name });
   const generatedAmountText =
     amount > 0
       ? `Rs. ${amount.toLocaleString("en-IN")}${
@@ -192,9 +201,7 @@ function normalizePurposeForSave(purpose = {}, index = 0) {
     defaultAmount: amount,
     fixedAmount: amount,
     amountMode: isOtherDonation ? "custom" : "fixed",
-    calculationMode: showStudentsCount ? "multiply_by_students" : "none",
     quantityFieldKey: "studentsCount",
-    minQuantity: defaultStudentsCount,
     defaultStudentsCount,
     hiddenFields: showStudentsCount ? [] : ["studentsCount"],
     disabledFields: [],
@@ -207,16 +214,11 @@ function normalizePurposeForSave(purpose = {}, index = 0) {
     active: isOtherDonation ? true : purpose.active !== false,
     showOnCard: !isOtherDonation,
     showStudentsCount,
-    isNonZakatOnly:
-      Boolean(purpose.isNonZakatOnly) ||
-      id === "high-cost-education-scholarship" ||
-      name.toLowerCase().includes("high cost education scholarship"),
+    isNonZakatOnly: isOtherDonation ? false : isNonZakatOnly,
     allowedDonationTypes:
-      Boolean(purpose.isNonZakatOnly) ||
-      id === "high-cost-education-scholarship" ||
-      name.toLowerCase().includes("high cost education scholarship")
+      !isOtherDonation && isNonZakatOnly
         ? ["Non-Zakat"]
-        : ["Zakat", "Non-Zakat", "Interest Money", "Other"],
+        : DONATION_CATEGORY_OPTIONS.map((option) => option.value),
     highlight: false,
     badgeText: "",
   };
@@ -303,6 +305,7 @@ function DonateNowEditForm(
         },
         donateNowPaymentSettings: normalized.paymentSettings,
         donateNowHistoryLink: normalized.historyLink,
+        donateNowDonationTypeSelector: normalized.donationTypeSelector,
         donateNowPurposes: normalized.purposes.map(withTrustedPrice),
         donateNowDefaultPurposeId: normalized.defaultPurposeId,
       });
@@ -500,6 +503,11 @@ function DonateNowEditForm(
             label: toTrimmedString(values?.donateNowHistoryLink?.label),
             href: toTrimmedString(values?.donateNowHistoryLink?.href),
           },
+          donateNowDonationTypeSelector: normalizeDonationTypeSelector({
+            enabled: values?.donateNowDonationTypeSelector?.enabled !== false,
+            options: values?.donateNowDonationTypeSelector?.options,
+            defaultValue: values?.donateNowDonationTypeSelector?.defaultValue,
+          }),
           donateNowPurposes: purposes,
           donateNowDefaultPurposeId: toTrimmedString(values?.donateNowDefaultPurposeId),
           donateNowPurposeOptions: purposes.map((purpose) => purpose.name).join(", "),
@@ -875,6 +883,82 @@ function DonateNowEditForm(
             ),
           },
           {
+            key: "donationType",
+            label: "Donation Type Buttons",
+            children: (
+              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Donors pick Zakat, Non-Zakat or Other above the scheme cards"
+                  description="The cards then show only the schemes that can take that type of money. A scheme set to Non-Zakat only (under Donation Purposes) is hidden when the donor picks Zakat or Other. The Donation Category field in the form is hidden while these buttons are on."
+                />
+                <SwitchSettingsCard items={[
+                  { name: ["donateNowDonationTypeSelector", "enabled"], label: "Show donation type buttons", tooltip: "When off, donors choose the type in the Donation Category field instead, all schemes are shown, and choosing a Non-Zakat only scheme makes the whole donation Non-Zakat." },
+                ]} />
+                <Form.Item noStyle shouldUpdate>
+                  {({ getFieldValue }) => {
+                    const selector = getFieldValue("donateNowDonationTypeSelector") || {};
+                    if (selector.enabled === false) {
+                      return (
+                        <Alert
+                          type="warning"
+                          showIcon
+                          message="Donation type buttons are off"
+                          description="Every scheme is shown together. If a donor picks a Non-Zakat only scheme, the whole donation becomes Non-Zakat, including any other schemes in it."
+                        />
+                      );
+                    }
+                    const offered = Array.isArray(selector.options) ? selector.options : [];
+                    const hidden = (getFieldValue("donateNowPurposes") || []).filter(
+                      (purpose) => purpose?.active !== false && purpose?.isNonZakatOnly,
+                    );
+                    if (offered.includes("Non-Zakat") || hidden.length === 0) return null;
+                    return (
+                      <Alert
+                        type="warning"
+                        showIcon
+                        message="Some schemes will never be shown"
+                        description={`${hidden.map((purpose) => purpose.name || "A scheme").join(", ")} ${hidden.length === 1 ? "is" : "are"} Non-Zakat only, but there's no Non-Zakat button. Add the Non-Zakat button or turn off "Non-Zakat only" on ${hidden.length === 1 ? "that scheme" : "those schemes"}.`}
+                      />
+                    );
+                  }}
+                </Form.Item>
+                <Row gutter={[16, 12]}>
+                  <Col xs={24} md={12}>
+                    <Form.Item
+                      name={["donateNowDonationTypeSelector", "options"]}
+                      label="Buttons to show"
+                      rules={[{ required: true, type: "array", min: 1, message: "Pick at least one type" }]}
+                    >
+                      <Select mode="multiple" options={DONATION_CATEGORY_OPTIONS} />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item noStyle shouldUpdate={(prev, next) =>
+                      prev.donateNowDonationTypeSelector?.options !== next.donateNowDonationTypeSelector?.options
+                    }>
+                      {({ getFieldValue }) => {
+                        const picked = getFieldValue(["donateNowDonationTypeSelector", "options"]) || [];
+                        return (
+                          <Form.Item
+                            name={["donateNowDonationTypeSelector", "defaultValue"]}
+                            label="Selected when the page opens"
+                            extra="If this type isn't one of the buttons, the first button is selected."
+                          >
+                            <Select
+                              options={DONATION_CATEGORY_OPTIONS.filter((option) => picked.includes(option.value))}
+                            />
+                          </Form.Item>
+                        );
+                      }}
+                    </Form.Item>
+                  </Col>
+                </Row>
+              </div>
+            ),
+          },
+          {
             key: "purposes",
             label: "Donation Purposes",
             children: (
@@ -980,8 +1064,8 @@ function DonateNowEditForm(
                           </Col>
                           <Col span={24}>
                             <SwitchSettingsCard items={[
-                              { name: [name, "showStudentsCount"], label: "Enable Select Student", tooltip: "Allow a donor to select a student count." },
-                              { name: [name, "isNonZakatOnly"], label: "Non-Zakat Only (DON-04)", tooltip: "Enforce Non-Zakat category exclusively for this scheme (e.g. HCES)." },
+                              { name: [name, "showStudentsCount"], label: "Enable Select Student", tooltip: "Let donors change the quantity (number of students or units) for this scheme. When off, the quantity is always 1." },
+                              { name: [name, "isNonZakatOnly"], label: "Non-Zakat only", tooltip: "This scheme only takes Non-Zakat donations. It is hidden when a donor picks Zakat or Other, and the payment is refused for any other type." },
                               { name: [name, "active"], label: "Active", tooltip: "Make this donation purpose available." },
                             ]} />
                           </Col>
@@ -993,8 +1077,9 @@ function DonateNowEditForm(
                                     {...restField}
                                     name={[name, "defaultStudentsCount"]}
                                     label="Default Student Count"
+                                    extra={`Starting quantity when a donor selects this scheme (1 to ${MAX_SCHEME_QUANTITY}).`}
                                   >
-                                    <InputNumber min={1} style={{ width: "100%" }} />
+                                    <InputNumber min={1} max={MAX_SCHEME_QUANTITY} precision={0} style={{ width: "100%" }} />
                                   </Form.Item>
                                 </Col>
                               ) : null

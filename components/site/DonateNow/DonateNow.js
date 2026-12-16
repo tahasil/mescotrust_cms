@@ -2,7 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Col, Row, Select, notification } from "antd";
-import { ArrowRightOutlined, HeartFilled, UpOutlined } from "@ant-design/icons";
+import {
+  AppstoreOutlined,
+  ArrowRightOutlined,
+  HeartFilled,
+  HeartOutlined,
+  UpOutlined,
+  WalletOutlined,
+} from "@ant-design/icons";
 import styled, { createGlobalStyle } from "styled-components";
 import {
   FullWidthBackground,
@@ -24,16 +31,21 @@ import {
 } from "@/lib/formValidation";
 import {
   applyPanAmountRule,
-  computeMultipleSchemesAmount,
+  canChangeQuantity,
   computePurposeAmount,
   DONATE_NOW_BASE_FIELDS,
   DONATE_NOW_FIGMA_PURPOSE_ORDER,
+  DONATE_NOW_OTHER_PURPOSE_ID,
   DONATION_CATEGORY_OPTIONS,
   getDefaultDonateNowPurposes,
   getDefaultPurposeValue,
   getPurposeRuleState,
+  getStartingQuantity,
   getQuantityFieldLabel,
+  isSchemeAllowedForCategory,
   isSchemeNonZakatOnly,
+  MAX_ONLINE_DONATION_AMOUNT,
+  MAX_SCHEME_QUANTITY,
   normalizeDonateNowConfig,
   PAN_REQUIRED_MESSAGE,
   PAN_REQUIRED_VERIFY_MESSAGE,
@@ -98,6 +110,36 @@ function formatInr(value) {
   if (!num) return "";
   return `₹${num.toLocaleString("en-IN")}`;
 }
+
+// A domed building for Zakat, as in the approved mockup. antd has no such icon.
+function ZakatIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="1em"
+      height="1em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M12 3v2.5" />
+      <path d="M6 12a6 6 0 0 1 12 0" />
+      <path d="M4 21v-9h16v9" />
+      <path d="M10 21v-4a2 2 0 0 1 4 0v4" />
+    </svg>
+  );
+}
+
+const DONATION_TYPE_ICONS = {
+  Zakat: ZakatIcon,
+  "Non-Zakat": HeartOutlined,
+  "Interest Money": WalletOutlined,
+  Other: AppstoreOutlined,
+};
 
 function isSelectField(fieldConfig) {
   return (
@@ -249,6 +291,15 @@ function restorePreviousSchemes(lastDonation, selectablePurposes = []) {
     }
   }
 
+  // Quantities go back within today's limits: 1 for a scheme whose quantity
+  // can't change, otherwise at most MAX_SCHEME_QUANTITY.
+  Object.keys(restored).forEach((id) => {
+    const purpose = selectablePurposes.find((p) => p.id === id);
+    restored[id] = canChangeQuantity(purpose)
+      ? Math.min(MAX_SCHEME_QUANTITY, Math.max(1, restored[id]))
+      : 1;
+  });
+
   return Object.keys(restored).length > 0 ? restored : {};
 }
 
@@ -375,7 +426,9 @@ export default function DonateNow(props = {}) {
     paymentSettings,
     defaultPurposeId,
     historyLink,
+    donationTypeSelector,
   } = normalizedConfig;
+  const typeSelectorOn = donationTypeSelector.enabled;
 
   useEffect(() => {
     if (!encData) return;
@@ -520,18 +573,28 @@ export default function DonateNow(props = {}) {
     return [...figmaOrdered, ...remaining];
   }, [selectablePurposes, purposeSource]);
 
-  const initialPurposeId =
-    defaultPurposeId || getDefaultPurposeValue(selectablePurposes);
+  // With the donation type buttons on, the type starts at the admin's
+  // default and the preselected scheme must be one that type can pay for.
+  const initialCategory = typeSelectorOn ? donationTypeSelector.defaultValue : "";
+  const getStartingFieldValues = () => {
+    const values = getInitialFieldValues(fieldConfig);
+    if (initialCategory) values.donationCategory = initialCategory;
+    return values;
+  };
+  const getStartingSchemes = () => {
+    const initId = defaultPurposeId || getDefaultPurposeValue(selectablePurposes);
+    const initPurpose = selectablePurposes.find((purpose) => purpose.id === initId);
+    if (!initPurpose) return {};
+    if (initialCategory && !isSchemeAllowedForCategory(initPurpose, initialCategory)) {
+      return {};
+    }
+    return { [initId]: getStartingQuantity(initPurpose) };
+  };
 
-  const [selectedSchemes, setSelectedSchemes] = useState(() => {
-    return initialPurposeId ? { [initialPurposeId]: 1 } : {};
-  });
+  const [selectedSchemes, setSelectedSchemes] = useState(getStartingSchemes);
   const [donorType, setDonorType] = useState("");
-  const [fieldValues, setFieldValues] = useState(() =>
-    getInitialFieldValues(fieldConfig),
-  );
+  const [fieldValues, setFieldValues] = useState(getStartingFieldValues);
   const [additionalFieldValues, setAdditionalFieldValues] = useState({});
-  const [amountTouched, setAmountTouched] = useState(false);
   const [lookupState, setLookupState] = useState(() => getInitialLookupState());
   const [verificationValues, setVerificationValues] = useState(() =>
     getInitialVerificationState(),
@@ -553,20 +616,19 @@ export default function DonateNow(props = {}) {
   );
 
   useEffect(() => {
-    const initId =
-      defaultPurposeId || getDefaultPurposeValue(selectablePurposes);
-    setSelectedSchemes(initId ? { [initId]: 1 } : {});
+    setSelectedSchemes(getStartingSchemes());
     setDonorType("");
-    setFieldValues(getInitialFieldValues(fieldConfig));
+    setFieldValues(getStartingFieldValues());
     setAdditionalFieldValues({});
-    setAmountTouched(false);
     setLookupState(getInitialLookupState());
     setVerificationValues(getInitialVerificationState());
     setVerifyingDonor(false);
     setErrors({});
     lastLookedUpRef.current = "";
     previousPurposeIdRef.current = "";
-  }, [defaultPurposeId, selectablePurposes, fieldConfig]);
+    // getStarting* only read the values listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultPurposeId, selectablePurposes, fieldConfig, initialCategory]);
 
   useEffect(() => {
     if (lookupTimerRef.current) {
@@ -620,7 +682,6 @@ export default function DonateNow(props = {}) {
 
   const singleSchemeEntry = isSingleScheme ? selectedSchemeEntries[0] : null;
   const selectedPurpose = singleSchemeEntry ? singleSchemeEntry.purpose : null;
-  const selectedPurposeId = singleSchemeEntry ? singleSchemeEntry.id : "";
 
   const nonZakatRestrictedScheme = useMemo(() => {
     return selectedSchemeEntries.find((entry) => {
@@ -713,28 +774,102 @@ export default function DonateNow(props = {}) {
     }
   }, [mobileCartDrawerOpen]);
 
+  const donationCategory = fieldValues.donationCategory || "";
+  // Donor lookup and verification wait on the server; the donor may change
+  // the type meanwhile, so they read the type when the answer arrives.
+  const donationCategoryRef = useRef(donationCategory);
+  donationCategoryRef.current = donationCategory;
+
+  const notifySchemesLeftOut = (names, type) => {
+    if (names.length === 0) return;
+    notification.info({
+      key: "donation-type-removed-schemes",
+      message: `Removed from your ${type} donation`,
+      description: `${names.join(", ")} ${
+        names.length === 1 ? "accepts" : "accept"
+      } Non-Zakat donations only.`,
+      placement: "bottomRight",
+    });
+  };
+
+  // A returning donor's previous schemes go back in the cart only if the
+  // chosen type can pay for them, the same rule as switching type by hand.
+  const keepSchemesForType = (schemesMap, type) => {
+    if (!typeSelectorOn) return schemesMap;
+    const kept = {};
+    const leftOut = [];
+    Object.entries(schemesMap).forEach(([id, qty]) => {
+      const purpose = selectablePurposes.find((item) => item.id === id);
+      if (!purpose || isSchemeAllowedForCategory(purpose, type)) {
+        kept[id] = qty;
+      } else {
+        leftOut.push(purpose.name);
+      }
+    });
+    notifySchemesLeftOut(leftOut, type);
+    return kept;
+  };
+
+  // Choosing a type also drops any selected scheme that can't take it, e.g.
+  // High Cost Education Scholarship (Non-Zakat only) when Zakat is chosen.
+  const handleDonationTypeChange = (nextType) => {
+    if (!nextType || nextType === donationCategory) return;
+    const removed = selectedSchemeEntries.filter(
+      (entry) => !isSchemeAllowedForCategory(entry.purpose, nextType),
+    );
+    if (removed.length > 0) {
+      const removedIds = new Set(removed.map((entry) => entry.id));
+      setSelectedSchemes((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).filter(([id]) => {
+            const canonical = PURPOSE_ID_ALIASES[id] || id;
+            return !removedIds.has(canonical) && !removedIds.has(id);
+          }),
+        ),
+      );
+      notifySchemesLeftOut(
+        removed.map((entry) => entry.schemeName),
+        nextType,
+      );
+    }
+    setFieldValues((prev) => ({ ...prev, donationCategory: nextType }));
+    setErrors((prev) => {
+      if (!prev.donationCategory) return prev;
+      const next = { ...prev };
+      delete next.donationCategory;
+      return next;
+    });
+  };
+
+  const isPurposeOfferedForType = (purpose) =>
+    !typeSelectorOn || isSchemeAllowedForCategory(purpose, donationCategory);
+
   const handleToggleScheme = (schemeId) => {
     setSelectedSchemes((prev) => {
       const next = { ...prev };
       if (next[schemeId]) {
         delete next[schemeId];
       } else {
-        next[schemeId] = 1;
+        // Other Donation (a typed amount) can't be paid together with priced
+        // schemes, so adding a scheme card replaces it.
+        delete next[DONATE_NOW_OTHER_PURPOSE_ID];
+        const purpose = selectablePurposes.find((item) => item.id === schemeId);
+        next[schemeId] = getStartingQuantity(purpose);
       }
       return next;
     });
-    setAmountTouched(false);
   };
 
   const handleUpdateQuantity = (schemeId, delta, event) => {
     if (event) event.stopPropagation();
     setSelectedSchemes((prev) => {
+      const purpose = selectablePurposes.find((item) => item.id === schemeId);
+      if (!canChangeQuantity(purpose)) return prev;
       const current = prev[schemeId] || 1;
       const nextVal = current + delta;
-      if (nextVal < 1) return prev;
+      if (nextVal < 1 || nextVal > MAX_SCHEME_QUANTITY) return prev;
       return { ...prev, [schemeId]: nextVal };
     });
-    setAmountTouched(false);
   };
 
   const purposeRuleState = useMemo(() => {
@@ -742,28 +877,37 @@ export default function DonateNow(props = {}) {
       return getPurposeRuleState(selectedPurpose, fieldConfig);
     }
     if (isMultipleSchemes) {
-      const disabled = new Set(["studentsCount", "purpose"]);
-      const required = new Set();
-      const hidden = new Set();
-      selectedSchemeEntries.forEach((entry) => {
-        const st = getPurposeRuleState(entry.purpose, fieldConfig);
-        st.required.forEach((f) => required.add(f));
-      });
+      // The admin's field settings still apply. The amount is the sum of the
+      // schemes' fixed prices, so it is never typed; the summary above the
+      // Donate button lists the schemes, so Purpose and quantity are hidden.
+      const { hidden, disabled, required } = getPurposeRuleState(null, fieldConfig);
+      hidden.add("purpose");
+      hidden.add("studentsCount");
+      required.delete("purpose");
+      required.delete("studentsCount");
+      hidden.delete("amount");
+      disabled.add("amount");
+      required.add("amount");
       return { hidden, disabled, required };
     }
-    return { hidden: new Set(), disabled: new Set(), required: new Set() };
+    // Nothing selected yet: the admin's field settings still apply, and the
+    // amount waits for a scheme rather than taking a number that goes nowhere.
+    const noScheme = getPurposeRuleState(null, fieldConfig);
+    noScheme.disabled.add("amount");
+    noScheme.required.delete("amount");
+    return noScheme;
   }, [
     isSingleScheme,
     isMultipleSchemes,
     selectedPurpose,
-    selectedSchemeEntries,
     fieldConfig,
   ]);
 
   const isCustomSingleAmount =
-    isSingleScheme &&
-    (selectedPurpose?.amountMode === "custom" ||
-      selectedPurpose?.amountMode === "fixed_or_custom");
+    isSingleScheme && selectedPurpose?.amountMode === "custom";
+  // Every scheme except Other Donation has a fixed price, and that price is
+  // what the payment route charges, so the donor can't type over it.
+  const isAmountFromSchemes = selectedCount > 0 && !isCustomSingleAmount;
   const payableAmount =
     isCustomSingleAmount && Number(fieldValues.amount) > 0
       ? Number(fieldValues.amount)
@@ -869,11 +1013,11 @@ export default function DonateNow(props = {}) {
           purpose: selectedPurpose,
           quantityValue: currentQty,
           studentsCount: currentQty,
+          // A new custom-amount purpose starts empty for the donor to fill.
           currentAmount:
             purposeChanged && selectedPurpose.amountMode === "custom"
               ? ""
               : previous.amount,
-          amountTouched,
         });
 
         if (String(previous.amount || "") !== nextAmount) {
@@ -896,7 +1040,7 @@ export default function DonateNow(props = {}) {
           next.purpose = "";
           changed = true;
         }
-        if (!amountTouched && next.amount !== "") {
+        if (next.amount !== "") {
           next.amount = "";
           changed = true;
         }
@@ -911,7 +1055,6 @@ export default function DonateNow(props = {}) {
     selectedSchemeEntries,
     selectedPurpose,
     singleSchemeEntry,
-    amountTouched,
   ]);
 
   const mainTitle = String(props?.mainTitle || "").trim();
@@ -1094,9 +1237,9 @@ export default function DonateNow(props = {}) {
     if (!nextPurposeId) {
       setSelectedSchemes({});
     } else {
-      setSelectedSchemes({ [nextPurposeId]: 1 });
+      const purpose = selectablePurposes.find((item) => item.id === nextPurposeId);
+      setSelectedSchemes({ [nextPurposeId]: getStartingQuantity(purpose) });
     }
-    setAmountTouched(false);
     if (errors.purpose) {
       setErrors((previous) => ({ ...previous, purpose: "" }));
     }
@@ -1104,6 +1247,7 @@ export default function DonateNow(props = {}) {
 
   const isBaseFieldVisible = (fieldKey) => {
     if (fieldKey === "lookup") return isExistingDonor;
+    if (fieldKey === "donationCategory" && typeSelectorOn) return false;
     if (!isDonorTypeSelected) return false;
     if (isExistingDonor && !lookupState.found) return false;
     return !hiddenFields.has(fieldKey);
@@ -1135,11 +1279,16 @@ export default function DonateNow(props = {}) {
     }
     const activeQtyKey = selectedPurpose?.quantityFieldKey || "studentsCount";
     if (fieldKey === activeQtyKey || fieldKey === "studentsCount") {
-      setAmountTouched(false);
       if (isSingleScheme && singleSchemeEntry) {
         const parsed = parseInt(nextValue, 10);
-        if (!Number.isNaN(parsed) && parsed >= 1) {
-          setSelectedSchemes({ [singleSchemeEntry.id]: parsed });
+        if (
+          !Number.isNaN(parsed) &&
+          parsed >= 1 &&
+          canChangeQuantity(singleSchemeEntry.purpose)
+        ) {
+          setSelectedSchemes({
+            [singleSchemeEntry.id]: Math.min(MAX_SCHEME_QUANTITY, parsed),
+          });
         }
       }
     }
@@ -1341,13 +1490,12 @@ export default function DonateNow(props = {}) {
       setVerificationValues(getInitialVerificationState());
 
       if (data?.lastDonation) {
-        const restored = restorePreviousSchemes(
-          data.lastDonation,
-          selectablePurposes,
+        const restored = keepSchemesForType(
+          restorePreviousSchemes(data.lastDonation, selectablePurposes),
+          donationCategoryRef.current,
         );
         if (Object.keys(restored).length > 0) {
           setSelectedSchemes(restored);
-          setAmountTouched(false);
         }
       }
 
@@ -1461,16 +1609,12 @@ export default function DonateNow(props = {}) {
 
       const lastDonationData = data?.lastDonation || lookupState?.lastDonation;
       if (lastDonationData) {
-        const restored = restorePreviousSchemes(
+        const previousSchemes = restorePreviousSchemes(
           lastDonationData,
           selectablePurposes,
         );
-        if (Object.keys(restored).length > 0) {
-          setSelectedSchemes(restored);
-          setAmountTouched(false);
-        }
 
-        const hasRestoredNZ = Object.keys(restored).some((id) => {
+        const hasRestoredNZ = Object.keys(previousSchemes).some((id) => {
           const p = selectablePurposes.find((item) => item.id === id);
           return isSchemeNonZakatOnly(p);
         });
@@ -1483,10 +1627,21 @@ export default function DonateNow(props = {}) {
               ? "Interest Money"
               : "Non-Zakat");
 
-        if (hasRestoredNZ) {
-          setFieldValues((prev) => ({ ...prev, donationCategory: "Non-Zakat" }));
-        } else if (restoredCategory) {
-          setFieldValues((prev) => ({ ...prev, donationCategory: restoredCategory }));
+        const currentType = donationCategoryRef.current;
+        const canOffer = (type) =>
+          !typeSelectorOn || donationTypeSelector.options.includes(type);
+        const nextType =
+          hasRestoredNZ && canOffer("Non-Zakat")
+            ? "Non-Zakat"
+            : restoredCategory && canOffer(restoredCategory)
+              ? restoredCategory
+              : currentType;
+        const restored = keepSchemesForType(previousSchemes, nextType);
+        if (Object.keys(restored).length > 0) {
+          setSelectedSchemes(restored);
+        }
+        if (nextType && nextType !== currentType) {
+          setFieldValues((prev) => ({ ...prev, donationCategory: nextType }));
         }
       }
 
@@ -1604,6 +1759,16 @@ export default function DonateNow(props = {}) {
 
     if (selectedCount === 0) {
       nextErrors.purpose = "Please select at least one donation scheme";
+    }
+
+    // The payment route refuses more than this in one online payment.
+    if (Number(payableAmount) > MAX_ONLINE_DONATION_AMOUNT) {
+      const limitText = formatInr(MAX_ONLINE_DONATION_AMOUNT);
+      if (isAmountFromSchemes) {
+        nextErrors.purpose = `Online donations are limited to ${limitText}. Please lower the quantities or contact MESCO.`;
+      } else {
+        nextErrors.amount = `Online donations are limited to ${limitText}. Please contact MESCO for a larger donation.`;
+      }
     }
 
     if (canUseDonationFields) {
@@ -1851,13 +2016,9 @@ export default function DonateNow(props = {}) {
         : config.label;
 
     if (key === "purpose") {
-      const purposeValue = isMultipleSchemes
-        ? undefined
-        : selectedPurpose?.id || undefined;
-      const purposePlaceholder = isMultipleSchemes
-        ? "Multiple Schemes Selected"
-        : placeholder || "Select purpose";
-      const isPurposeDisabled = isMultipleSchemes ? true : disabled;
+      // Purpose is hidden when several schemes are selected (the summary
+      // lists them), so here it shows the one selected scheme, if any.
+      const purposeValue = selectedPurpose?.id || undefined;
 
       return (
         <Col key={key} {...colProps}>
@@ -1871,12 +2032,14 @@ export default function DonateNow(props = {}) {
               value={purposeValue}
               onChange={(nextPurposeId) => selectPurpose(nextPurposeId)}
               status={error ? "error" : ""}
-              placeholder={purposePlaceholder}
-              options={selectablePurposes.map((purpose) => ({
-                label: purpose.name,
-                value: purpose.id,
-              }))}
-              disabled={isPurposeDisabled}
+              placeholder={placeholder || "Select purpose"}
+              options={selectablePurposes
+                .filter(isPurposeOfferedForType)
+                .map((purpose) => ({
+                  label: purpose.name,
+                  value: purpose.id,
+                }))}
+              disabled={disabled}
             />
             {error ? <FieldError>{error}</FieldError> : null}
           </FieldWrap>
@@ -1887,12 +2050,7 @@ export default function DonateNow(props = {}) {
     if (isSelectField(config)) {
       const isStudentsField = key === "studentsCount";
       const isDonationCategory = key === "donationCategory";
-      const isFieldDisabled =
-        isStudentsField && isMultipleSchemes
-          ? true
-          : key === "lookup"
-            ? lookupState.loading
-            : disabled;
+      const isFieldDisabled = key === "lookup" ? lookupState.loading : disabled;
 
       let selectOptions = fieldOptions[key] || [];
       if (isDonationCategory) {
@@ -1907,24 +2065,17 @@ export default function DonateNow(props = {}) {
         }
       }
 
+      // The quantity field is hidden when several schemes are selected.
       const selectValue =
-        isStudentsField && isMultipleSchemes
-          ? undefined
-          : isStudentsField && isSingleScheme
-            ? String(singleSchemeEntry?.quantity || value || "1")
-            : isDonationCategory && isNonZakatOnlyEnforced
-              ? "Non-Zakat"
-              : value || undefined;
+        isStudentsField && isSingleScheme
+          ? String(singleSchemeEntry?.quantity || value || "1")
+          : isDonationCategory && isNonZakatOnlyEnforced
+            ? "Non-Zakat"
+            : value || undefined;
 
-      const selectPlaceholder =
-        isStudentsField && isMultipleSchemes
-          ? "Disabled for multiple schemes"
-          : isDonationCategory
-            ? placeholder || "Select Donation Category"
-            : placeholder ||
-              (config.label
-                ? `Select ${config.label}`
-                : "Select");
+      const selectPlaceholder = isDonationCategory
+        ? placeholder || "Select Donation Category"
+        : placeholder || (config.label ? `Select ${config.label}` : "Select");
 
       return (
         <Col key={key} {...colProps}>
@@ -2007,6 +2158,7 @@ export default function DonateNow(props = {}) {
                   : "text"
             }
             min={key === "amount" ? "0.01" : undefined}
+            max={key === "amount" ? String(MAX_ONLINE_DONATION_AMOUNT) : undefined}
             step={key === "amount" ? "0.01" : undefined}
             // Characters a mobile / pincode can never contain are dropped as
             // they are typed, so a "phone" keypad plus this filter makes an
@@ -2017,9 +2169,6 @@ export default function DonateNow(props = {}) {
             disabled={key === "lookup" ? lookupState.loading : disabled}
             onChange={(event) => {
               handleFieldValue(key, sanitizeFieldInput(key, event.target.value));
-              if (key === "amount") {
-                setAmountTouched(true);
-              }
               if (key === "lookup" && isExistingDonor && lookupSettings.enabled) {
                 scheduleLookup(event.target.value);
               }
@@ -2045,6 +2194,9 @@ export default function DonateNow(props = {}) {
               }
             }}
           />
+          {key === "amount" && isAmountFromSchemes ? (
+            <FieldHint>Worked out from the schemes you selected.</FieldHint>
+          ) : null}
           {error ? <FieldError>{error}</FieldError> : null}
         </FieldWrap>
       </Col>
@@ -2059,6 +2211,68 @@ export default function DonateNow(props = {}) {
       showDonorDetails();
     }
   };
+
+  // One scheme line in the donation summary: the mobile drawer and the
+  // desktop summary above the Donate button both use it.
+  const renderSummaryItem = (entry) => {
+    const isCustomAmount = entry.purpose?.amountMode === "custom";
+    const showQuantity = canChangeQuantity(entry.purpose);
+    return (
+      <DrawerItemCard key={entry.schemeId}>
+        <div className="item-header-row">
+          <h4 className="item-title">{entry.schemeName}</h4>
+          <button
+            type="button"
+            className="item-remove-btn"
+            title="Remove scheme"
+            aria-label={`Remove ${entry.schemeName}`}
+            onClick={() => handleToggleScheme(entry.schemeId)}
+          >
+            ✕
+          </button>
+        </div>
+        <div className="item-details-row">
+          <span className="item-unit-price">
+            {isCustomAmount ? "Amount you enter" : `${formatInr(entry.amount)} each`}
+          </span>
+          {showQuantity ? (
+            <div className="item-qty-controls">
+              <button
+                type="button"
+                className="qty-btn"
+                disabled={entry.quantity <= 1}
+                onClick={(e) => handleUpdateQuantity(entry.schemeId, -1, e)}
+                aria-label={`Decrease quantity for ${entry.schemeName}`}
+              >
+                -
+              </button>
+              <span className="qty-value" aria-live="polite">
+                {entry.quantity}
+              </span>
+              <button
+                type="button"
+                className="qty-btn"
+                disabled={entry.quantity >= MAX_SCHEME_QUANTITY}
+                onClick={(e) => handleUpdateQuantity(entry.schemeId, 1, e)}
+                aria-label={`Increase quantity for ${entry.schemeName}`}
+              >
+                +
+              </button>
+            </div>
+          ) : null}
+          <span className="item-subtotal">
+            {formatInr(isCustomAmount ? payableAmount : entry.subtotal) || "-"}
+          </span>
+        </div>
+      </DrawerItemCard>
+    );
+  };
+
+  const summaryCategoryText = isNonZakatOnlyEnforced
+    ? "Non-Zakat"
+    : donationCategory || "Not chosen yet";
+
+  const visiblePurposeCards = renderedPurposes.filter(isPurposeOfferedForType);
 
   const mobilePrimaryContent = !detailsInView ? (
     <>
@@ -2106,8 +2320,37 @@ export default function DonateNow(props = {}) {
           <Col span={24}>
             <LeftColumn>
               <PurposePanel>
+                {typeSelectorOn ? (
+                  <DonationTypeBar role="group" aria-label="Type of donation">
+                    {donationTypeSelector.options.map((value) => {
+                      const Icon = DONATION_TYPE_ICONS[value] || AppstoreOutlined;
+                      const label =
+                        DONATION_CATEGORY_OPTIONS.find((option) => option.value === value)
+                          ?.label || value;
+                      const isActive = donationCategory === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          className={isActive ? "is-active" : ""}
+                          aria-pressed={isActive}
+                          onClick={() => handleDonationTypeChange(value)}
+                        >
+                          <Icon />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </DonationTypeBar>
+                ) : null}
+                {visiblePurposeCards.length === 0 ? (
+                  <NoSchemesNote>
+                    No schemes take {donationCategory || "this type of"} donations.
+                    Please choose another type.
+                  </NoSchemesNote>
+                ) : null}
                 <PurposeGrid>
-                  {renderedPurposes.map((purpose) => {
+                  {visiblePurposeCards.map((purpose) => {
                     const isSelected = Boolean(selectedSchemes[purpose.id]);
                     const currentQty = selectedSchemes[purpose.id] || 1;
                     return (
@@ -2167,7 +2410,7 @@ export default function DonateNow(props = {}) {
                         {purpose.cardDescription ? (
                           <p>{purpose.cardDescription}</p>
                         ) : null}
-                        {isSelected ? (
+                        {isSelected && canChangeQuantity(purpose) ? (
                           <CardQuantityWrap
                             onClick={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
@@ -2193,6 +2436,7 @@ export default function DonateNow(props = {}) {
                                 onClick={(e) =>
                                   handleUpdateQuantity(purpose.id, 1, e)
                                 }
+                                disabled={currentQty >= MAX_SCHEME_QUANTITY}
                               >
                                 +
                               </button>
@@ -2437,6 +2681,28 @@ export default function DonateNow(props = {}) {
                     : null}
                 </Row>
 
+                {selectedCount > 0 ? (
+                  <DesktopDonationSummary aria-label="Your donation">
+                    <div className="summary-head">
+                      <h4>Your donation</h4>
+                      <span className="summary-count">
+                        {selectedCount} {selectedCount === 1 ? "scheme" : "schemes"}
+                      </span>
+                    </div>
+                    <div className="summary-items">
+                      {selectedSchemeEntries.map(renderSummaryItem)}
+                    </div>
+                    <div className="summary-foot">
+                      <span>
+                        Donation type: <strong>{summaryCategoryText}</strong>
+                      </span>
+                      <span className="summary-total">
+                        Total <strong>{formatInr(payableAmount) || "-"}</strong>
+                      </span>
+                    </div>
+                  </DesktopDonationSummary>
+                ) : null}
+
                 <ButtonRow>
                   {paymentSettings.enableQrButton && qrImageUrl ? (
                     <QrButton
@@ -2579,7 +2845,7 @@ export default function DonateNow(props = {}) {
                     </DrawerCloseBtn>
                   </DrawerHeader>
 
-                  {isNonZakatOnlyEnforced ? (
+                  {isNonZakatOnlyEnforced && !typeSelectorOn ? (
                     <DrawerNZAlert>
                       <span className="alert-icon">ℹ️</span>
                       <span>
@@ -2593,63 +2859,14 @@ export default function DonateNow(props = {}) {
                   ) : null}
 
                   <DrawerItemsList>
-                    {selectedSchemeEntries.map((entry) => (
-                      <DrawerItemCard key={entry.schemeId}>
-                        <div className="item-header-row">
-                          <h4 className="item-title">{entry.schemeName}</h4>
-                          <button
-                            type="button"
-                            className="item-remove-btn"
-                            title="Remove scheme"
-                            aria-label={`Remove ${entry.schemeName}`}
-                            onClick={() => handleToggleScheme(entry.schemeId)}
-                          >
-                            ✕
-                          </button>
-                        </div>
-                        <div className="item-details-row">
-                          <span className="item-unit-price">
-                            {formatInr(entry.amount)} each
-                          </span>
-                          <div className="item-qty-controls">
-                            <button
-                              type="button"
-                              className="qty-btn"
-                              disabled={entry.quantity <= 1}
-                              onClick={(e) =>
-                                handleUpdateQuantity(entry.schemeId, -1, e)
-                              }
-                              aria-label={`Decrease quantity for ${entry.schemeName}`}
-                            >
-                              -
-                            </button>
-                            <span className="qty-value">{entry.quantity}</span>
-                            <button
-                              type="button"
-                              className="qty-btn"
-                              onClick={(e) =>
-                                handleUpdateQuantity(entry.schemeId, 1, e)
-                              }
-                              aria-label={`Increase quantity for ${entry.schemeName}`}
-                            >
-                              +
-                            </button>
-                          </div>
-                          <span className="item-subtotal">
-                            {formatInr(entry.subtotal)}
-                          </span>
-                        </div>
-                      </DrawerItemCard>
-                    ))}
+                    {selectedSchemeEntries.map(renderSummaryItem)}
                   </DrawerItemsList>
 
                   <DrawerSummarySection>
                     <div className="summary-row">
-                      <span className="summary-label">Donation Category:</span>
+                      <span className="summary-label">Donation type:</span>
                       <span className="summary-val category-badge">
-                        {isNonZakatOnlyEnforced
-                          ? "Non-Zakat (Restricted)"
-                          : fieldValues.donationCategory || "Select in Details"}
+                        {summaryCategoryText}
                       </span>
                     </div>
                     <div className="summary-row">
@@ -3373,6 +3590,154 @@ const FooterBanner = styled.div`
   }
 `;
 
+const FieldHint = styled.div`
+  margin-top: 6px;
+  color: rgba(42, 40, 62, 0.68);
+  font-size: 12px;
+  line-height: 1.4;
+`;
+
+// Zakat / Non-Zakat / Other buttons above the scheme cards. The active fill
+// is the darker Primary Text red so white label text passes WCAG AA.
+const DonationTypeBar = styled.div`
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 22px;
+  padding: 5px;
+  border: 1px solid rgba(224, 60, 51, 0.35);
+  border-radius: 999px;
+  background: #ffffff;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    min-width: 120px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #1d1f21;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  button svg {
+    font-size: 18px;
+  }
+
+  button:hover:not(.is-active) {
+    background: rgba(224, 60, 51, 0.08);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--primary-text-color, #c0322a);
+    outline-offset: 2px;
+  }
+
+  button.is-active {
+    background: var(--primary-text-color, #c0322a);
+    color: #ffffff;
+  }
+
+  @media (max-width: 575px) {
+    width: 100%;
+    border-radius: 14px;
+    gap: 4px;
+    padding: 4px;
+    button {
+      flex: 1 1 auto;
+      min-width: 0;
+      gap: 6px;
+      padding: 0 8px;
+      font-size: 14px;
+    }
+    button svg {
+      font-size: 16px;
+    }
+  }
+`;
+
+const NoSchemesNote = styled.p`
+  margin: 0 0 16px;
+  text-align: center;
+  color: rgba(42, 40, 62, 0.68);
+  font-size: 14px;
+`;
+
+// Desktop list of the selected schemes, above the Donate button. On mobile
+// the sticky bar and its drawer show the same list instead.
+const DesktopDonationSummary = styled.section`
+  margin-top: 8px;
+  padding: 16px 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+
+  .summary-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .summary-head h4 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #111827;
+  }
+
+  .summary-count {
+    font-size: 13px;
+    color: rgba(42, 40, 62, 0.68);
+  }
+
+  .summary-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 10px;
+  }
+
+  .summary-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed #cbd5e1;
+    font-size: 14px;
+    color: #374151;
+  }
+
+  .summary-total {
+    font-size: 15px;
+  }
+
+  .summary-total strong {
+    margin-left: 6px;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--primary-text-color, #c0322a);
+  }
+
+  @media (max-width: 768px) {
+    display: none;
+  }
+`;
+
 const CategoryRestrictionNotice = styled.div`
   display: flex;
   align-items: flex-start;
@@ -3896,6 +4261,17 @@ const DonatePageMobileOverrides = createGlobalStyle`
       .mesco-cookie-banner {
         bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
         z-index: 10003 !important;
+      }
+
+      /* 3c. Notices (e.g. "Removed from your Zakat donation") - above the bar
+         rather than behind it */
+      .ant-notification {
+        z-index: 10004 !important;
+      }
+      .ant-notification-bottomRight,
+      .ant-notification-bottom,
+      .ant-notification-bottomLeft {
+        bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
       }
 
       /* 4. Chat Window - float cleanly above sticky cart with higher z-index so Back/Home & Composer are 100% visible and interactive */

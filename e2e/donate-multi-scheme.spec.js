@@ -45,6 +45,39 @@ async function selectAntOption(page, placeholder, optionText) {
   await page.waitForTimeout(500);
 }
 
+
+function schemeCard(page, title) {
+  return page
+    .locator('[role="button"]')
+    .filter({ has: page.locator("h4", { hasText: new RegExp(`^${title}$`) }) })
+    .first();
+}
+
+function typeButton(page, label) {
+  return page.locator('[role="group"][aria-label="Type of donation"] button', { hasText: new RegExp(`^${label}$`) });
+}
+
+// Other Donation has no card; it is picked from the Purpose list.
+async function pickPurpose(page, optionText) {
+  const select = page.locator("label:has-text('Purpose of Donation')").locator("..").locator(".ant-select");
+  await select.scrollIntoViewIfNeeded();
+  await select.locator(".ant-select-selector").click();
+  const option = page.locator(`.ant-select-dropdown .ant-select-item-option[title="${optionText}"]`).first();
+  const holder = page.locator(".ant-select-dropdown:visible .rc-virtual-list-holder").first();
+  for (let i = 0; i < 20 && !(await option.isVisible()); i += 1) {
+    await holder.evaluate((el) => el.scrollBy(0, 200));
+    await page.waitForTimeout(100);
+  }
+  await option.click();
+}
+
+async function clearCart(page) {
+  const summary = page.locator('section[aria-label="Your donation"]');
+  while ((await summary.locator(".item-remove-btn").count()) > 0) {
+    await summary.locator(".item-remove-btn").first().click();
+  }
+}
+
 test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () => {
   test.beforeAll(async () => {
     await mongoose.connect(process.env.MONGODB_URI);
@@ -60,18 +93,19 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     // 1. Open Donate Now page and scroll to form
     await openDonationForm(page);
 
-    // 2. Verify all 14 scheme cards are rendered
-    const schemeHeadings = page.locator("button h4");
+    // 2. Verify the scheme cards are rendered: 14 schemes, less High Cost
+    // Education Scholarship, which is hidden while Zakat is selected
+    const schemeHeadings = page.locator('[role="button"] h4');
     await expect(schemeHeadings.first()).toBeVisible({ timeout: 15000 });
     const count = await schemeHeadings.count();
-    expect(count).toBeGreaterThanOrEqual(14);
+    expect(count).toBeGreaterThanOrEqual(13);
 
     // 3. Select New Donor
     await selectAntOption(page, "Select donor type", "New Donor");
 
     // Let's locate the Education Adoption Scheme card
     const easCard = page
-      .locator("button")
+      .locator('[role="button"]')
       .filter({ has: page.locator("h4", { hasText: "Education Adoption Scheme" }) })
       .first();
     await expect(easCard).toBeVisible();
@@ -116,7 +150,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
     // 8. Select multiple schemes: Click "Sewing Machine Sponsorship" card
     const sewingCard = page
-      .locator("button")
+      .locator('[role="button"]')
       .filter({ has: page.locator("h4", { hasText: "Sewing Machine Sponsorship" }) })
       .first();
     await expect(sewingCard).toBeVisible();
@@ -130,23 +164,19 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     // Total Amount: Education Adoption (30000 x 1) + Sewing Machine (9000 x 1) = 39000
     await expect(amountInput).toHaveValue("39000");
 
-    // 9. When MULTIPLE schemes are selected:
-    // Quantity select (Select No. of Student / Machines) must be disabled
-    const quantitySelectWrap = page
-      .locator("label:has-text('Student'), label:has-text('Machine'), label:has-text('No. of')")
-      .locator("..")
-      .locator(".ant-select")
-      .first();
-    await expect(quantitySelectWrap).toHaveClass(/ant-select-disabled/);
-
-    // Purpose of Donation must be disabled with placeholder "Multiple Schemes Selected"
-    const purposeSelectWrap = page
-      .locator("label:has-text('Purpose of Donation')")
-      .locator("..")
-      .locator(".ant-select");
-    await expect(purposeSelectWrap).toHaveClass(/ant-select-disabled/);
-    const purposePlaceholder = purposeSelectWrap.locator(".ant-select-selection-placeholder");
-    await expect(purposePlaceholder).toHaveText("Multiple Schemes Selected");
+    // 9. When MULTIPLE schemes are selected the Amount box stays locked, the
+    // Purpose and quantity fields are hidden, and the "Your donation" summary
+    // above the Donate button lists both schemes.
+    await expect(amountInput).toBeDisabled();
+    const purposeLabel = page.locator("label:has-text('Purpose of Donation')");
+    await expect(purposeLabel).toHaveCount(0);
+    const summary = page.locator('section[aria-label="Your donation"]');
+    await expect(summary).toBeVisible();
+    await expect(summary.locator(".item-title")).toHaveText([
+      "Education Adoption Scheme",
+      "Sewing Machine Sponsorship",
+    ]);
+    await expect(summary.locator(".summary-total")).toContainText("39,000");
 
     // 10. Increase quantity on the second card independently
     const sewingPlusBtn = sewingCard.locator(".qty-plus");
@@ -160,10 +190,10 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     await expect(easCard.locator(".qty-controls")).toHaveCount(0);
 
     // Now only ONE scheme is selected ("Sewing Machine Sponsorship" with qty 2)
-    // Quantity select should be re-enabled
-    await expect(quantitySelectWrap).not.toHaveClass(/ant-select-disabled/);
-    await expect(purposeSelectWrap).not.toHaveClass(/ant-select-disabled/);
+    // and the Purpose field is back.
+    await expect(purposeLabel).toHaveCount(1);
     await expect(amountInput).toHaveValue("18000");
+    await expect(amountInput).toBeDisabled();
 
     // 12. Deselect the remaining scheme
     await sewingCard.click();
@@ -243,15 +273,15 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
       // 4. Verify schemes and quantities automatically restored!
       const easCard = page
-        .locator("button")
+        .locator('[role="button"]')
         .filter({ has: page.locator("h4", { hasText: "Education Adoption Scheme" }) })
         .first();
       const sewingCard = page
-        .locator("button")
+        .locator('[role="button"]')
         .filter({ has: page.locator("h4", { hasText: "Sewing Machine Sponsorship" }) })
         .first();
       const rationCard = page
-        .locator("button")
+        .locator('[role="button"]')
         .filter({ has: page.locator("h4", { hasText: "Ration Support" }) })
         .first();
 
@@ -265,7 +295,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
       // Verify unselected cards do not have quantity controls
       const educationalAidCard = page
-        .locator("button")
+        .locator('[role="button"]')
         .filter({ has: page.locator("h4", { hasText: "Educational Aid" }) })
         .first();
       await expect(educationalAidCard.locator(".qty-controls")).toHaveCount(0);
@@ -291,5 +321,91 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       // Clean up seeded document
       await DonateNowSubmission.deleteOne({ _id: seededDoc._id });
     }
+  });
+
+  test("Donation type buttons: Zakat hides Non-Zakat-only schemes and switching to Zakat removes them", async ({
+    page,
+  }) => {
+    await openDonationForm(page);
+    await selectAntOption(page, "Select donor type", "New Donor");
+    const hces = schemeCard(page, "High Cost Education Scholarship");
+
+    // Zakat is selected when the page opens (as in the client's mockup) and
+    // the Non-Zakat-only scheme isn't offered.
+    await expect(typeButton(page, "Zakat")).toHaveAttribute("aria-pressed", "true");
+    await expect(hces).toHaveCount(0);
+    await expect(page.locator("label:has-text('Donation Category')")).toHaveCount(0);
+
+    await typeButton(page, "Non-Zakat").click();
+    await expect(hces).toBeVisible();
+    await clearCart(page);
+    await hces.click();
+    await schemeCard(page, "Sewing Machine Sponsorship").click();
+    const summary = page.locator('section[aria-label="Your donation"]');
+    await expect(summary).toContainText("Non-Zakat");
+    await expect(summary.locator(".item-title")).toHaveCount(2);
+
+    // Choosing a scheme no longer turns the whole donation Non-Zakat; switching
+    // to Zakat drops only the scheme that can't take it, and says so.
+    await typeButton(page, "Zakat").click();
+    await expect(page.locator(".ant-notification-notice")).toContainText("Removed from your Zakat donation");
+    await expect(summary.locator(".item-title")).toHaveText(["Sewing Machine Sponsorship"]);
+    await expect(hces).toHaveCount(0);
+    await expect(fieldByLabel(page, "Amount")).toHaveValue("9000");
+  });
+
+  test("Amount: locked to scheme prices; only Other Donation is typed, and a scheme card replaces it", async ({
+    page,
+  }) => {
+    await openDonationForm(page);
+    await selectAntOption(page, "Select donor type", "New Donor");
+    await clearCart(page);
+    const amountInput = fieldByLabel(page, "Amount");
+
+    // Nothing selected: Amount waits for a scheme.
+    await expect(amountInput).toHaveValue("");
+    await expect(amountInput).toBeDisabled();
+
+    await pickPurpose(page, "Other Donation");
+    await expect(amountInput).toBeEnabled();
+    await amountInput.fill("750");
+    const summary = page.locator('section[aria-label="Your donation"]');
+    await expect(summary).toContainText("Amount you enter");
+    await expect(summary.locator(".summary-total")).toContainText("750");
+    // Other Donation has no quantity.
+    await expect(summary.locator(".item-qty-controls")).toHaveCount(0);
+
+    await schemeCard(page, "Medical AID").click();
+    await expect(summary.locator(".item-title")).toHaveText(["Medical AID"]);
+    await expect(amountInput).toHaveValue("15000");
+    await expect(amountInput).toBeDisabled();
+  });
+
+  test("Quantity: the + button stops at the per-scheme limit", async ({ page }) => {
+    await openDonationForm(page);
+    await clearCart(page);
+    const card = schemeCard(page, "Sewing Machine Sponsorship");
+    await card.click();
+    const plus = card.locator(".qty-plus");
+    for (let i = 1; i < 100; i += 1) await plus.click();
+    await expect(card.locator(".qty-value")).toHaveText("100");
+    await expect(plus).toBeDisabled();
+  });
+
+  test("Mobile: notices show above the sticky donation bar", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDonationForm(page);
+    // The desktop summary is hidden at this width, so add to the default cart.
+    await typeButton(page, "Non-Zakat").click();
+    await schemeCard(page, "High Cost Education Scholarship").click();
+    await typeButton(page, "Zakat").click();
+
+    const notice = page.locator(".ant-notification-notice").first();
+    await expect(notice).toBeVisible();
+    const bar = page.locator('aside[aria-label="Your donation"]');
+    await expect(bar).toBeVisible();
+    const noticeBox = await notice.boundingBox();
+    const barBox = await bar.boundingBox();
+    expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(barBox.y + 1);
   });
 });

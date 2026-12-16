@@ -49,6 +49,7 @@
     "test:donate-schemes": "node scripts/test-donate-multi-scheme-contracts.js",
     "test:donate-categories": "node scripts/test-donate-non-zakat-and-category-contracts.js",
     "test:donate-pan": "node scripts/test-donate-pan-threshold-contracts.js",
+    "test:donate-type": "node scripts/test-donate-type-and-amount-contracts.js",
     "test:membership-button": "node scripts/test-membership-header-button-contracts.js",
     "test:careers-role": "node --test scripts/test-careers-role-contracts.js",
     "test:internships": "node --test scripts/test-internship-submissions-contracts.js",

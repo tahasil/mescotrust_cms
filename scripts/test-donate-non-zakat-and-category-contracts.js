@@ -14,7 +14,7 @@ require("dotenv").config({ path: ".env" });
 const {
   getDefaultDonateNowPurposes,
   isSchemeNonZakatOnly,
-  getAllowedCategoriesForSchemes,
+  isSchemeAllowedForCategory,
   DONATION_CATEGORY_OPTIONS,
 } = require("../lib/donateNowConfig");
 const DonateNowSubmission = require("../models/DonateNowSubmission");
@@ -74,21 +74,17 @@ async function runTests() {
     assert.strictEqual(isSchemeNonZakatOnly(eduAid), false);
   });
 
-  test("getAllowedCategoriesForSchemes: Non-Zakat only when HCES is selected", () => {
-    const allowedSingle = getAllowedCategoriesForSchemes(["high-cost-education-scholarship"]);
-    assert.deepStrictEqual(allowedSingle, ["Non-Zakat"]);
-
-    const allowedMulti = getAllowedCategoriesForSchemes([
-      "high-cost-education-scholarship",
-      "educational-aid",
-      "medical-aid",
-    ]);
-    assert.deepStrictEqual(allowedMulti, ["Non-Zakat"]);
-  });
-
-  test("getAllowedCategoriesForSchemes: All categories when non-restricted schemes selected", () => {
-    const allowed = getAllowedCategoriesForSchemes(["educational-aid", "ration-support"]);
-    assert.deepStrictEqual(allowed, ["Zakat", "Non-Zakat", "Interest Money", "Other"]);
+  // A Non-Zakat-only scheme no longer forces the whole donation to
+  // Non-Zakat; each scheme is checked against the chosen type (more cases in
+  // npm run test:donate-type).
+  test("HCES can be paid only as Non-Zakat; other schemes take every type", () => {
+    const purposes = getDefaultDonateNowPurposes();
+    const hces = purposes.find((p) => p.id === "high-cost-education-scholarship");
+    const eduAid = purposes.find((p) => p.id === "educational-aid");
+    for (const type of ["Zakat", "Non-Zakat", "Interest Money", "Other"]) {
+      assert.strictEqual(isSchemeAllowedForCategory(hces, type), type === "Non-Zakat", type);
+      assert.strictEqual(isSchemeAllowedForCategory(eduAid, type), true, type);
+    }
   });
 
   // Connect to DB for integration / contract tests
