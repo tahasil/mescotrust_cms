@@ -25,11 +25,13 @@ const {
   isSchemeAllowedForCategory,
   isNonZakatOnlyByDefault,
   isSchemeNonZakatOnly,
+  isSchemeShownForType,
   MAX_ONLINE_DONATION_AMOUNT,
   MAX_SCHEME_QUANTITY,
   normalizeDonateNowConfig,
   normalizeDonationCategory,
   normalizeDonationTypeSelector,
+  pickTypeForSchemes,
 } = require("../lib/donateNowConfig");
 const {
   resolveDonationCategory,
@@ -81,16 +83,41 @@ test("the admin switch wins: HCES switched off takes Zakat, another scheme switc
   assert.strictEqual(isSchemeAllowedForCategory(medical, "Zakat"), false);
 });
 
-test("a Non-Zakat-only scheme is offered for Non-Zakat only; others for every type", () => {
+test("payment rule: a Non-Zakat-only scheme takes Non-Zakat or Other; others take every type", () => {
   const purposes = getDefaultDonateNowPurposes();
   const hces = purposeById(purposes, HCES);
   const aid = purposeById(purposes, "educational-aid");
-  assert.strictEqual(isSchemeAllowedForCategory(hces, "Non-Zakat"), true);
-  for (const type of ["Zakat", "Other", "Interest Money"]) {
-    assert.strictEqual(isSchemeAllowedForCategory(hces, type), false, type);
+  for (const type of ["Zakat", "Non-Zakat", "Interest Money", "Other"]) {
+    const takesHces = type === "Non-Zakat" || type === "Other";
+    assert.strictEqual(isSchemeAllowedForCategory(hces, type), takesHces, type);
     assert.strictEqual(isSchemeAllowedForCategory(aid, type), true, type);
   }
   assert.strictEqual(isSchemeAllowedForCategory(hces, ""), true, "no type chosen rules nothing out");
+});
+
+test("type buttons: Zakat hides Non-Zakat-only schemes, Non-Zakat shows only those, Other shows all", () => {
+  const { purposes } = normalizeDonateNowConfig({});
+  const shown = (type) => purposes.filter((p) => isSchemeShownForType(p, type)).map((p) => p.id);
+  const all = purposes.map((p) => p.id);
+  assert.deepStrictEqual(shown("Zakat"), all.filter((id) => id !== HCES));
+  assert.deepStrictEqual(shown("Non-Zakat"), all.filter((id) => id === HCES || id === "other-donation"));
+  assert.deepStrictEqual(shown("Other"), all);
+  assert.deepStrictEqual(shown("Interest Money"), shown("Zakat"));
+});
+
+test("returning donor: the type restored shows every previous scheme and never becomes Zakat by itself", () => {
+  const { purposes } = normalizeDonateNowConfig({});
+  const hces = purposeById(purposes, HCES);
+  const aid = purposeById(purposes, "educational-aid");
+  const all = ["Zakat", "Non-Zakat", "Other"];
+  const pick = (schemes, previousType, options = all) =>
+    pickTypeForSchemes(schemes, { previousType, currentType: "Zakat", options });
+  assert.strictEqual(pick([aid], "Zakat"), "Zakat");
+  assert.strictEqual(pick([hces], "Non-Zakat"), "Non-Zakat");
+  assert.strictEqual(pick([aid], "Non-Zakat"), "Other", "an ordinary scheme isn't under Non-Zakat");
+  assert.strictEqual(pick([aid, hces], "Non-Zakat"), "Other");
+  assert.strictEqual(pick([aid], "Interest Money"), "Other", "no Interest Money button");
+  assert.strictEqual(pick([aid], "Non-Zakat", ["Zakat", "Non-Zakat"]), "Non-Zakat", "not moved to Zakat");
 });
 
 test("donation type values are whitelisted", () => {
@@ -233,8 +260,12 @@ test("payment: donation type comes from donationCategory or the old zakat flags;
 test("payment: Zakat with a Non-Zakat-only scheme is refused, Non-Zakat is charged the built-in price", () => {
   const refused = verifyDonationRequest({ schemes: [scheme(HCES)] }, { category: "Zakat" });
   assert.match(refused.error, /accepts Non-Zakat donations only/);
-  const otherType = verifyDonationRequest({ schemes: [scheme(HCES)] }, { category: "Other" });
-  assert.ok(otherType.error);
+  assert.ok(verifyDonationRequest({ schemes: [scheme(HCES)] }, { category: "Interest Money" }).error);
+  const otherType = verifyDonationRequest({ schemes: [scheme(HCES), scheme("educational-aid")] }, { category: "Other" });
+  assert.strictEqual(otherType.error, undefined, "Other takes both kinds of scheme");
+  // The Non-Zakat button doesn't show ordinary schemes, but pages with the
+  // buttons off and older clients still send them.
+  assert.ok(!verifyDonationRequest({ schemes: [scheme("educational-aid")] }, { category: "Non-Zakat" }).error);
   const ok = verifyDonationRequest({ schemes: [scheme(HCES, 2)], amount: 1 }, { category: "Non-Zakat" });
   const hces = purposeById(getDefaultDonateNowPurposes(), HCES);
   assert.strictEqual(ok.amount, hces.fixedAmount * 2, "the amount sent by the page is ignored");

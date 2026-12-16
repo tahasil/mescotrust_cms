@@ -77,12 +77,13 @@ async function runTests() {
   // A Non-Zakat-only scheme no longer forces the whole donation to
   // Non-Zakat; each scheme is checked against the chosen type (more cases in
   // npm run test:donate-type).
-  test("HCES can be paid only as Non-Zakat; other schemes take every type", () => {
+  test("HCES can be paid only as Non-Zakat or Other; other schemes take every type", () => {
     const purposes = getDefaultDonateNowPurposes();
     const hces = purposes.find((p) => p.id === "high-cost-education-scholarship");
     const eduAid = purposes.find((p) => p.id === "educational-aid");
     for (const type of ["Zakat", "Non-Zakat", "Interest Money", "Other"]) {
-      assert.strictEqual(isSchemeAllowedForCategory(hces, type), type === "Non-Zakat", type);
+      const takesHces = type === "Non-Zakat" || type === "Other";
+      assert.strictEqual(isSchemeAllowedForCategory(hces, type), takesHces, type);
       assert.strictEqual(isSchemeAllowedForCategory(eduAid, type), true, type);
     }
   });

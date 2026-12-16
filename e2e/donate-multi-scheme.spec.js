@@ -323,7 +323,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     }
   });
 
-  test("Donation type buttons: Zakat hides Non-Zakat-only schemes and switching to Zakat removes them", async ({
+  test("Donation type buttons: Zakat hides Non-Zakat-only schemes, Non-Zakat shows only those, Other shows all", async ({
     page,
   }) => {
     await openDonationForm(page);
@@ -336,19 +336,32 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     await expect(hces).toHaveCount(0);
     await expect(page.locator("label:has-text('Donation Category')")).toHaveCount(0);
 
-    await typeButton(page, "Non-Zakat").click();
-    await expect(hces).toBeVisible();
+    const cards = page.locator('[role="button"] h4');
+    const zakatCards = await cards.count();
+    const summary = page.locator('section[aria-label="Your donation"]');
+    const notice = page.locator(".ant-notification-notice");
     await clearCart(page);
+
+    // Other shows both kinds, and choosing HCES there leaves the type on Other.
+    await typeButton(page, "Other").click();
+    await expect(cards).toHaveCount(zakatCards + 1);
     await hces.click();
     await schemeCard(page, "Sewing Machine Sponsorship").click();
-    const summary = page.locator('section[aria-label="Your donation"]');
-    await expect(summary).toContainText("Non-Zakat");
     await expect(summary.locator(".item-title")).toHaveCount(2);
+    await expect(typeButton(page, "Other")).toHaveAttribute("aria-pressed", "true");
 
-    // Choosing a scheme no longer turns the whole donation Non-Zakat; switching
-    // to Zakat drops only the scheme that can't take it, and says so.
+    // Non-Zakat shows only HCES and drops the ordinary scheme, saying so.
+    await typeButton(page, "Non-Zakat").click();
+    await expect(cards).toHaveText(["High Cost Education Scholarship"]);
+    await expect(notice).toContainText("Removed from your Non-Zakat donation");
+    await expect(notice).toContainText("Sewing Machine Sponsorship isn't offered under Non-Zakat");
+    await expect(summary.locator(".item-title")).toHaveText(["High Cost Education Scholarship"]);
+
+    // Zakat drops the Non-Zakat-only scheme.
+    await typeButton(page, "Other").click();
+    await schemeCard(page, "Sewing Machine Sponsorship").click();
     await typeButton(page, "Zakat").click();
-    await expect(page.locator(".ant-notification-notice")).toContainText("Removed from your Zakat donation");
+    await expect(notice).toContainText("Removed from your Zakat donation");
     await expect(summary.locator(".item-title")).toHaveText(["Sewing Machine Sponsorship"]);
     await expect(hces).toHaveCount(0);
     await expect(fieldByLabel(page, "Amount")).toHaveValue("9000");
@@ -396,7 +409,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     await page.setViewportSize({ width: 390, height: 844 });
     await openDonationForm(page);
     // The desktop summary is hidden at this width, so add to the default cart.
-    await typeButton(page, "Non-Zakat").click();
+    await typeButton(page, "Other").click();
     await schemeCard(page, "High Cost Education Scholarship").click();
     await typeButton(page, "Zakat").click();
 

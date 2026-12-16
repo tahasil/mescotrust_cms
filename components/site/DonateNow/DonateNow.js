@@ -42,11 +42,12 @@ import {
   getPurposeRuleState,
   getStartingQuantity,
   getQuantityFieldLabel,
-  isSchemeAllowedForCategory,
   isSchemeNonZakatOnly,
+  isSchemeShownForType,
   MAX_ONLINE_DONATION_AMOUNT,
   MAX_SCHEME_QUANTITY,
   normalizeDonateNowConfig,
+  pickTypeForSchemes,
   PAN_REQUIRED_MESSAGE,
   PAN_REQUIRED_VERIFY_MESSAGE,
   PURPOSE_ID_ALIASES,
@@ -574,7 +575,7 @@ export default function DonateNow(props = {}) {
   }, [selectablePurposes, purposeSource]);
 
   // With the donation type buttons on, the type starts at the admin's
-  // default and the preselected scheme must be one that type can pay for.
+  // default and the preselected scheme must be one that type shows.
   const initialCategory = typeSelectorOn ? donationTypeSelector.defaultValue : "";
   const getStartingFieldValues = () => {
     const values = getInitialFieldValues(fieldConfig);
@@ -585,7 +586,7 @@ export default function DonateNow(props = {}) {
     const initId = defaultPurposeId || getDefaultPurposeValue(selectablePurposes);
     const initPurpose = selectablePurposes.find((purpose) => purpose.id === initId);
     if (!initPurpose) return {};
-    if (initialCategory && !isSchemeAllowedForCategory(initPurpose, initialCategory)) {
+    if (initialCategory && !isSchemeShownForType(initPurpose, initialCategory)) {
       return {};
     }
     return { [initId]: getStartingQuantity(initPurpose) };
@@ -690,7 +691,11 @@ export default function DonateNow(props = {}) {
     });
   }, [selectedSchemeEntries, selectablePurposes]);
 
-  const isNonZakatOnlyEnforced = Boolean(nonZakatRestrictedScheme);
+  // Only with the type buttons off: every scheme is shown together, so a
+  // Non-Zakat-only one makes the donation Non-Zakat. With the buttons on, the
+  // chosen type decides what is shown and is never changed here (Other shows
+  // Non-Zakat-only schemes too).
+  const isNonZakatOnlyEnforced = !typeSelectorOn && Boolean(nonZakatRestrictedScheme);
 
   const totalCalculatedAmount = useMemo(() => {
     return selectedSchemeEntries.reduce((sum, entry) => sum + entry.subtotal, 0);
@@ -785,22 +790,31 @@ export default function DonateNow(props = {}) {
     notification.info({
       key: "donation-type-removed-schemes",
       message: `Removed from your ${type} donation`,
-      description: `${names.join(", ")} ${
-        names.length === 1 ? "accepts" : "accept"
-      } Non-Zakat donations only.`,
+      description:
+        type === "Non-Zakat"
+          ? `${names.join(", ")} ${
+              names.length === 1 ? "isn't" : "aren't"
+            } offered under Non-Zakat.${
+              donationTypeSelector.options.includes("Other")
+                ? " Choose Other to see every scheme."
+                : ""
+            }`
+          : `${names.join(", ")} ${
+              names.length === 1 ? "accepts" : "accept"
+            } Non-Zakat donations only.`,
       placement: "bottomRight",
     });
   };
 
   // A returning donor's previous schemes go back in the cart only if the
-  // chosen type can pay for them, the same rule as switching type by hand.
+  // chosen type shows them, the same rule as switching type by hand.
   const keepSchemesForType = (schemesMap, type) => {
     if (!typeSelectorOn) return schemesMap;
     const kept = {};
     const leftOut = [];
     Object.entries(schemesMap).forEach(([id, qty]) => {
       const purpose = selectablePurposes.find((item) => item.id === id);
-      if (!purpose || isSchemeAllowedForCategory(purpose, type)) {
+      if (!purpose || isSchemeShownForType(purpose, type)) {
         kept[id] = qty;
       } else {
         leftOut.push(purpose.name);
@@ -810,12 +824,12 @@ export default function DonateNow(props = {}) {
     return kept;
   };
 
-  // Choosing a type also drops any selected scheme that can't take it, e.g.
-  // High Cost Education Scholarship (Non-Zakat only) when Zakat is chosen.
+  // Choosing a type also drops any selected scheme it doesn't show, e.g. High
+  // Cost Education Scholarship (Non-Zakat only) when Zakat is chosen.
   const handleDonationTypeChange = (nextType) => {
     if (!nextType || nextType === donationCategory) return;
     const removed = selectedSchemeEntries.filter(
-      (entry) => !isSchemeAllowedForCategory(entry.purpose, nextType),
+      (entry) => !isSchemeShownForType(entry.purpose, nextType),
     );
     if (removed.length > 0) {
       const removedIds = new Set(removed.map((entry) => entry.id));
@@ -842,7 +856,7 @@ export default function DonateNow(props = {}) {
   };
 
   const isPurposeOfferedForType = (purpose) =>
-    !typeSelectorOn || isSchemeAllowedForCategory(purpose, donationCategory);
+    !typeSelectorOn || isSchemeShownForType(purpose, donationCategory);
 
   const handleToggleScheme = (schemeId) => {
     setSelectedSchemes((prev) => {
@@ -1614,10 +1628,9 @@ export default function DonateNow(props = {}) {
           selectablePurposes,
         );
 
-        const hasRestoredNZ = Object.keys(previousSchemes).some((id) => {
-          const p = selectablePurposes.find((item) => item.id === id);
-          return isSchemeNonZakatOnly(p);
-        });
+        const previousPurposes = selectablePurposes.filter(
+          (item) => previousSchemes[item.id],
+        );
 
         const restoredCategory =
           lastDonationData.donationCategory ||
@@ -1628,14 +1641,15 @@ export default function DonateNow(props = {}) {
               : "Non-Zakat");
 
         const currentType = donationCategoryRef.current;
-        const canOffer = (type) =>
-          !typeSelectorOn || donationTypeSelector.options.includes(type);
-        const nextType =
-          hasRestoredNZ && canOffer("Non-Zakat")
+        const nextType = typeSelectorOn
+          ? pickTypeForSchemes(previousPurposes, {
+              previousType: restoredCategory,
+              currentType,
+              options: donationTypeSelector.options,
+            })
+          : previousPurposes.some(isSchemeNonZakatOnly)
             ? "Non-Zakat"
-            : restoredCategory && canOffer(restoredCategory)
-              ? restoredCategory
-              : currentType;
+            : restoredCategory;
         const restored = keepSchemesForType(previousSchemes, nextType);
         if (Object.keys(restored).length > 0) {
           setSelectedSchemes(restored);
@@ -2345,8 +2359,8 @@ export default function DonateNow(props = {}) {
                 ) : null}
                 {visiblePurposeCards.length === 0 ? (
                   <NoSchemesNote>
-                    No schemes take {donationCategory || "this type of"} donations.
-                    Please choose another type.
+                    No schemes are listed under {donationCategory || "this type"}. Please
+                    choose another type.
                   </NoSchemesNote>
                 ) : null}
                 <PurposeGrid>
@@ -2845,7 +2859,7 @@ export default function DonateNow(props = {}) {
                     </DrawerCloseBtn>
                   </DrawerHeader>
 
-                  {isNonZakatOnlyEnforced && !typeSelectorOn ? (
+                  {isNonZakatOnlyEnforced ? (
                     <DrawerNZAlert>
                       <span className="alert-icon">ℹ️</span>
                       <span>
