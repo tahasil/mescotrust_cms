@@ -15,12 +15,12 @@ function fieldByLabel(page, label) {
     .first();
 }
 
-async function openDonationForm(page) {
+async function openDonationForm(page, query = "") {
   await page.addInitScript(() => {
     window.localStorage.setItem("mesco_cookie_consent", "accepted");
     window.localStorage.setItem("mesco_push_dismissed_at", String(Date.now()));
   });
-  await page.goto("/donate-now", { waitUntil: "domcontentloaded" });
+  await page.goto(`/donate-now${query}`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1500);
 
   const donorType = page.locator(
@@ -56,11 +56,13 @@ function schemeCard(page, title) {
     .first();
 }
 
+// A type button reads "Zakat", or "Zakat2" with a count of what's added under it.
 function typeButton(page, label) {
-  return page.locator('[role="group"][aria-label="Type of donation"] button', { hasText: new RegExp(`^${label}$`) });
+  return page.locator('[role="group"][aria-label="Type of donation"] button', {
+    hasText: new RegExp(`^${label}\\d*$`),
+  });
 }
 
-// Other Donation has no card; it is picked from the Purpose list.
 async function pickPurpose(page, optionText) {
   const select = page.locator("label:has-text('Purpose of Donation')").locator("..").locator(".ant-select");
   await select.scrollIntoViewIfNeeded();
@@ -293,6 +295,8 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       // Sewing Machine: 1
       // Ration Support: 3
       await expect(easCard.locator(".qty-value")).toHaveText("2", { timeout: 10000 });
+      // A donation saved without a type comes back under Non-Zakat, never Zakat.
+      await expect(typeButton(page, "Non-Zakat")).toHaveAttribute("aria-pressed", "true");
       await expect(sewingCard.locator(".qty-value")).toHaveText("1");
       await expect(rationCard.locator(".qty-value")).toHaveText("3");
 
@@ -397,75 +401,98 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     }
   });
 
-  test("Donation type buttons: Zakat hides Non-Zakat-only schemes, Non-Zakat shows only those, Other shows all", async ({
+  test("Donation type buttons: Zakat shows Zakat schemes, Non-Zakat shows all, and one donation holds both", async ({
     page,
   }) => {
     await openDonationForm(page);
     await selectAntOption(page, "Select donor type", "New Donor");
     const hces = schemeCard(page, "High Cost Education Scholarship");
+    const sewing = schemeCard(page, "Sewing Machine Sponsorship");
 
-    // Zakat is selected when the page opens (as in the client's mockup) and
-    // the Non-Zakat-only scheme isn't offered.
+    // Zakat is selected when the page opens and HCES (Zakat Scheme off by
+    // default) isn't offered.
     await expect(typeButton(page, "Zakat")).toHaveAttribute("aria-pressed", "true");
     await expect(hces).toHaveCount(0);
     await expect(page.locator("label:has-text('Donation Category')")).toHaveCount(0);
+    await expect(typeButton(page, "Other")).toHaveCount(0);
 
     const cards = page.locator('[role="button"] h4');
     const zakatCards = await cards.count();
     const summary = page.locator('section[aria-label="Your donation"]');
-    const notice = page.locator(".ant-notification-notice");
     await clearCart(page);
 
-    // Other shows both kinds, and choosing HCES there leaves the type on Other.
-    await typeButton(page, "Other").click();
-    await expect(cards).toHaveCount(zakatCards + 1);
-    await hces.click();
-    await schemeCard(page, "Sewing Machine Sponsorship").click();
-    await expect(summary.locator(".item-title")).toHaveCount(2);
-    await expect(typeButton(page, "Other")).toHaveAttribute("aria-pressed", "true");
+    await sewing.click();
+    await expect(typeButton(page, "Zakat")).toHaveText("Zakat1");
 
-    // Non-Zakat shows only HCES and drops the ordinary scheme, saying so.
+    // Non-Zakat shows every scheme; switching keeps the Zakat line.
     await typeButton(page, "Non-Zakat").click();
-    await expect(cards).toHaveText(["High Cost Education Scholarship"]);
-    await expect(notice).toContainText("Removed from your Non-Zakat donation");
-    await expect(notice).toContainText("Sewing Machine Sponsorship isn't offered under Non-Zakat");
-    await expect(summary.locator(".item-title")).toHaveText(["High Cost Education Scholarship"]);
+    await expect(cards).toHaveCount(zakatCards + 1);
+    await expect(sewing).toHaveAttribute("aria-pressed", "false");
+    await hces.click();
+    await sewing.click();
+    await expect(typeButton(page, "Non-Zakat")).toHaveText("Non-Zakat2");
 
-    // Zakat drops the Non-Zakat-only scheme.
-    await typeButton(page, "Other").click();
-    await schemeCard(page, "Sewing Machine Sponsorship").click();
+    // The summary lists each type with its own total, then the whole.
+    const groups = summary.locator('[aria-label$=" schemes"]');
+    await expect(groups).toHaveCount(2);
+    await expect(groups.nth(0).locator(".group-name")).toHaveText("Zakat");
+    await expect(groups.nth(0).locator(".item-title")).toHaveText(["Sewing Machine Sponsorship"]);
+    await expect(groups.nth(0).locator(".group-total")).toContainText("9,000");
+    await expect(groups.nth(1).locator(".group-name")).toHaveText("Non-Zakat");
+    await expect(groups.nth(1).locator(".item-title")).toHaveText([
+      "High Cost Education Scholarship",
+      "Sewing Machine Sponsorship",
+    ]);
+    await expect(summary).toContainText("Zakat + Non-Zakat");
+    await expect(fieldByLabel(page, "Amount")).toHaveValue(String(9000 + 60000 + 9000));
+
+    // Back on Zakat: the card shows its Zakat line, HCES stays in the donation.
     await typeButton(page, "Zakat").click();
-    await expect(notice).toContainText("Removed from your Zakat donation");
-    await expect(summary.locator(".item-title")).toHaveText(["Sewing Machine Sponsorship"]);
+    await expect(sewing).toHaveAttribute("aria-pressed", "true");
     await expect(hces).toHaveCount(0);
-    await expect(fieldByLabel(page, "Amount")).toHaveValue("9000");
+    await expect(summary.locator(".item-title")).toHaveCount(3);
   });
 
-  test("Amount: locked to scheme prices; only Other Donation is typed, and a scheme card replaces it", async ({
+  test("Other Amount: a card under every type with its own typed amount, alongside schemes", async ({
     page,
   }) => {
     await openDonationForm(page);
     await selectAntOption(page, "Select donor type", "New Donor");
     await clearCart(page);
     const amountInput = fieldByLabel(page, "Amount");
+    const summary = page.locator('section[aria-label="Your donation"]');
+    const other = schemeCard(page, "Other Amount");
 
     // Nothing selected: Amount waits for a scheme.
     await expect(amountInput).toHaveValue("");
     await expect(amountInput).toBeDisabled();
 
-    await pickPurpose(page, "Other Donation");
+    // Alone, it can be typed on the card or in the Amount field.
+    await other.click();
+    await other.locator("input").fill("750");
     await expect(amountInput).toBeEnabled();
-    await amountInput.fill("750");
-    const summary = page.locator('section[aria-label="Your donation"]');
-    await expect(summary).toContainText("Amount you enter");
-    await expect(summary.locator(".summary-total")).toContainText("750");
-    // Other Donation has no quantity.
+    await expect(amountInput).toHaveValue("750");
+    await amountInput.fill("800");
+    await expect(other.locator("input")).toHaveValue("800");
     await expect(summary.locator(".item-qty-controls")).toHaveCount(0);
 
+    // With a scheme, both stay and the Amount is the total.
     await schemeCard(page, "Medical AID").click();
-    await expect(summary.locator(".item-title")).toHaveText(["Medical AID"]);
-    await expect(amountInput).toHaveValue("15000");
+    await expect(summary.locator(".item-title")).toHaveText(["Other Amount", "Medical AID"]);
+    await expect(amountInput).toHaveValue("15800");
     await expect(amountInput).toBeDisabled();
+
+    // A second Other Amount under Non-Zakat has its own amount.
+    await typeButton(page, "Non-Zakat").click();
+    await expect(other).toHaveAttribute("aria-pressed", "false");
+    await other.click();
+    await expect(page.getByRole("button", { name: /Donate Now/ }).first()).toBeVisible();
+    await page.getByRole("button", { name: /Donate Now/ }).first().click();
+    await expect(page.locator("[data-donate-error]").first()).toContainText(
+      "Please enter the amount for Other Amount (Non-Zakat).",
+    );
+    await other.locator("input").fill("200");
+    await expect(amountInput).toHaveValue("16000");
   });
 
   test("Quantity: the + button stops at the per-scheme limit", async ({ page }) => {
@@ -481,11 +508,9 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
   test("Mobile: notices show above the sticky donation bar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await openDonationForm(page);
-    // The desktop summary is hidden at this width, so add to the default cart.
-    await typeButton(page, "Other").click();
-    await schemeCard(page, "High Cost Education Scholarship").click();
-    await typeButton(page, "Zakat").click();
+    // Coming back from a failed payment shows a notice; the page's default
+    // scheme puts the sticky donation bar on screen.
+    await openDonationForm(page, "?donation=failed&order=TEST123&status=failed");
 
     const notice = page.locator(".ant-notification-notice").first();
     await expect(notice).toBeVisible();

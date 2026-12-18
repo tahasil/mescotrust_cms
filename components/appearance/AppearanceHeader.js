@@ -8,6 +8,7 @@ import {
   usePdfViewerModal,
 } from "@/components/site/shared/PdfViewerModal";
 import { PageContainer } from "@/styles/Theme";
+import InlineStyle from "@/components/common/InlineStyle";
 import { sanitizeCssToken, sanitizeUrl } from "@/lib/security/sanitize";
 import {
   MOBILE_HEADER_MAX_WIDTH,
@@ -559,6 +560,168 @@ export default function AppearanceHeader(props) {
         "--appearance-responsive-donate-circle-bg": responsiveDonateCircleBg,
       }}
     >
+      {/* The header CSS must come before the header markup. It used to sit at
+          the end of this component, so on a desktop reload the browser could paint
+          the nav before reaching it: every menu link as a plain list, then the
+          dropdowns positioned over the page and fading out (their opacity
+          transition ran from the unstyled opacity 1 to 0). */}
+      <InlineStyle cssText={`
+        .appearance-header, .appearance-header * { box-sizing: border-box; }
+        .appearance-header { --appearance-font-body: "Instrument Sans", system-ui, sans-serif; --appearance-font-display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif; --appearance-nav-text: ${navTextColor}; position: relative; z-index: 100; font-family: var(--appearance-font-body); font-synthesis: none; -webkit-font-smoothing: antialiased; }
+        .appearance-header.is-responsive-layer-open { z-index: 120; }
+        .appearance-header *, .appearance-header *::before, .appearance-header *::after { font-family: var(--appearance-font-body); }
+        .appearance-header .current-mobile { display: none; }
+        .appearance-header .appearance-nav { position: fixed; top: var(--appearance-header-top, 0); left: 0; right: 0; z-index: 100; background: transparent; pointer-events: none; }
+        .appearance-header .appearance-nav-shell { pointer-events: auto; width: 100%; padding: 0; background: var(--appearance-nav-background); border-bottom: 1px solid rgba(0,0,0,.06); transition: background .35s, box-shadow .35s, border-color .35s; }
+        .appearance-header.is-scrolled .appearance-nav-shell { background: var(--appearance-nav-background-scrolled); border-bottom-color: transparent; box-shadow: 0 2px 16px rgba(0,0,0,.08); }
+        .appearance-header.is-preview .appearance-nav { position: relative; top: auto; pointer-events: auto; }
+        .appearance-header .appearance-nav-container,
+        .appearance-header .page-container-header { padding-top: 0 !important; padding-bottom: 0 !important; }
+        .appearance-header .appearance-nav-inner { min-height: 0; height: auto; padding: 16px 0; display: flex; align-items: center; justify-content: space-between; gap: clamp(16px,3vw,40px); background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+        .appearance-header .appearance-logo { flex: 0 0 auto; display: inline-flex; align-items: center; color: #1a1a1a; font-weight: 700; text-decoration: none; }
+        .appearance-header .appearance-logo img { display: block; width: auto; height: 58px; max-width: 216px; object-fit: contain; background: transparent; border-radius: 0; padding: 0; }
+        .appearance-header .appearance-links { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: clamp(22px,3vw,48px); min-width: 0; margin: 0; }
+        .appearance-header .appearance-nav-item { position: relative; }
+        .appearance-header .appearance-nav-item > a { display: inline-flex; align-items: center; gap: 6px; color: var(--appearance-nav-text) !important; -webkit-text-fill-color: var(--appearance-nav-text) !important; font-size: 16px; font-weight: 500; line-height: 1.5; white-space: nowrap; text-decoration: none !important; position: relative; transition: color .2s; }
+        .appearance-header .appearance-nav-item > a svg { opacity: .72; }
+        .appearance-header .appearance-nav-item > a::after { content: ""; position: absolute; left: 0; bottom: -4px; width: 100%; height: 2px; background: var(--appearance-donate-bg, #A82D2D); transform: scaleX(0); transform-origin: right; transition: transform .3s cubic-bezier(.16,1,.3,1); }
+        .appearance-header .appearance-nav-item:hover > a::after, .appearance-header .appearance-nav-item:focus-within > a::after { transform: scaleX(1); transform-origin: left; }
+        .appearance-header .appearance-dropdown { position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%) translateY(8px); min-width: 240px; padding: 8px; display: flex; flex-direction: column; background: var(--appearance-nav-background); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.12); opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s, visibility .25s; }
+        .appearance-header .appearance-nav-item:hover .appearance-dropdown, .appearance-header .appearance-nav-item:focus-within .appearance-dropdown { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+        .appearance-header .appearance-dropdown-item { position: relative; }
+        .appearance-header .appearance-dropdown-item > a { width: 100%; padding: 10px 14px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 20px; color: var(--appearance-nav-text) !important; -webkit-text-fill-color: var(--appearance-nav-text) !important; font-size: 15px; font-weight: 500; text-decoration: none !important; transition: background .2s, color .2s; }
+        .appearance-header .appearance-dropdown-item > a:hover, .appearance-header .appearance-dropdown-item > a:focus-visible { color: var(--appearance-donate-bg, #A82D2D) !important; -webkit-text-fill-color: var(--appearance-donate-bg, #A82D2D) !important; background: var(--appearance-volunteer-bg, #FDF1F1); }
+        .appearance-header .appearance-submenu { position: absolute; top: -8px; left: calc(100% + 8px); min-width: 240px; padding: 8px; display: flex; flex-direction: column; background: var(--appearance-nav-background); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.12); opacity: 0; visibility: hidden; transform: translateX(8px); transition: opacity .2s, transform .2s, visibility .2s; }
+        .appearance-header .appearance-dropdown-item:hover > .appearance-submenu, .appearance-header .appearance-dropdown-item:focus-within > .appearance-submenu { opacity: 1; visibility: visible; transform: translateX(0); }
+        .appearance-header .appearance-submenu.opens-up { top: auto; bottom: -8px; }
+        .appearance-header .appearance-submenu.opens-left { left: auto; right: calc(100% + 8px); transform: translateX(-8px); }
+        .appearance-header .appearance-submenu.is-capped { max-height: var(--appearance-submenu-max-height, calc(100vh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
+        .appearance-header .appearance-actions { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+        .appearance-header .appearance-actions a:not(.appearance-search), .appearance-header .appearance-actions button:not(.appearance-search) { position: relative; display: inline-flex; align-items: center; min-height: 46px; padding: 0 52px 0 22px; border-radius: 999px; font-size: 15px; font-weight: 600; line-height: 1.2; text-decoration: none !important; white-space: nowrap; transition: transform .25s, background .25s, color .25s, box-shadow .25s; border: none; cursor: pointer; font-family: inherit; }
+        .appearance-header .appearance-actions button.appearance-search,
+        .appearance-header .appearance-search { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 600; line-height: 1.2; white-space: nowrap; transition: transform .25s, border-color .25s, box-shadow .25s, background .25s, color .25s; cursor: pointer; font-family: inherit; gap: 8px; min-width: 44px; color: var(--appearance-search-text) !important; -webkit-text-fill-color: var(--appearance-search-text) !important; background: var(--appearance-search-bg) !important; border: 1px solid var(--appearance-desktop-search-border, rgba(0,0,0,.12)); text-decoration: none !important; }
+        .appearance-header .appearance-actions button.appearance-search svg,
+        .appearance-header .appearance-search svg { color: var(--appearance-search-text); stroke: currentColor; transition: stroke .25s, color .25s; }
+        .appearance-header .appearance-desktop .appearance-actions a.appearance-membership,
+        .appearance-header .appearance-desktop .appearance-actions a.appearance-volunteer,
+        .appearance-header .appearance-desktop .appearance-actions a.appearance-donate { padding: 0 26px; }
+        .appearance-header .appearance-desktop .appearance-btn-icon { display: none; }
+        .appearance-header .appearance-btn-label { display: inline-flex; align-items: center; line-height: 1; }
+        .appearance-header .appearance-btn-icon { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+        .appearance-header .appearance-btn-icon img { width: 14px; height: 14px; object-fit: contain; display: block; }
+        .appearance-header .appearance-btn-icon-volunteer { background: #fff; }
+        .appearance-header .appearance-btn-icon-donate { background: rgba(255,255,255,.22); }
+        .appearance-header .appearance-actions button.appearance-search:hover,
+        .appearance-header .appearance-search:hover { border-color: var(--appearance-desktop-search-border, rgba(0,0,0,.12)); background: var(--appearance-search-hover-bg) !important; color: var(--appearance-search-hover-text) !important; -webkit-text-fill-color: var(--appearance-search-hover-text) !important; transform: translateY(-1px); }
+        .appearance-header .appearance-actions button.appearance-search:hover svg,
+        .appearance-header .appearance-search:hover svg { color: var(--appearance-search-hover-text); stroke: currentColor; }
+        .appearance-header .appearance-membership { color: var(--appearance-membership-text) !important; -webkit-text-fill-color: var(--appearance-membership-text) !important; background: var(--appearance-membership-bg) !important; border: 1.5px solid var(--appearance-membership-border, #A82D2D) !important; box-shadow: 0 2px 8px rgba(0,0,0,.06); transition: transform .25s, background .25s, color .25s, box-shadow .25s, border-color .25s; }
+        .appearance-header .appearance-membership:hover { color: var(--appearance-membership-hover-text) !important; -webkit-text-fill-color: var(--appearance-membership-hover-text) !important; background: var(--appearance-membership-hover-bg) !important; border-color: var(--appearance-membership-border, #A82D2D) !important; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+        .appearance-header .appearance-volunteer { color: var(--appearance-volunteer-text) !important; -webkit-text-fill-color: var(--appearance-volunteer-text) !important; background: var(--appearance-volunteer-bg) !important; box-shadow: 0 2px 8px rgba(0,0,0,.06); transition: transform .25s, background .25s, color .25s, box-shadow .25s; }
+        .appearance-header .appearance-volunteer:hover { color: var(--appearance-volunteer-hover-text) !important; -webkit-text-fill-color: var(--appearance-volunteer-hover-text) !important; background: var(--appearance-volunteer-hover-bg) !important; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+        .appearance-header .appearance-donate { color: var(--appearance-donate-text) !important; -webkit-text-fill-color: var(--appearance-donate-text) !important; background: var(--appearance-donate-bg) !important; box-shadow: 0 6px 16px rgba(168,45,45,.22); transition: transform .25s, background .25s, color .25s, box-shadow .25s; }
+        .appearance-header .appearance-donate:hover { color: var(--appearance-donate-hover-text) !important; -webkit-text-fill-color: var(--appearance-donate-hover-text) !important; background: var(--appearance-donate-hover-bg) !important; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(168,45,45,.28); }
+        .appearance-header .appearance-search-overlay { position: fixed; inset: 0; z-index: 1400; padding: clamp(84px,14vh,130px) 16px 18px; display: flex; justify-content: center; align-items: flex-start; background: rgba(10,15,25,.6); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s,visibility .25s; }
+        .appearance-header .appearance-search-overlay.is-preview { position: absolute; }
+        .appearance-header .appearance-search-overlay.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
+        .appearance-header .appearance-search-panel { width: min(840px,100%); max-height: min(70vh,640px); display: flex; flex-direction: column; overflow: hidden; background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 18px; box-shadow: 0 26px 60px rgba(0,0,0,.22); transform: translateY(12px) scale(.98); opacity: 0; transition: transform .28s cubic-bezier(.2,.85,.32,1),opacity .2s; }
+        .appearance-header .appearance-search-overlay.is-open .appearance-search-panel { transform: translateY(0) scale(1); opacity: 1; }
+        .appearance-header .appearance-search-top-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid rgba(0,0,0,.08); }
+        .appearance-header .appearance-search-top-icon { display: inline-flex; color: rgba(0,0,0,.55); }
+        .appearance-header .appearance-search-input { flex: 1; min-width: 0; padding: 0; color: #2a283e; background: transparent; border: 0; outline: 0; font: inherit; font-size: 16px; font-weight: 500; }
+        .appearance-header .appearance-search-input::placeholder { color: rgba(0,0,0,.45); font-weight: 400; }
+        .appearance-header .appearance-search-close { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: rgba(0,0,0,.65); background: transparent; border: 0; border-radius: 10px; cursor: pointer; }
+        .appearance-header .appearance-search-close:hover { background: rgba(0,0,0,.07); }
+        .appearance-header .appearance-search-results { overflow: auto; padding: 8px 8px 12px; }
+        .appearance-header .appearance-search-state { padding: 22px 14px; color: rgba(42,40,62,.65); text-align: center; }
+        .appearance-header .appearance-search-result { display: block; margin: 4px 0; padding: 12px 14px; color: #2a283e !important; -webkit-text-fill-color: #2a283e !important; border-radius: 12px; text-decoration: none !important; }
+        .appearance-header .appearance-search-result:hover { background: rgba(0,0,0,.05); }
+        .appearance-header .appearance-search-result-type { display: block; margin-bottom: 4px; color: #8c1c13; -webkit-text-fill-color: #8c1c13; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        .appearance-header .appearance-search-result-title { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.35; }
+        .appearance-header .appearance-search-result-meta { display: block; margin-top: 4px; color: rgba(42,40,62,.65); -webkit-text-fill-color: rgba(42,40,62,.65); font-size: 13px; }
+        .appearance-header .appearance-search-view-all { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; padding: 12px 14px; background: rgba(168,45,45,.06); border: 1px solid rgba(168,45,45,.16); border-radius: 12px; color: #a82d2d !important; -webkit-text-fill-color: #a82d2d !important; font-size: 14px; font-weight: 600; text-decoration: none !important; transition: background .2s, transform .2s; cursor: pointer; }
+        .appearance-header .appearance-search-view-all:hover { background: rgba(168,45,45,.12); transform: translateY(-1px); }
+        /* Laptop widths: with Search, Membership, Volunteer and Donate the row needs ~1360px but a 1280px screen gives it ~1140px, and the menu (allowed to shrink, never to wrap) spilled over the logo and the buttons. Tighter spacing here, and Search goes icon-only below 1366px. Heights are unchanged, so --appearance-header-offset still matches. */
+        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) and (max-width: 1535px) {
+          .appearance-header .appearance-nav-inner { gap: clamp(16px,1.6vw,28px); }
+          .appearance-header .appearance-links { gap: clamp(14px,1.5vw,30px); }
+          .appearance-header .appearance-nav-item > a { font-size: 15px; gap: 4px; }
+          .appearance-header .appearance-actions { gap: 8px; }
+          .appearance-header .appearance-desktop .appearance-actions a.appearance-membership,
+          .appearance-header .appearance-desktop .appearance-actions a.appearance-volunteer,
+          .appearance-header .appearance-desktop .appearance-actions a.appearance-donate { padding: 0 16px; font-size: 14px; }
+        }
+        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) and (max-width: 1365px) {
+          .appearance-header .appearance-desktop .appearance-actions button.appearance-search { width: 46px; padding: 0; }
+          .appearance-header .appearance-desktop .appearance-search > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        }
+        @media (max-width: ${MOBILE_HEADER_MAX_WIDTH}px) {
+          .appearance-header .appearance-desktop { display: none; }
+          .appearance-header .current-mobile { display: block; }
+          /* Scrolls with the page until it reaches the top, then locks there. The browser moves it on its own scrolling thread, so it can't lag behind a finger the way a JS-positioned header does. */
+          .appearance-header .current-mobile .site-header-shell { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; background: var(--appearance-nav-background) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border-bottom: 1px solid rgba(0,0,0,.06) !important; padding: 0 !important; transition: background .35s, box-shadow .35s, border-color .35s !important; }
+          .appearance-header.is-stuck .current-mobile .site-header-shell { position: fixed !important; }
+          /* A reload can restore a scrolled page before React runs. app/layout.js marks the html element once the header reaches the top so it is fixed in place, not left at the top of the page off screen. */
+          html[data-header-stuck] .appearance-header:not(.is-preview) .current-mobile .site-header-shell { position: fixed !important; }
+          .appearance-header.is-scrolled .current-mobile .site-header-shell { background: var(--appearance-nav-background-scrolled) !important; border-bottom-color: transparent !important; box-shadow: 0 2px 16px rgba(0,0,0,.08) !important; }
+          .appearance-header.is-preview .current-mobile .site-header-shell { position: relative !important; top: auto !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+          .appearance-header .current-mobile .site-header-content { padding-top: 0 !important; padding-bottom: 0 !important; }
+          .appearance-header .current-mobile .site-header-main { min-height: 0 !important; height: auto !important; padding: 16px 0 !important; display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 12px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+          .appearance-header .current-mobile .site-header-shell.is-scrolled .site-header-main { background: transparent !important; }
+          .appearance-header .current-mobile .site-header-logo { flex: 0 0 auto !important; display: inline-flex !important; align-items: center !important; }
+          .appearance-header .current-mobile .site-header-logo img { display: block !important; width: auto !important; height: 53px !important; max-width: 168px !important; object-fit: contain !important; background: transparent !important; border-radius: 0 !important; padding: 0 !important; }
+          .appearance-header .current-mobile .site-header-nav { display: none !important; }
+          .appearance-header .current-mobile .site-header-actions { display: none !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-actions { display: flex !important; align-items: center !important; gap: 8px !important; margin-left: auto !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 44px !important; height: 44px !important; flex: 0 0 44px !important; padding: 0 !important; border-radius: 50% !important; border: 1.5px solid var(--appearance-responsive-button-border, #A82D2D) !important; background: #fff !important; color: var(--appearance-nav-text) !important; text-decoration: none !important; transition: transform .25s, box-shadow .25s, border-color .25s, background .25s !important; }
+          .appearance-header .current-mobile .site-header-mobile-volunteer { background: var(--appearance-responsive-volunteer-circle-bg, #fff) !important; }
+          .appearance-header .current-mobile .site-header-mobile-donate { background: var(--appearance-responsive-donate-circle-bg, #A82D2D) !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action-icon { display: block !important; width: 20px !important; height: 20px !important; flex: 0 0 20px !important; -webkit-mask: var(--mobile-quick-action-icon-url) center / contain no-repeat !important; mask: var(--mobile-quick-action-icon-url) center / contain no-repeat !important; background-color: currentColor !important; }
+          .appearance-header .current-mobile .site-header-mobile-volunteer .site-header-mobile-quick-action-icon { color: var(--appearance-responsive-volunteer-icon, #A82D2D) !important; background-color: var(--appearance-responsive-volunteer-icon, #A82D2D) !important; }
+          .appearance-header .current-mobile .site-header-mobile-donate .site-header-mobile-quick-action-icon { color: var(--appearance-responsive-donate-icon, #fff) !important; background-color: var(--appearance-responsive-donate-icon, #fff) !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action img { display: none !important; }
+          /* Donate is a text pill; Volunteer stays a round icon. */
+          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { width: auto !important; flex: 0 0 auto !important; padding: 0 16px !important; border-radius: 999px !important; color: var(--appearance-responsive-donate-icon, #fff) !important; -webkit-text-fill-color: var(--appearance-responsive-donate-icon, #fff) !important; }
+          .appearance-header .current-mobile .site-header-mobile-donate .site-header-mobile-quick-action-icon { display: none !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action-label { display: inline-block; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action:hover { border-color: var(--appearance-responsive-button-border, #A82D2D) !important; transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,.08) !important; }
+          .appearance-header .current-mobile .site-header-search,
+          .appearance-header .current-mobile .site-header-volunteer { display: none !important; }
+          .appearance-header .current-mobile .site-header-donate { display: none !important; }
+          .appearance-header .current-mobile .site-header-hamburger { display: flex !important; flex: 0 0 44px !important; width: 44px !important; height: 44px !important; padding: 0 !important; color: var(--appearance-nav-text) !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; margin-left: auto !important; }
+          .appearance-header .current-mobile .site-header-main:has(.site-header-mobile-quick-actions) .site-header-hamburger { margin-left: 0 !important; }
+          .appearance-header .current-mobile .site-header-hamburger:hover { background: rgba(0,0,0,.04) !important; border-radius: 8px !important; }
+          .appearance-header .current-mobile .site-mobile-overlay,
+          .appearance-header .current-mobile .site-mobile-menu { display: block !important; }
+          .appearance-header .current-mobile .site-mobile-menu nav,
+          .appearance-header .current-mobile .site-mobile-menu nav * { font-family: var(--appearance-font-display); }
+          .appearance-header .current-mobile .site-mobile-menu > div:last-child,
+          .appearance-header .current-mobile .site-mobile-menu > div:last-child * { font-family: var(--appearance-font-body); }
+          .appearance-header .appearance-search-overlay { padding-top: 72px; }
+          .appearance-header .appearance-search-panel { max-height: calc(100vh - 96px); border-radius: 14px; }
+        }
+        @media (max-width: 480px) {
+          .appearance-header .current-mobile .site-header-main { padding: 10px 0 !important; gap: 8px !important; }
+          .appearance-header .current-mobile .site-header-logo img { height: 42px !important; max-width: 140px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-actions { gap: 6px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action { width: 38px !important; height: 38px !important; flex: 0 0 38px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action-icon { width: 17px !important; height: 17px !important; flex: 0 0 17px !important; }
+          .appearance-header .current-mobile .site-header-hamburger { width: 38px !important; height: 38px !important; flex: 0 0 38px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { padding: 0 12px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action-label { font-size: 13px; }
+        }
+        /* 360px phones: leave room for the Donate text next to the logo. */
+        @media (max-width: 400px) {
+          .appearance-header .current-mobile .site-header-logo img { max-width: 124px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { padding: 0 10px !important; }
+          .appearance-header .current-mobile .site-header-mobile-quick-action-label { font-size: 12px; }
+        }
+        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) {
+          .appearance-header .appearance-desktop { display: block; }
+          .appearance-header .current-mobile { display: none; }
+          .appearance-header .current-mobile .site-header-mobile-quick-actions { display: none !important; }
+        }
+      `} />
       <div className="appearance-desktop">
         <header className="appearance-nav">
           <div className="appearance-nav-shell">
@@ -733,163 +896,6 @@ export default function AppearanceHeader(props) {
         </div>
       </div>
       {pdfViewerModal}
-      <style dangerouslySetInnerHTML={{ __html: `
-        .appearance-header, .appearance-header * { box-sizing: border-box; }
-        .appearance-header { --appearance-font-body: "Instrument Sans", system-ui, sans-serif; --appearance-font-display: "Bricolage Grotesque", "Instrument Sans", system-ui, sans-serif; --appearance-nav-text: ${navTextColor}; position: relative; z-index: 100; font-family: var(--appearance-font-body); font-synthesis: none; -webkit-font-smoothing: antialiased; }
-        .appearance-header.is-responsive-layer-open { z-index: 120; }
-        .appearance-header *, .appearance-header *::before, .appearance-header *::after { font-family: var(--appearance-font-body); }
-        .appearance-header .current-mobile { display: none; }
-        .appearance-header .appearance-nav { position: fixed; top: var(--appearance-header-top, 0); left: 0; right: 0; z-index: 100; background: transparent; pointer-events: none; }
-        .appearance-header .appearance-nav-shell { pointer-events: auto; width: 100%; padding: 0; background: var(--appearance-nav-background); border-bottom: 1px solid rgba(0,0,0,.06); transition: background .35s, box-shadow .35s, border-color .35s; }
-        .appearance-header.is-scrolled .appearance-nav-shell { background: var(--appearance-nav-background-scrolled); border-bottom-color: transparent; box-shadow: 0 2px 16px rgba(0,0,0,.08); }
-        .appearance-header.is-preview .appearance-nav { position: relative; top: auto; pointer-events: auto; }
-        .appearance-header .appearance-nav-container,
-        .appearance-header .page-container-header { padding-top: 0 !important; padding-bottom: 0 !important; }
-        .appearance-header .appearance-nav-inner { min-height: 0; height: auto; padding: 16px 0; display: flex; align-items: center; justify-content: space-between; gap: clamp(16px,3vw,40px); background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-        .appearance-header .appearance-logo { flex: 0 0 auto; display: inline-flex; align-items: center; color: #1a1a1a; font-weight: 700; text-decoration: none; }
-        .appearance-header .appearance-logo img { display: block; width: auto; height: 58px; max-width: 216px; object-fit: contain; background: transparent; border-radius: 0; padding: 0; }
-        .appearance-header .appearance-links { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: clamp(22px,3vw,48px); min-width: 0; margin: 0; }
-        .appearance-header .appearance-nav-item { position: relative; }
-        .appearance-header .appearance-nav-item > a { display: inline-flex; align-items: center; gap: 6px; color: var(--appearance-nav-text) !important; -webkit-text-fill-color: var(--appearance-nav-text) !important; font-size: 16px; font-weight: 500; line-height: 1.5; white-space: nowrap; text-decoration: none !important; position: relative; transition: color .2s; }
-        .appearance-header .appearance-nav-item > a svg { opacity: .72; }
-        .appearance-header .appearance-nav-item > a::after { content: ""; position: absolute; left: 0; bottom: -4px; width: 100%; height: 2px; background: var(--appearance-donate-bg, #A82D2D); transform: scaleX(0); transform-origin: right; transition: transform .3s cubic-bezier(.16,1,.3,1); }
-        .appearance-header .appearance-nav-item:hover > a::after, .appearance-header .appearance-nav-item:focus-within > a::after { transform: scaleX(1); transform-origin: left; }
-        .appearance-header .appearance-dropdown { position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%) translateY(8px); min-width: 240px; padding: 8px; display: flex; flex-direction: column; background: var(--appearance-nav-background); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.12); opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s, visibility .25s; }
-        .appearance-header .appearance-nav-item:hover .appearance-dropdown, .appearance-header .appearance-nav-item:focus-within .appearance-dropdown { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
-        .appearance-header .appearance-dropdown-item { position: relative; }
-        .appearance-header .appearance-dropdown-item > a { width: 100%; padding: 10px 14px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 20px; color: var(--appearance-nav-text) !important; -webkit-text-fill-color: var(--appearance-nav-text) !important; font-size: 15px; font-weight: 500; text-decoration: none !important; transition: background .2s, color .2s; }
-        .appearance-header .appearance-dropdown-item > a:hover, .appearance-header .appearance-dropdown-item > a:focus-visible { color: var(--appearance-donate-bg, #A82D2D) !important; -webkit-text-fill-color: var(--appearance-donate-bg, #A82D2D) !important; background: var(--appearance-volunteer-bg, #FDF1F1); }
-        .appearance-header .appearance-submenu { position: absolute; top: -8px; left: calc(100% + 8px); min-width: 240px; padding: 8px; display: flex; flex-direction: column; background: var(--appearance-nav-background); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.12); opacity: 0; visibility: hidden; transform: translateX(8px); transition: opacity .2s, transform .2s, visibility .2s; }
-        .appearance-header .appearance-dropdown-item:hover > .appearance-submenu, .appearance-header .appearance-dropdown-item:focus-within > .appearance-submenu { opacity: 1; visibility: visible; transform: translateX(0); }
-        .appearance-header .appearance-submenu.opens-up { top: auto; bottom: -8px; }
-        .appearance-header .appearance-submenu.opens-left { left: auto; right: calc(100% + 8px); transform: translateX(-8px); }
-        .appearance-header .appearance-submenu.is-capped { max-height: var(--appearance-submenu-max-height, calc(100vh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
-        .appearance-header .appearance-actions { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
-        .appearance-header .appearance-actions a:not(.appearance-search), .appearance-header .appearance-actions button:not(.appearance-search) { position: relative; display: inline-flex; align-items: center; min-height: 46px; padding: 0 52px 0 22px; border-radius: 999px; font-size: 15px; font-weight: 600; line-height: 1.2; text-decoration: none !important; white-space: nowrap; transition: transform .25s, background .25s, color .25s, box-shadow .25s; border: none; cursor: pointer; font-family: inherit; }
-        .appearance-header .appearance-actions button.appearance-search,
-        .appearance-header .appearance-search { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 600; line-height: 1.2; white-space: nowrap; transition: transform .25s, border-color .25s, box-shadow .25s, background .25s, color .25s; cursor: pointer; font-family: inherit; gap: 8px; min-width: 44px; color: var(--appearance-search-text) !important; -webkit-text-fill-color: var(--appearance-search-text) !important; background: var(--appearance-search-bg) !important; border: 1px solid var(--appearance-desktop-search-border, rgba(0,0,0,.12)); text-decoration: none !important; }
-        .appearance-header .appearance-actions button.appearance-search svg,
-        .appearance-header .appearance-search svg { color: var(--appearance-search-text); stroke: currentColor; transition: stroke .25s, color .25s; }
-        .appearance-header .appearance-desktop .appearance-actions a.appearance-membership,
-        .appearance-header .appearance-desktop .appearance-actions a.appearance-volunteer,
-        .appearance-header .appearance-desktop .appearance-actions a.appearance-donate { padding: 0 26px; }
-        .appearance-header .appearance-desktop .appearance-btn-icon { display: none; }
-        .appearance-header .appearance-btn-label { display: inline-flex; align-items: center; line-height: 1; }
-        .appearance-header .appearance-btn-icon { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-        .appearance-header .appearance-btn-icon img { width: 14px; height: 14px; object-fit: contain; display: block; }
-        .appearance-header .appearance-btn-icon-volunteer { background: #fff; }
-        .appearance-header .appearance-btn-icon-donate { background: rgba(255,255,255,.22); }
-        .appearance-header .appearance-actions button.appearance-search:hover,
-        .appearance-header .appearance-search:hover { border-color: var(--appearance-desktop-search-border, rgba(0,0,0,.12)); background: var(--appearance-search-hover-bg) !important; color: var(--appearance-search-hover-text) !important; -webkit-text-fill-color: var(--appearance-search-hover-text) !important; transform: translateY(-1px); }
-        .appearance-header .appearance-actions button.appearance-search:hover svg,
-        .appearance-header .appearance-search:hover svg { color: var(--appearance-search-hover-text); stroke: currentColor; }
-        .appearance-header .appearance-membership { color: var(--appearance-membership-text) !important; -webkit-text-fill-color: var(--appearance-membership-text) !important; background: var(--appearance-membership-bg) !important; border: 1.5px solid var(--appearance-membership-border, #A82D2D) !important; box-shadow: 0 2px 8px rgba(0,0,0,.06); transition: transform .25s, background .25s, color .25s, box-shadow .25s, border-color .25s; }
-        .appearance-header .appearance-membership:hover { color: var(--appearance-membership-hover-text) !important; -webkit-text-fill-color: var(--appearance-membership-hover-text) !important; background: var(--appearance-membership-hover-bg) !important; border-color: var(--appearance-membership-border, #A82D2D) !important; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.1); }
-        .appearance-header .appearance-volunteer { color: var(--appearance-volunteer-text) !important; -webkit-text-fill-color: var(--appearance-volunteer-text) !important; background: var(--appearance-volunteer-bg) !important; box-shadow: 0 2px 8px rgba(0,0,0,.06); transition: transform .25s, background .25s, color .25s, box-shadow .25s; }
-        .appearance-header .appearance-volunteer:hover { color: var(--appearance-volunteer-hover-text) !important; -webkit-text-fill-color: var(--appearance-volunteer-hover-text) !important; background: var(--appearance-volunteer-hover-bg) !important; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,.1); }
-        .appearance-header .appearance-donate { color: var(--appearance-donate-text) !important; -webkit-text-fill-color: var(--appearance-donate-text) !important; background: var(--appearance-donate-bg) !important; box-shadow: 0 6px 16px rgba(168,45,45,.22); transition: transform .25s, background .25s, color .25s, box-shadow .25s; }
-        .appearance-header .appearance-donate:hover { color: var(--appearance-donate-hover-text) !important; -webkit-text-fill-color: var(--appearance-donate-hover-text) !important; background: var(--appearance-donate-hover-bg) !important; transform: translateY(-1px); box-shadow: 0 8px 18px rgba(168,45,45,.28); }
-        .appearance-header .appearance-search-overlay { position: fixed; inset: 0; z-index: 1400; padding: clamp(84px,14vh,130px) 16px 18px; display: flex; justify-content: center; align-items: flex-start; background: rgba(10,15,25,.6); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s,visibility .25s; }
-        .appearance-header .appearance-search-overlay.is-preview { position: absolute; }
-        .appearance-header .appearance-search-overlay.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
-        .appearance-header .appearance-search-panel { width: min(840px,100%); max-height: min(70vh,640px); display: flex; flex-direction: column; overflow: hidden; background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 18px; box-shadow: 0 26px 60px rgba(0,0,0,.22); transform: translateY(12px) scale(.98); opacity: 0; transition: transform .28s cubic-bezier(.2,.85,.32,1),opacity .2s; }
-        .appearance-header .appearance-search-overlay.is-open .appearance-search-panel { transform: translateY(0) scale(1); opacity: 1; }
-        .appearance-header .appearance-search-top-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid rgba(0,0,0,.08); }
-        .appearance-header .appearance-search-top-icon { display: inline-flex; color: rgba(0,0,0,.55); }
-        .appearance-header .appearance-search-input { flex: 1; min-width: 0; padding: 0; color: #2a283e; background: transparent; border: 0; outline: 0; font: inherit; font-size: 16px; font-weight: 500; }
-        .appearance-header .appearance-search-input::placeholder { color: rgba(0,0,0,.45); font-weight: 400; }
-        .appearance-header .appearance-search-close { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: rgba(0,0,0,.65); background: transparent; border: 0; border-radius: 10px; cursor: pointer; }
-        .appearance-header .appearance-search-close:hover { background: rgba(0,0,0,.07); }
-        .appearance-header .appearance-search-results { overflow: auto; padding: 8px 8px 12px; }
-        .appearance-header .appearance-search-state { padding: 22px 14px; color: rgba(42,40,62,.65); text-align: center; }
-        .appearance-header .appearance-search-result { display: block; margin: 4px 0; padding: 12px 14px; color: #2a283e !important; -webkit-text-fill-color: #2a283e !important; border-radius: 12px; text-decoration: none !important; }
-        .appearance-header .appearance-search-result:hover { background: rgba(0,0,0,.05); }
-        .appearance-header .appearance-search-result-type { display: block; margin-bottom: 4px; color: #8c1c13; -webkit-text-fill-color: #8c1c13; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-        .appearance-header .appearance-search-result-title { display: block; font-size: 15.5px; font-weight: 600; line-height: 1.35; }
-        .appearance-header .appearance-search-result-meta { display: block; margin-top: 4px; color: rgba(42,40,62,.65); -webkit-text-fill-color: rgba(42,40,62,.65); font-size: 13px; }
-        .appearance-header .appearance-search-view-all { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; padding: 12px 14px; background: rgba(168,45,45,.06); border: 1px solid rgba(168,45,45,.16); border-radius: 12px; color: #a82d2d !important; -webkit-text-fill-color: #a82d2d !important; font-size: 14px; font-weight: 600; text-decoration: none !important; transition: background .2s, transform .2s; cursor: pointer; }
-        .appearance-header .appearance-search-view-all:hover { background: rgba(168,45,45,.12); transform: translateY(-1px); }
-        /* Laptop widths: with Search, Membership, Volunteer and Donate the row needs ~1360px but a 1280px screen gives it ~1140px, and the menu (allowed to shrink, never to wrap) spilled over the logo and the buttons. Tighter spacing here, and Search goes icon-only below 1366px. Heights are unchanged, so --appearance-header-offset still matches. */
-        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) and (max-width: 1535px) {
-          .appearance-header .appearance-nav-inner { gap: clamp(16px,1.6vw,28px); }
-          .appearance-header .appearance-links { gap: clamp(14px,1.5vw,30px); }
-          .appearance-header .appearance-nav-item > a { font-size: 15px; gap: 4px; }
-          .appearance-header .appearance-actions { gap: 8px; }
-          .appearance-header .appearance-desktop .appearance-actions a.appearance-membership,
-          .appearance-header .appearance-desktop .appearance-actions a.appearance-volunteer,
-          .appearance-header .appearance-desktop .appearance-actions a.appearance-donate { padding: 0 16px; font-size: 14px; }
-        }
-        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) and (max-width: 1365px) {
-          .appearance-header .appearance-desktop .appearance-actions button.appearance-search { width: 46px; padding: 0; }
-          .appearance-header .appearance-desktop .appearance-search > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        }
-        @media (max-width: ${MOBILE_HEADER_MAX_WIDTH}px) {
-          .appearance-header .appearance-desktop { display: none; }
-          .appearance-header .current-mobile { display: block; }
-          /* Scrolls with the page until it reaches the top, then locks there. The browser moves it on its own scrolling thread, so it can't lag behind a finger the way a JS-positioned header does. */
-          .appearance-header .current-mobile .site-header-shell { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; background: var(--appearance-nav-background) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; border-bottom: 1px solid rgba(0,0,0,.06) !important; padding: 0 !important; transition: background .35s, box-shadow .35s, border-color .35s !important; }
-          .appearance-header.is-stuck .current-mobile .site-header-shell { position: fixed !important; }
-          /* A reload can restore a scrolled page before React runs. app/layout.js marks <html> once the header reaches the top so it is fixed in place, not left at the top of the page off screen. */
-          html[data-header-stuck] .appearance-header:not(.is-preview) .current-mobile .site-header-shell { position: fixed !important; }
-          .appearance-header.is-scrolled .current-mobile .site-header-shell { background: var(--appearance-nav-background-scrolled) !important; border-bottom-color: transparent !important; box-shadow: 0 2px 16px rgba(0,0,0,.08) !important; }
-          .appearance-header.is-preview .current-mobile .site-header-shell { position: relative !important; top: auto !important; padding-top: 0 !important; padding-bottom: 0 !important; }
-          .appearance-header .current-mobile .site-header-content { padding-top: 0 !important; padding-bottom: 0 !important; }
-          .appearance-header .current-mobile .site-header-main { min-height: 0 !important; height: auto !important; padding: 16px 0 !important; display: flex !important; align-items: center !important; justify-content: flex-start !important; gap: 12px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-          .appearance-header .current-mobile .site-header-shell.is-scrolled .site-header-main { background: transparent !important; }
-          .appearance-header .current-mobile .site-header-logo { flex: 0 0 auto !important; display: inline-flex !important; align-items: center !important; }
-          .appearance-header .current-mobile .site-header-logo img { display: block !important; width: auto !important; height: 53px !important; max-width: 168px !important; object-fit: contain !important; background: transparent !important; border-radius: 0 !important; padding: 0 !important; }
-          .appearance-header .current-mobile .site-header-nav { display: none !important; }
-          .appearance-header .current-mobile .site-header-actions { display: none !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-actions { display: flex !important; align-items: center !important; gap: 8px !important; margin-left: auto !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 44px !important; height: 44px !important; flex: 0 0 44px !important; padding: 0 !important; border-radius: 50% !important; border: 1.5px solid var(--appearance-responsive-button-border, #A82D2D) !important; background: #fff !important; color: var(--appearance-nav-text) !important; text-decoration: none !important; transition: transform .25s, box-shadow .25s, border-color .25s, background .25s !important; }
-          .appearance-header .current-mobile .site-header-mobile-volunteer { background: var(--appearance-responsive-volunteer-circle-bg, #fff) !important; }
-          .appearance-header .current-mobile .site-header-mobile-donate { background: var(--appearance-responsive-donate-circle-bg, #A82D2D) !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action-icon { display: block !important; width: 20px !important; height: 20px !important; flex: 0 0 20px !important; -webkit-mask: var(--mobile-quick-action-icon-url) center / contain no-repeat !important; mask: var(--mobile-quick-action-icon-url) center / contain no-repeat !important; background-color: currentColor !important; }
-          .appearance-header .current-mobile .site-header-mobile-volunteer .site-header-mobile-quick-action-icon { color: var(--appearance-responsive-volunteer-icon, #A82D2D) !important; background-color: var(--appearance-responsive-volunteer-icon, #A82D2D) !important; }
-          .appearance-header .current-mobile .site-header-mobile-donate .site-header-mobile-quick-action-icon { color: var(--appearance-responsive-donate-icon, #fff) !important; background-color: var(--appearance-responsive-donate-icon, #fff) !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action img { display: none !important; }
-          /* Donate is a text pill; Volunteer stays a round icon. */
-          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { width: auto !important; flex: 0 0 auto !important; padding: 0 16px !important; border-radius: 999px !important; color: var(--appearance-responsive-donate-icon, #fff) !important; -webkit-text-fill-color: var(--appearance-responsive-donate-icon, #fff) !important; }
-          .appearance-header .current-mobile .site-header-mobile-donate .site-header-mobile-quick-action-icon { display: none !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action-label { display: inline-block; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action:hover { border-color: var(--appearance-responsive-button-border, #A82D2D) !important; transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,.08) !important; }
-          .appearance-header .current-mobile .site-header-search,
-          .appearance-header .current-mobile .site-header-volunteer { display: none !important; }
-          .appearance-header .current-mobile .site-header-donate { display: none !important; }
-          .appearance-header .current-mobile .site-header-hamburger { display: flex !important; flex: 0 0 44px !important; width: 44px !important; height: 44px !important; padding: 0 !important; color: var(--appearance-nav-text) !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; margin-left: auto !important; }
-          .appearance-header .current-mobile .site-header-main:has(.site-header-mobile-quick-actions) .site-header-hamburger { margin-left: 0 !important; }
-          .appearance-header .current-mobile .site-header-hamburger:hover { background: rgba(0,0,0,.04) !important; border-radius: 8px !important; }
-          .appearance-header .current-mobile .site-mobile-overlay,
-          .appearance-header .current-mobile .site-mobile-menu { display: block !important; }
-          .appearance-header .current-mobile .site-mobile-menu nav,
-          .appearance-header .current-mobile .site-mobile-menu nav * { font-family: var(--appearance-font-display); }
-          .appearance-header .current-mobile .site-mobile-menu > div:last-child,
-          .appearance-header .current-mobile .site-mobile-menu > div:last-child * { font-family: var(--appearance-font-body); }
-          .appearance-header .appearance-search-overlay { padding-top: 72px; }
-          .appearance-header .appearance-search-panel { max-height: calc(100vh - 96px); border-radius: 14px; }
-        }
-        @media (max-width: 480px) {
-          .appearance-header .current-mobile .site-header-main { padding: 10px 0 !important; gap: 8px !important; }
-          .appearance-header .current-mobile .site-header-logo img { height: 42px !important; max-width: 140px !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-actions { gap: 6px !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action { width: 38px !important; height: 38px !important; flex: 0 0 38px !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action-icon { width: 17px !important; height: 17px !important; flex: 0 0 17px !important; }
-          .appearance-header .current-mobile .site-header-hamburger { width: 38px !important; height: 38px !important; flex: 0 0 38px !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { padding: 0 12px !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action-label { font-size: 13px; }
-        }
-        /* 360px phones: leave room for the Donate text next to the logo. */
-        @media (max-width: 400px) {
-          .appearance-header .current-mobile .site-header-logo img { max-width: 124px !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action.site-header-mobile-donate { padding: 0 10px !important; }
-          .appearance-header .current-mobile .site-header-mobile-quick-action-label { font-size: 12px; }
-        }
-        @media (min-width: ${MOBILE_HEADER_MAX_WIDTH + 1}px) {
-          .appearance-header .appearance-desktop { display: block; }
-          .appearance-header .current-mobile { display: none; }
-          .appearance-header .current-mobile .site-header-mobile-quick-actions { display: none !important; }
-        }
-      ` }} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { ArrowRightOutlined, NotificationFilled } from "@ant-design/icons";
 import { getColor } from "@/styles/Theme";
 import { normalizeTarget } from "./editorUtils";
 import { sanitizeUrl } from "@/lib/security/sanitize";
+import InlineStyle from "@/components/common/InlineStyle";
 
 function text(value) {
   return value == null ? "" : String(value).trim();
@@ -191,130 +192,9 @@ export default function AppearanceHeaderRibbon({
       role="region"
       aria-label={text(ribbonAriaLabel) || undefined}
     >
-      {isMultiItem ? (
-        <div className="appearance-header-ribbon__marquee" aria-live="off">
-          <div
-            className={`appearance-header-ribbon__track appearance-header-ribbon__track--${marqueeDirection}`}
-            style={{
-              "--ribbon-duration": `${Math.max(16, items.length * 9 * (45 / marqueeSpeed))}s`,
-            }}
-          >
-            {[0, 1, 2].map((setIdx) => (
-              <div
-                key={`ribbon-set-${setIdx}`}
-                className="appearance-header-ribbon__set"
-                aria-hidden={setIdx > 0 ? "true" : undefined}
-              >
-                {items.map((item, index) => {
-                  const itemActionContent = (
-                    <>
-                      <span>{item.actionText}</span>
-                      {ribbonShowLinkArrow ? (
-                        <ArrowRightOutlined
-                          className="appearance-header-ribbon__arrow"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                    </>
-                  );
-
-                  return (
-                    <div
-                      key={`ribbon-item-${setIdx}-${index}`}
-                      className="appearance-header-ribbon__marquee-item"
-                    >
-                      {item.noticeText ? (
-                        <span className="appearance-header-ribbon__notice">
-                          {ribbonShowNoticeIcon ? (
-                            <NotificationFilled
-                              className="appearance-header-ribbon__notice-icon"
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                          <span>{item.noticeText}</span>
-                        </span>
-                      ) : null}
-                      {actionEnabled && item.actionText ? (
-                        item.actionUrl ? (
-                          <a
-                            className="appearance-header-ribbon__action"
-                            href={item.actionUrl}
-                            target={
-                              item.actionTarget === "_blank" ? "_blank" : undefined
-                            }
-                            rel={
-                              item.actionTarget === "_blank"
-                                ? "noopener noreferrer"
-                                : undefined
-                            }
-                          >
-                            {itemActionContent}
-                          </a>
-                        ) : (
-                          <span className="appearance-header-ribbon__action">
-                            {itemActionContent}
-                          </span>
-                        )
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="appearance-header-ribbon__inner">
-          {items[0]?.noticeText ? (
-            <p className="appearance-header-ribbon__notice">
-              {ribbonShowNoticeIcon ? (
-                <NotificationFilled
-                  className="appearance-header-ribbon__notice-icon"
-                  aria-hidden="true"
-                />
-              ) : null}
-              <span>{items[0].noticeText}</span>
-            </p>
-          ) : null}
-          {actionEnabled && items[0]?.actionText ? (
-            sanitizeUrl(items[0]?.actionUrl, "") ? (
-              <a
-                className="appearance-header-ribbon__action"
-                href={sanitizeUrl(items[0].actionUrl, "#")}
-                target={
-                  items[0].actionTarget === "_blank" ? "_blank" : undefined
-                }
-                rel={
-                  items[0].actionTarget === "_blank"
-                    ? "noopener noreferrer"
-                    : undefined
-                }
-              >
-                <span>{items[0].actionText}</span>
-                {ribbonShowLinkArrow ? (
-                  <ArrowRightOutlined
-                    className="appearance-header-ribbon__arrow"
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </a>
-            ) : (
-              <span className="appearance-header-ribbon__action">
-                <span>{items[0].actionText}</span>
-                {ribbonShowLinkArrow ? (
-                  <ArrowRightOutlined
-                    className="appearance-header-ribbon__arrow"
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </span>
-            )
-          ) : null}
-        </div>
-      )}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
+      {/* CSS before the markup, so a reload never paints the ribbon unstyled. */}
+      <InlineStyle
+        cssText={`
         .appearance-header-ribbon, .appearance-header-ribbon * { box-sizing: border-box; }
         .appearance-header-ribbon {
           position: relative;
@@ -456,9 +336,129 @@ export default function AppearanceHeaderRibbon({
         @media (prefers-reduced-motion: reduce) {
           .appearance-header-ribbon__track { animation-play-state: paused !important; }
         }
-      `,
-        }}
+      `}
       />
+      {isMultiItem ? (
+        <div className="appearance-header-ribbon__marquee" aria-live="off">
+          <div
+            className={`appearance-header-ribbon__track appearance-header-ribbon__track--${marqueeDirection}`}
+            style={{
+              "--ribbon-duration": `${Math.max(16, items.length * 9 * (45 / marqueeSpeed))}s`,
+            }}
+          >
+            {[0, 1, 2].map((setIdx) => (
+              <div
+                key={`ribbon-set-${setIdx}`}
+                className="appearance-header-ribbon__set"
+                aria-hidden={setIdx > 0 ? "true" : undefined}
+              >
+                {items.map((item, index) => {
+                  const itemActionContent = (
+                    <>
+                      <span>{item.actionText}</span>
+                      {ribbonShowLinkArrow ? (
+                        <ArrowRightOutlined
+                          className="appearance-header-ribbon__arrow"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </>
+                  );
+
+                  return (
+                    <div
+                      key={`ribbon-item-${setIdx}-${index}`}
+                      className="appearance-header-ribbon__marquee-item"
+                    >
+                      {item.noticeText ? (
+                        <span className="appearance-header-ribbon__notice">
+                          {ribbonShowNoticeIcon ? (
+                            <NotificationFilled
+                              className="appearance-header-ribbon__notice-icon"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span>{item.noticeText}</span>
+                        </span>
+                      ) : null}
+                      {actionEnabled && item.actionText ? (
+                        item.actionUrl ? (
+                          <a
+                            className="appearance-header-ribbon__action"
+                            href={item.actionUrl}
+                            target={
+                              item.actionTarget === "_blank" ? "_blank" : undefined
+                            }
+                            rel={
+                              item.actionTarget === "_blank"
+                                ? "noopener noreferrer"
+                                : undefined
+                            }
+                          >
+                            {itemActionContent}
+                          </a>
+                        ) : (
+                          <span className="appearance-header-ribbon__action">
+                            {itemActionContent}
+                          </span>
+                        )
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="appearance-header-ribbon__inner">
+          {items[0]?.noticeText ? (
+            <p className="appearance-header-ribbon__notice">
+              {ribbonShowNoticeIcon ? (
+                <NotificationFilled
+                  className="appearance-header-ribbon__notice-icon"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span>{items[0].noticeText}</span>
+            </p>
+          ) : null}
+          {actionEnabled && items[0]?.actionText ? (
+            sanitizeUrl(items[0]?.actionUrl, "") ? (
+              <a
+                className="appearance-header-ribbon__action"
+                href={sanitizeUrl(items[0].actionUrl, "#")}
+                target={
+                  items[0].actionTarget === "_blank" ? "_blank" : undefined
+                }
+                rel={
+                  items[0].actionTarget === "_blank"
+                    ? "noopener noreferrer"
+                    : undefined
+                }
+              >
+                <span>{items[0].actionText}</span>
+                {ribbonShowLinkArrow ? (
+                  <ArrowRightOutlined
+                    className="appearance-header-ribbon__arrow"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </a>
+            ) : (
+              <span className="appearance-header-ribbon__action">
+                <span>{items[0].actionText}</span>
+                {ribbonShowLinkArrow ? (
+                  <ArrowRightOutlined
+                    className="appearance-header-ribbon__arrow"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </span>
+            )
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

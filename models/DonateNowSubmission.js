@@ -67,6 +67,10 @@ const schemeEntrySchema = new mongoose.Schema(
   {
     schemeId: { type: String, default: "", trim: true },
     schemeName: { type: String, default: "", trim: true },
+    // Zakat, Non-Zakat, Interest Money or Other: one payment can cover several
+    // types. Empty on donations from before this, which have one type in
+    // donationCategory.
+    category: { type: String, default: "", trim: true },
     amount: { type: Number, default: 0 },
     quantity: { type: Number, default: 1 },
     subtotal: { type: Number, default: 0 },
@@ -166,6 +170,7 @@ if (
   mongoose.models.DonateNowSubmission &&
   (!mongoose.models.DonateNowSubmission.schema?.paths?.schemes ||
     !mongoose.models.DonateNowSubmission.schema?.paths?.donationCategory ||
+    !mongoose.models.DonateNowSubmission.schema?.path?.("schemes.category") ||
     !mongoose.models.DonateNowSubmission.schema?.paths?.receiptNumber ||
     !mongoose.models.DonateNowSubmission.schema?.path?.("receiptEmail.firstSentAt"))
 ) {

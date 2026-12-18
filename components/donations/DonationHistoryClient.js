@@ -468,6 +468,9 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
                                 {scheme.quantity > 1 ? (
                                   <span className="dh-qty"> × {scheme.quantity}</span>
                                 ) : null}
+                                {String(item.category || "").includes("+") && scheme.category ? (
+                                  <span className="dh-qty"> ({scheme.category})</span>
+                                ) : null}
                               </li>
                             ))}
                           </ul>

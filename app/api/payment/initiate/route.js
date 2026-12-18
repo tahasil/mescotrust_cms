@@ -95,23 +95,31 @@ export async function POST(req) {
     if (categoryResult.error) {
       return NextResponse.json({ error: categoryResult.error }, { status: 400 });
     }
-    const resolvedCategory = categoryResult.category;
-    const effectiveZakat = resolvedCategory === "Zakat" ? "Yes" : "No";
-    const effectiveInterestMoney = resolvedCategory === "Interest Money" ? "Yes" : "No";
-
-    // Which schemes are Non-Zakat only is the admin switch on the published
-    // Donate Now section (HCES by default). Not needed for a Non-Zakat gift.
-    const nonZakatRules =
-      resolvedCategory === "Non-Zakat"
-        ? null
-        : await loadNonZakatRulesForPage(body?.pagePath);
+    // Which schemes can take Zakat is the admin "Zakat Scheme" switch on the
+    // published Donate Now section (all but HCES by default). Only needed when
+    // part of the donation is Zakat or Interest Money.
+    const lineTypes = [
+      categoryResult.category,
+      ...(Array.isArray(body?.schemes) ? body.schemes.map((item) => item?.category) : []),
+    ];
+    const needsZakatRules = lineTypes.some((value) =>
+      ["zakat", "interest money"].includes(String(value || "").trim().toLowerCase()),
+    );
+    const nonZakatRules = needsZakatRules
+      ? await loadNonZakatRulesForPage(body?.pagePath)
+      : null;
     const checked = verifyDonationRequest(body, {
-      category: resolvedCategory,
+      category: categoryResult.category,
       isNonZakatOnly: (scheme) => isNonZakatOnlyOnPage(nonZakatRules, scheme),
     });
     if (checked.error) {
       return NextResponse.json({ error: checked.error }, { status: 400 });
     }
+    // "Zakat + Non-Zakat" when the schemes are split across types; each scheme
+    // line records its own type.
+    const resolvedCategory = checked.donationCategory;
+    const effectiveZakat = checked.zakat;
+    const effectiveInterestMoney = checked.interestMoney;
     const verifiedSchemes = checked.schemes;
     const normalizedAmount = checked.amount;
     const effectivePurpose = checked.purpose;
@@ -412,7 +420,7 @@ export async function POST(req) {
             orderId,
             purpose: toSafeString(purpose, 200),
             purposeId: toSafeString(purposeId, 100),
-            donationCategory: toSafeString(resolvedCategory, 50),
+            donationCategory: toSafeString(resolvedCategory, 100),
             zakat: toSafeString(effectiveZakat || "No", 20),
             pan: normalizedDonor.pan,
             note: toSafeString(note, 200),

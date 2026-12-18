@@ -1,7 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
-import { ArrowRightOutlined } from "@ant-design/icons";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeftOutlined, ArrowRightOutlined } from "@ant-design/icons";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Link from "next/link";
@@ -289,6 +289,99 @@ const WorksWrapper = styled.div`
       transition: none;
     }
   }
+
+  /* Tablets and desktops: a native horizontal scroller with Previous/Next
+     buttons. This used to pin the section and move the cards with the page
+     scroll; when that didn't run (reduced motion turned on in the OS, for
+     one), a mouse had no way to reach the cards past the right edge. Touch,
+     trackpad and Shift + wheel scroll it natively; a plain vertical wheel
+     still scrolls the page. */
+  @media (min-width: 768px) {
+    .worksTrack {
+      width: 100vw;
+      max-width: 100vw;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 12px;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: clamp(20px, 4vw, 48px);
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      will-change: auto;
+    }
+
+    .worksTrack::-webkit-scrollbar {
+      display: none;
+    }
+
+    .workCard {
+      scroll-snap-align: start;
+    }
+
+    .worksViewport[data-overflow="true"] .worksArrow {
+      display: inline-flex;
+    }
+  }
+
+  .worksViewport {
+    position: relative;
+  }
+
+  .worksArrow {
+    position: absolute;
+    top: calc(50% - 6px);
+    z-index: 3;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 1px solid rgba(42, 40, 62, 0.12);
+    border-radius: 50%;
+    background: ${getColor("white")};
+    color: ${getColor("black")};
+    font-size: 18px;
+    line-height: 1;
+    box-shadow: 0 8px 24px rgba(27, 24, 38, 0.18);
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .worksArrowPrev {
+    left: 0;
+  }
+
+  .worksArrowNext {
+    right: 0;
+  }
+
+  .worksArrow:hover:not([aria-disabled="true"]) {
+    background: ${getColor("primary")};
+    color: ${getColor("white")};
+    transform: translateY(-50%) scale(1.05);
+  }
+
+  .worksArrow:focus-visible {
+    outline: 3px solid ${getColor("primary")};
+    outline-offset: 3px;
+  }
+
+  .worksArrow[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: default;
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .worksArrow,
+    .worksArrow:hover:not([aria-disabled="true"]) {
+      transition: none;
+      transform: translateY(-50%);
+    }
+  }
 `;
 
 function textValue(value) {
@@ -304,6 +397,7 @@ export default function OverviewOfOurWork(props) {
   const wrapperRef = useRef(null);
   const pinRef = useRef(null);
   const trackRef = useRef(null);
+  const trackId = useId();
   const isEditorPreview = pathname?.startsWith("/admin") === true;
 
   const rawItems = props?.overviewOfOurWorkItems ?? props?.items;
@@ -409,19 +503,20 @@ export default function OverviewOfOurWork(props) {
         },
         (context) => {
           const { isPhone, reduceMotion } = context.conditions;
-          // Reduced motion keeps the swipe layout on phones and a static row elsewhere.
-          if (reduceMotion) return;
+          // Only phones pin the section and move the cards with the page
+          // scroll. Wider screens use the native scroller with Previous/Next
+          // buttons (see the min-width: 768px styles), and reduced motion
+          // keeps the swipe layout on phones.
+          if (reduceMotion || !isPhone) return;
 
           const wrapper = wrapperRef.current;
           const track = trackRef.current;
           if (!wrapper || !track) return;
 
-          // Phones switch the track from the swipe layout to one long row first,
-          // so the distance is measured on the layout that will be animated.
-          if (isPhone) {
-            track.scrollLeft = 0;
-            wrapper.dataset.scrollDriven = "true";
-          }
+          // Switch the track from the swipe layout to one long row first, so
+          // the distance is measured on the layout that will be animated.
+          track.scrollLeft = 0;
+          wrapper.dataset.scrollDriven = "true";
 
           const distance = () =>
             Math.max(0, track.scrollWidth - window.innerWidth);
@@ -431,9 +526,8 @@ export default function OverviewOfOurWork(props) {
             return;
           }
 
-          // Desktop is unchanged. Phones differ in three ways:
-          // - the section pins just under the fixed header instead of behind it
-          //   (or bottom-aligned if it's taller than the space left),
+          // - the section pins just under the fixed header (or bottom-aligned
+          //   if it's taller than the space left),
           // - scrub is smoothed, because touch scrolling runs on its own thread
           //   and an unsmoothed scrub steps with each scroll event,
           // - anticipatePin applies the pin slightly early on fast flicks so it
@@ -441,24 +535,22 @@ export default function OverviewOfOurWork(props) {
           const tween = gsap.to(track, {
             x: () => -distance(),
             ease: "none",
-            force3D: isPhone ? true : "auto",
+            force3D: true,
             scrollTrigger: {
               trigger: pinRef.current,
-              start: isPhone
-                ? () => {
-                    const header = readHeaderHeight();
-                    const available = window.innerHeight - header;
-                    const height = pinRef.current?.offsetHeight || 0;
-                    return height > available
-                      ? "bottom bottom"
-                      : `top top+=${header}`;
-                  }
-                : "top top",
+              start: () => {
+                const header = readHeaderHeight();
+                const available = window.innerHeight - header;
+                const height = pinRef.current?.offsetHeight || 0;
+                return height > available
+                  ? "bottom bottom"
+                  : `top top+=${header}`;
+              },
               end: () => `+=${Math.max(1, distance())}`,
               pin: true,
               pinSpacing: true,
-              scrub: isPhone ? 0.6 : true,
-              anticipatePin: isPhone ? 1 : 0,
+              scrub: 0.6,
+              anticipatePin: 1,
               invalidateOnRefresh: true,
             },
           });
@@ -526,6 +618,78 @@ export default function OverviewOfOurWork(props) {
       media?.revert();
     };
   }, [cards.length, isEditorPreview]);
+
+  // Previous/Next buttons for the native scroller on tablets and desktops.
+  // They stay hidden until a measurement shows the cards don't all fit, and on
+  // phones (where the track isn't a scroller) the CSS keeps them hidden.
+  const [scrollState, setScrollState] = useState({
+    overflow: false,
+    atStart: true,
+    atEnd: false,
+  });
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return undefined;
+
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const style = getComputedStyle(track);
+      const max = track.scrollWidth - track.clientWidth;
+      // scrollLeft runs from 0 towards negative values in right-to-left pages.
+      const position = Math.abs(track.scrollLeft);
+      const next = {
+        overflow: style.overflowX !== "visible" && max > 1,
+        atStart: position <= 1,
+        atEnd: position >= max - 1,
+      };
+      setScrollState((previous) =>
+        previous.overflow === next.overflow &&
+        previous.atStart === next.atStart &&
+        previous.atEnd === next.atEnd
+          ? previous
+          : next,
+      );
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+
+    update();
+    track.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    let resizeObserver;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(schedule);
+      resizeObserver.observe(track);
+    }
+    return () => {
+      window.cancelAnimationFrame(frame);
+      track.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      resizeObserver?.disconnect();
+    };
+  }, [cards.length]);
+
+  const scrollByCard = (direction) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const style = getComputedStyle(track);
+    const card = track.querySelector(".workCard");
+    const gap = parseFloat(style.columnGap) || 0;
+    const step = card
+      ? card.getBoundingClientRect().width + gap
+      : track.clientWidth * 0.8;
+    const sign = style.direction === "rtl" ? -1 : 1;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    track.scrollBy({
+      left: direction * step * sign,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  };
 
   const sectionBgType = textValue(
     props?.overviewOfOurWorkSectionBgType ?? "default",
@@ -725,59 +889,96 @@ export default function OverviewOfOurWork(props) {
               ) : null}
 
               {cards.length ? (
-                <div ref={trackRef} className="worksTrack">
-                  {cards.map((card, index) => {
-                    const hasLink = Boolean(card.link && card.linkText);
-                    return (
-                      <article
-                        className="workCard"
-                        key={`${card.title}-${index}`}
-                      >
-                        {card.bgImageUrl ? (
-                          <img
-                            className="workCardBackground"
-                            src={card.bgImageUrl}
-                            alt=""
-                            aria-hidden="true"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <span
-                            className="workCardFallback"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="workCardScrim" aria-hidden="true" />
-                        <div className="workCardBody">
-                          {card.icon ? (
+                <div
+                  className="worksViewport"
+                  data-overflow={scrollState.overflow ? "true" : undefined}
+                >
+                  <button
+                    type="button"
+                    className="worksArrow worksArrowPrev"
+                    aria-label="Previous card"
+                    aria-controls={trackId}
+                    aria-disabled={scrollState.atStart ? "true" : undefined}
+                    onClick={() => {
+                      if (!scrollState.atStart) scrollByCard(-1);
+                    }}
+                  >
+                    <ArrowLeftOutlined aria-hidden="true" />
+                  </button>
+                  {/* data-lenis-prevent-horizontal: smooth scroll would otherwise
+                      swallow sideways trackpad swipes over the cards. Vertical
+                      wheel still goes to the page. */}
+                  <div
+                    ref={trackRef}
+                    id={trackId}
+                    className="worksTrack"
+                    data-lenis-prevent-horizontal
+                  >
+                    {cards.map((card, index) => {
+                      const hasLink = Boolean(card.link && card.linkText);
+                      return (
+                        <article
+                          className="workCard"
+                          key={`${card.title}-${index}`}
+                        >
+                          {card.bgImageUrl ? (
                             <img
-                              className="workCardIcon"
-                              src={card.icon}
+                              className="workCardBackground"
+                              src={card.bgImageUrl}
                               alt=""
-                              width={56}
-                              height={56}
+                              aria-hidden="true"
                               loading="lazy"
-                              decoding="async"
                             />
-                          ) : null}
-                          <h3 style={{ color: titleColor(card.titleColorKey) }}>
-                            {card.title}
-                          </h3>
-                          {card.description ? (
-                            <p className="workCardDescription">
-                              {card.description}
-                            </p>
-                          ) : null}
-                          {hasLink ? (
-                            <Link className="workCardLink" href={card.link}>
-                              <span>{card.linkText}</span>
-                              <ArrowRightOutlined aria-hidden="true" />
-                            </Link>
-                          ) : null}
-                        </div>
-                      </article>
-                    );
-                  })}
+                          ) : (
+                            <span
+                              className="workCardFallback"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="workCardScrim" aria-hidden="true" />
+                          <div className="workCardBody">
+                            {card.icon ? (
+                              <img
+                                className="workCardIcon"
+                                src={card.icon}
+                                alt=""
+                                width={56}
+                                height={56}
+                                loading="lazy"
+                                decoding="async"
+                              />
+                            ) : null}
+                            <h3 style={{ color: titleColor(card.titleColorKey) }}>
+                              {card.title}
+                            </h3>
+                            {card.description ? (
+                              <p className="workCardDescription">
+                                {card.description}
+                              </p>
+                            ) : null}
+                            {hasLink ? (
+                              <Link className="workCardLink" href={card.link}>
+                                <span>{card.linkText}</span>
+                                <ArrowRightOutlined aria-hidden="true" />
+                              </Link>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    className="worksArrow worksArrowNext"
+                    aria-label="Next card"
+                    aria-controls={trackId}
+                    aria-disabled={scrollState.atEnd ? "true" : undefined}
+                    onClick={() => {
+                      if (!scrollState.atEnd) scrollByCard(1);
+                    }}
+                  >
+                    <ArrowRightOutlined aria-hidden="true" />
+                  </button>
                 </div>
               ) : (
                 <div className="emptyState">

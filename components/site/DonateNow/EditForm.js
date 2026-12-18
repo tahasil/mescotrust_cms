@@ -179,11 +179,15 @@ function normalizePurposeForSave(purpose = {}, index = 0) {
       : 1;
   const name = toTrimmedString(purpose.name);
   const id = isOtherDonation ? DONATE_NOW_OTHER_PURPOSE_ID : purposeId;
-  // The switch decides; a scheme saved before it existed uses the built-in rule.
-  const isNonZakatOnly =
-    typeof purpose.isNonZakatOnly === "boolean"
-      ? purpose.isNonZakatOnly
-      : isNonZakatOnlyByDefault({ id, name });
+  // The "Zakat Scheme" switch decides; a scheme saved before it uses the older
+  // "Non-Zakat only" switch, or else the built-in rule.
+  const isZakatScheme =
+    typeof purpose.isZakatScheme === "boolean"
+      ? purpose.isZakatScheme
+      : typeof purpose.isNonZakatOnly === "boolean"
+        ? !purpose.isNonZakatOnly
+        : !isNonZakatOnlyByDefault({ id, name });
+  const isNonZakatOnly = !isZakatScheme;
   const generatedAmountText =
     amount > 0
       ? `Rs. ${amount.toLocaleString("en-IN")}${
@@ -215,6 +219,7 @@ function normalizePurposeForSave(purpose = {}, index = 0) {
     active: isOtherDonation ? true : purpose.active !== false,
     showOnCard: !isOtherDonation,
     showStudentsCount,
+    isZakatScheme: isOtherDonation ? true : isZakatScheme,
     isNonZakatOnly: isOtherDonation ? false : isNonZakatOnly,
     allowedDonationTypes:
       !isOtherDonation && isNonZakatOnly
@@ -891,11 +896,11 @@ function DonateNowEditForm(
                 <Alert
                   type="info"
                   showIcon
-                  message="Donors pick Zakat, Non-Zakat or Other above the scheme cards"
-                  description="Zakat shows every scheme except those set to Non-Zakat only (under Donation Purposes). Non-Zakat shows only those. Other shows both. Other Donation can be picked under any type. The Donation Category field in the form is hidden while these buttons are on."
+                  message="Donors pick Zakat or Non-Zakat above the scheme cards"
+                  description="Zakat (and Interest Money) shows only the schemes with Zakat Scheme on (under Donation Purposes). Non-Zakat and Other show every scheme. Donors can add schemes under more than one type and pay for them together; their donation lists each type separately. Other Amount (any amount) can be added under every type. The Donation Category field in the form is hidden while these buttons are on."
                 />
                 <SwitchSettingsCard items={[
-                  { name: ["donateNowDonationTypeSelector", "enabled"], label: "Show donation type buttons", tooltip: "When off, donors choose the type in the Donation Category field instead, all schemes are shown, and choosing a Non-Zakat only scheme makes the whole donation Non-Zakat." },
+                  { name: ["donateNowDonationTypeSelector", "enabled"], label: "Show donation type buttons", tooltip: "When off, donors choose one type in the Donation Category field instead, all schemes are shown, and choosing a scheme with Zakat Scheme off makes the whole donation Non-Zakat." },
                 ]} />
                 <Form.Item noStyle shouldUpdate>
                   {({ getFieldValue }) => {
@@ -906,7 +911,7 @@ function DonateNowEditForm(
                           type="warning"
                           showIcon
                           message="Donation type buttons are off"
-                          description="Every scheme is shown together. If a donor picks a Non-Zakat only scheme, the whole donation becomes Non-Zakat, including any other schemes in it."
+                          description="Every scheme is shown together and the whole donation has one type. If a donor picks a scheme with Zakat Scheme off, the whole donation becomes Non-Zakat, including any other schemes in it."
                         />
                       );
                     }
@@ -917,20 +922,20 @@ function DonateNowEditForm(
                     const hidden = active.filter(
                       (purpose) => !offered.some((type) => isSchemeShownForType(purpose, type)),
                     );
-                    const nonZakatIsEmpty =
-                      offered.includes("Non-Zakat") &&
+                    const zakatIsEmpty =
+                      offered.includes("Zakat") &&
                       !active.some(
                         (purpose) =>
                           purpose.id !== DONATE_NOW_OTHER_PURPOSE_ID &&
-                          isSchemeShownForType(purpose, "Non-Zakat"),
+                          isSchemeShownForType(purpose, "Zakat"),
                       );
-                    if (nonZakatIsEmpty) {
+                    if (zakatIsEmpty) {
                       return (
                         <Alert
                           type="warning"
                           showIcon
-                          message="The Non-Zakat button has no schemes"
-                          description={'No active scheme is set to "Non-Zakat only", so donors who pick Non-Zakat will only find Other Donation. Turn the switch on for a scheme or remove the Non-Zakat button.'}
+                          message="The Zakat button has no schemes"
+                          description={'No active scheme has "Zakat Scheme" on, so donors who pick Zakat will only find Other Amount. Turn the switch on for the schemes that can take Zakat, or remove the Zakat button.'}
                         />
                       );
                     }
@@ -940,7 +945,7 @@ function DonateNowEditForm(
                         type="warning"
                         showIcon
                         message="Some schemes will never be shown"
-                        description={`None of the buttons picked below shows ${hidden.map((purpose) => purpose.name || "a scheme").join(", ")}. Add the Other button, which shows every scheme.`}
+                        description={`None of the buttons picked below shows ${hidden.map((purpose) => purpose.name || "a scheme").join(", ")}, because ${hidden.length === 1 ? "its" : "their"} Zakat Scheme switch is off. Add the Non-Zakat button, which shows every scheme.`}
                       />
                     );
                   }}
@@ -1086,7 +1091,7 @@ function DonateNowEditForm(
                           <Col span={24}>
                             <SwitchSettingsCard items={[
                               { name: [name, "showStudentsCount"], label: "Enable Select Student", tooltip: "Let donors change the quantity (number of students or units) for this scheme. When off, the quantity is always 1." },
-                              { name: [name, "isNonZakatOnly"], label: "Non-Zakat only", tooltip: "Shown when a donor picks Non-Zakat or Other, hidden under Zakat. Paying for it as Zakat or Interest Money is refused. When this is off, the scheme shows under Zakat and Other, not Non-Zakat." },
+                              { name: [name, "isZakatScheme"], label: "Zakat Scheme", tooltip: "On: the scheme is shown under Zakat and Non-Zakat. Off: it is shown under Non-Zakat (and Other) only, and paying for it as Zakat or Interest Money is refused." },
                               { name: [name, "active"], label: "Active", tooltip: "Make this donation purpose available." },
                             ]} />
                           </Col>

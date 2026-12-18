@@ -25,6 +25,7 @@ import {
   SearchOutlined,
 } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
+import { categoryBreakdown, donationCategoryLabel } from "@/lib/donations/categoryBreakdown";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
@@ -504,10 +505,21 @@ export default function AdminDonationsPage() {
             <Descriptions.Item label="Purpose">{renderMaybeText(viewItem.purpose)}</Descriptions.Item>
             {Array.isArray(viewItem.schemes) && viewItem.schemes.length > 0 ? (
               <Descriptions.Item label="Selected Schemes" span={2}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  {viewItem.schemes.map((s, idx) => (
-                    <div key={idx}>
-                      <strong>{s.schemeName}</strong>: {formatInr(s.amount)} × {s.quantity} = {formatInr(s.subtotal)}
+                {/* Grouped by donation type, with each type's total. */}
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {categoryBreakdown(viewItem).map((group) => (
+                    <div key={group.category}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontWeight: 600 }}>
+                        <Tag color={group.category === "Zakat" ? "green" : "blue"}>{group.category}</Tag>
+                        <span>{formatInr(group.total)}</span>
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 4 }}>
+                        {group.schemes.map((s, idx) => (
+                          <div key={`${group.category}-${idx}`}>
+                            <strong>{s.schemeName}</strong>: {formatInr(s.amount)} × {s.quantity} = {formatInr(s.subtotal)}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -520,14 +532,7 @@ export default function AdminDonationsPage() {
               </Tag>
             </Descriptions.Item>
             <Descriptions.Item label="Donation Category">
-              {renderMaybeText(
-                viewItem.donationCategory ||
-                  (viewItem.zakat === "Yes"
-                    ? "Zakat"
-                    : viewItem.interestMoney === "Yes"
-                      ? "Interest Money"
-                      : "Non-Zakat"),
-              )}
+              {renderMaybeText(donationCategoryLabel(viewItem))}
             </Descriptions.Item>
             <Descriptions.Item label="Zakat">{renderMaybeText(viewItem.zakat)}</Descriptions.Item>
             <Descriptions.Item label="Interest Money">{renderMaybeText(viewItem.interestMoney)}</Descriptions.Item>
