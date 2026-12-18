@@ -330,6 +330,51 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     }
   });
 
+  test("Existing Donor: a selection the donor changed is kept, and the last donation is offered", async ({
+    page,
+  }) => {
+    const stamp = Date.now();
+    const testMobile = `97${String(stamp).slice(-8)}`;
+    const seeded = await DonateNowSubmission.create({
+      orderId: `DON_E2E_KEEP_${stamp}`,
+      amount: 30000,
+      currency: "INR",
+      purpose: "Education Adoption Scheme",
+      schemes: [
+        { schemeId: "education-adoption-scheme", schemeName: "Education Adoption Scheme", amount: 30000, quantity: 1, subtotal: 30000 },
+      ],
+      donor: { name: "Keep Selection Donor", email: `donor.keep.${stamp}@example.com`, mobile: testMobile, country: "India" },
+      source: "DonateNow",
+      donorType: "new",
+      status: "success",
+    });
+
+    try {
+      await openDonationForm(page);
+      // The donor empties the selection before saying they've given before.
+      await clearCart(page);
+      await selectAntOption(page, "Select donor type", "Existing Donor");
+      const lookupInput = fieldByLabel(page, "Email / Mobile No.");
+      await lookupInput.waitFor({ state: "visible", timeout: 10000 });
+      await lookupInput.fill(testMobile);
+      await lookupInput.press("Enter");
+      await expect(page.locator("text=Returning donor recognized")).toBeVisible({ timeout: 15000 });
+
+      const eas = schemeCard(page, "Education Adoption Scheme");
+      await expect(eas).toHaveAttribute("aria-pressed", "false");
+      await expect(fieldByLabel(page, "Amount")).toHaveValue("");
+
+      const repeat = page.getByRole("button", { name: "Repeat last donation" });
+      await expect(page.getByText("Last time you gave to")).toContainText("Education Adoption Scheme");
+      await repeat.click();
+      await expect(eas).toHaveAttribute("aria-pressed", "true");
+      await expect(fieldByLabel(page, "Amount")).toHaveValue("30000");
+      await expect(repeat).toHaveCount(0);
+    } finally {
+      await DonateNowSubmission.deleteOne({ _id: seeded._id });
+    }
+  });
+
   test("Existing Donor: full details show only after the emailed code is checked", async ({ page }) => {
     const stamp = Date.now();
     const email = `donor.code.${stamp}@example.com`;

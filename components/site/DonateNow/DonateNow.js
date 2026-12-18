@@ -57,6 +57,7 @@ import {
   cartKey,
   parseCartKey,
   restorePreviousSchemes,
+  sameCart,
 } from "@/lib/donations/donationCart";
 import DonationSuccessPanel from "@/components/donations/DonationSuccessPanel";
 
@@ -542,7 +543,14 @@ export default function DonateNow(props = {}) {
     return { [cartKey(initialCategory, initId)]: getStartingQuantity(initPurpose) };
   };
 
-  const [selectedSchemes, setSelectedSchemes] = useState(getStartingSchemes);
+  // The selection the page opened with. A returning donor's previous schemes
+  // replace it only while the donor hasn't changed it.
+  const startingCartRef = useRef(null);
+  if (startingCartRef.current === null) startingCartRef.current = getStartingSchemes();
+  const [selectedSchemes, setSelectedSchemes] = useState(() => startingCartRef.current);
+  // A returning donor's previous schemes, offered instead of applied because
+  // the donor had already changed the selection: { cart, label }.
+  const [repeatOffer, setRepeatOffer] = useState(null);
   // The amount typed for Other Amount, per donation type ("" with the type
   // buttons off).
   const [otherAmounts, setOtherAmounts] = useState({});
@@ -586,7 +594,10 @@ export default function DonateNow(props = {}) {
   );
 
   useEffect(() => {
-    setSelectedSchemes(getStartingSchemes());
+    const startingCart = getStartingSchemes();
+    startingCartRef.current = startingCart;
+    setSelectedSchemes(startingCart);
+    setRepeatOffer(null);
     setOtherAmounts({});
     setDonorType("");
     setFieldValues(getStartingFieldValues());
@@ -610,6 +621,7 @@ export default function DonateNow(props = {}) {
     setLookupState(getInitialLookupState());
     setVerificationValues(getInitialVerificationState());
     setVerifyingDonor(false);
+    setRepeatOffer(null);
     setFieldValues((previous) => {
       const defaults = getInitialFieldValues(fieldConfig);
       const next = { ...previous };
@@ -771,27 +783,58 @@ export default function DonateNow(props = {}) {
   // hasn't changed either since.
   const selectedSchemesRef = useRef(selectedSchemes);
   selectedSchemesRef.current = selectedSchemes;
-  const afterLookupRef = useRef({ schemes: null });
+  const afterLookupRef = useRef({ schemes: null, restored: false });
 
-  // Puts a returning donor's previous schemes back in the donation, each
-  // under its previous type where this page allows it, and shows the type of
-  // the first one. Returns the new cart, or null when nothing came back.
-  const applyRestoredSchemes = (lastDonation) => {
-    const { cart, leftOut } = restorePreviousSchemes(lastDonation, selectablePurposes, {
-      typeSelectorOn,
-      options: donationTypeSelector.options,
-    });
-    notifySchemesLeftOut(leftOut);
+  // "Education Adoption Scheme ×2, Ration Support (Non-Zakat)".
+  const describeCart = (cart) => {
     const keys = Object.keys(cart);
-    if (keys.length === 0) return null;
+    const types = new Set(keys.map((key) => parseCartKey(key).category));
+    return keys
+      .map((key) => {
+        const { category, schemeId } = parseCartKey(key);
+        const purpose = selectablePurposes.find((item) => item.id === schemeId);
+        const name =
+          schemeId === DONATE_NOW_OTHER_PURPOSE_ID ? OTHER_AMOUNT_LABEL : purpose?.name || schemeId;
+        const qty = Number(cart[key]) > 1 ? ` ×${cart[key]}` : "";
+        const type = types.size > 1 && category ? ` (${category})` : "";
+        return `${name}${qty}${type}`;
+      })
+      .join(", ");
+  };
+
+  const applyCart = (cart) => {
     setSelectedSchemes(cart);
+    setRepeatOffer(null);
     if (typeSelectorOn) {
-      const types = keys.map((key) => parseCartKey(key).category);
+      const types = Object.keys(cart).map((key) => parseCartKey(key).category);
       if (!types.includes(donationCategoryRef.current)) {
         setFieldValues((prev) => ({ ...prev, donationCategory: types[0] }));
       }
     }
-    return cart;
+  };
+
+  // A returning donor's previous schemes, each under its previous type where
+  // this page allows it. They replace the selection only while it is still
+  // the one the page opened with (or `force`: the lookup already put them in
+  // and nothing has changed since); otherwise the donor is offered them.
+  // Returns the cart put in, or null.
+  const applyRestoredSchemes = (lastDonation, { force = false } = {}) => {
+    const { cart, leftOut } = restorePreviousSchemes(lastDonation, selectablePurposes, {
+      typeSelectorOn,
+      options: donationTypeSelector.options,
+    });
+    if (Object.keys(cart).length === 0) {
+      notifySchemesLeftOut(leftOut);
+      return null;
+    }
+    const current = selectedSchemesRef.current;
+    if (force || sameCart(current, startingCartRef.current)) {
+      notifySchemesLeftOut(leftOut);
+      applyCart(cart);
+      return cart;
+    }
+    setRepeatOffer(sameCart(current, cart) ? null : { cart, label: describeCart(cart) });
+    return null;
   };
 
   const notifySchemesLeftOut = (names) => {
@@ -1218,6 +1261,7 @@ export default function DonateNow(props = {}) {
     }
     if (fieldKey === "lookup") {
       lastLookedUpRef.current = "";
+      setRepeatOffer(null);
       setLookupState(getInitialLookupState());
       setVerificationValues(getInitialVerificationState());
       setVerifyingDonor(false);
@@ -1441,11 +1485,15 @@ export default function DonateNow(props = {}) {
       setVerificationValues(getInitialVerificationState());
 
       let schemesAfterLookup = selectedSchemesRef.current;
+      let restoredAtLookup = false;
       if (data?.lastDonation) {
         const restored = applyRestoredSchemes(data.lastDonation);
-        if (restored) schemesAfterLookup = restored;
+        if (restored) {
+          schemesAfterLookup = restored;
+          restoredAtLookup = true;
+        }
       }
-      afterLookupRef.current = { schemes: schemesAfterLookup };
+      afterLookupRef.current = { schemes: schemesAfterLookup, restored: restoredAtLookup };
 
       if (copy.donorFoundMessage) {
         notification.success({
@@ -1624,9 +1672,14 @@ export default function DonateNow(props = {}) {
       });
 
       const lastDonationData = data?.lastDonation || lookupState?.lastDonation;
-      const cartUntouched = selectedSchemesRef.current === afterLookupRef.current.schemes;
-      if (lastDonationData && cartUntouched) {
-        applyRestoredSchemes(lastDonationData);
+      // The verified answer can be fuller than the masked one. It replaces
+      // the lookup's schemes only if the donor hasn't changed them since;
+      // a selection the donor made is kept and the schemes are offered.
+      const unchangedSinceLookup =
+        afterLookupRef.current.restored &&
+        selectedSchemesRef.current === afterLookupRef.current.schemes;
+      if (lastDonationData) {
+        applyRestoredSchemes(lastDonationData, { force: unchangedSinceLookup });
       }
 
       setErrors((previous) => {
@@ -2623,6 +2676,20 @@ export default function DonateNow(props = {}) {
                   </LookupInfo>
                 ) : null}
 
+                {isExistingDonor &&
+                lookupState.found &&
+                repeatOffer &&
+                !sameCart(selectedSchemes, repeatOffer.cart) ? (
+                  <RepeatOffer>
+                    <span>
+                      Last time you gave to <strong>{repeatOffer.label}</strong>.
+                    </span>
+                    <button type="button" onClick={() => applyCart(repeatOffer.cart)}>
+                      Repeat last donation
+                    </button>
+                  </RepeatOffer>
+                ) : null}
+
                 {/* Donor Type & Main Form Fields */}
                 <Row gutter={[20, 10]}>
                   <Col {...FORM_GRID_COL_PROPS}>
@@ -3172,6 +3239,38 @@ const LookupInfo = styled.div`
     font-size: 12px;
     color: #1f2920;
     line-height: 1.5;
+  }
+`;
+
+const RepeatOffer = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed #cbd5e1;
+  background: #ffffff;
+  font-size: 13px;
+  color: #1f2937;
+
+  button {
+    padding: 6px 14px;
+    border: 1px solid var(--primary-text-color, #c0322a);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--primary-text-color, #c0322a);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  button:hover,
+  button:focus-visible {
+    background: var(--primary-text-color, #c0322a);
+    color: #ffffff;
   }
 `;
 

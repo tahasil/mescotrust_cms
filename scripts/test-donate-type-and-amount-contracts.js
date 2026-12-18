@@ -34,7 +34,7 @@ const {
   normalizeDonationCategory,
   normalizeDonationTypeSelector,
 } = require("../lib/donateNowConfig");
-const { cartKey, parseCartKey, restorePreviousSchemes } = require("../lib/donations/donationCart");
+const { cartKey, parseCartKey, restorePreviousSchemes, sameCart } = require("../lib/donations/donationCart");
 const {
   categoryBreakdown,
   categoryTotalsText,
@@ -475,6 +475,16 @@ test("payment: older clients without schemes still get the Non-Zakat check", () 
   const ok = verifyDonationRequest({ purpose: "Educational Aid", amount: 10000 }, { category: "Zakat" });
   assert.strictEqual(ok.amount, 10000);
   assert.ok(verifyDonationRequest({ amount: 100 }, { category: "Zakat" }).error, "purpose is required");
+});
+
+test("returning donor: previous schemes replace only a selection the donor hasn't changed", () => {
+  assert.strictEqual(sameCart({ "Zakat|a": 1 }, { "Zakat|a": 1 }), true);
+  assert.strictEqual(sameCart({ "Zakat|a": 1 }, { "Zakat|a": 2 }), false);
+  assert.strictEqual(sameCart({}, { "Zakat|a": 1 }), false, "an emptied selection is a change");
+  assert.strictEqual(sameCart({ "Zakat|a": 1, "Zakat|b": 0 }, { "Zakat|a": 1 }), true);
+  const donateNow = read("components/site/DonateNow/DonateNow.js");
+  assert.ok(donateNow.includes("if (force || sameCart(current, startingCartRef.current))"));
+  assert.ok(donateNow.includes("Repeat last donation"));
 });
 
 test("page: switching type keeps the donation; lines are keyed by type", () => {
