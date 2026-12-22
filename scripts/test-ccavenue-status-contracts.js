@@ -65,6 +65,7 @@ test("reading answers: found, wrapped in Order_Status_Result, not found, refused
   const refused = status.parseStatusResponse("status=1&enc_response=Access_code: Invalid Parameter", KEY);
   assert.equal(refused.ok, false);
   assert.match(refused.error, /Invalid Parameter/);
+  assert.match(refused.error, /whitelist this server's IP/, "an access code refusal says what to check");
 
   const wrongKey = status.parseStatusResponse(answer({ order_status: "Successful" }, "ffffffffffffffffffffffffffffffff"), KEY);
   assert.equal(wrongKey.ok, false, "an answer that doesn't decrypt with our key is never trusted");
