@@ -56,6 +56,7 @@
     "test:donor-history": "node scripts/test-donor-history-contracts.js",
     "test:donor-profile": "node --test scripts/test-donor-profile-contracts.js",
     "test:receipts": "node --test scripts/test-receipts-contracts.js",
+    "test:ccavenue-status": "node --test scripts/test-ccavenue-status-contracts.js",
     "test:event-rsvp": "node --test scripts/test-event-rsvp-contracts.js",
     "test:alumni": "node --test scripts/test-alumni-contracts.js",
     "test:dashboard": "node --test scripts/test-dashboard-contracts.js",

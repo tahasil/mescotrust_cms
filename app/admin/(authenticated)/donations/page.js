@@ -23,6 +23,7 @@ import {
   MailOutlined,
   ReloadOutlined,
   SearchOutlined,
+  SyncOutlined,
 } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
 import { categoryBreakdown, donationCategoryLabel } from "@/lib/donations/categoryBreakdown";
@@ -75,6 +76,11 @@ function formatStatus(status) {
     return "CANCELLED";
   }
   return String(status || "unknown").toUpperCase();
+}
+
+// Donations saved before the gateway was recorded default to CCAvenue (models/DonateNowSubmission.js).
+function isCcavenueDonation(record) {
+  return String(record?.payment?.gateway || "CCAvenue").trim().toLowerCase() === "ccavenue";
 }
 
 function formatInr(amount) {
@@ -227,11 +233,39 @@ export default function AdminDonationsPage() {
   // Resending a receipt changes the record, so it needs edit access.
   const canResendReceipt = useAdminPermission("submissions.edit");
   const [resending, setResending] = useState(false);
+  const [checkingGateway, setCheckingGateway] = useState(false);
 
   const updateReceiptEmail = (id, receiptEmail) => {
     if (!receiptEmail) return;
     setItems((current) => current.map((row) => (row._id === id ? { ...row, receiptEmail } : row)));
     setViewItem((current) => (current && current._id === id ? { ...current, receiptEmail } : current));
+  };
+
+  // Asks CCAvenue what happened to a payment that never came back to the site.
+  const checkWithGateway = async (record) => {
+    setCheckingGateway(true);
+    try {
+      const res = await fetch(`/api/admin/donations/${record._id}/gateway-status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "check" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't check with CCAvenue");
+      if (data.donation) {
+        const patch = data.donation;
+        setItems((current) => current.map((row) => (row._id === record._id ? { ...row, ...patch } : row)));
+        setViewItem((current) => (current && current._id === record._id ? { ...current, ...patch } : current));
+      }
+      Modal[data.changed ? "success" : "info"]({
+        title: data.changed ? "Donation updated" : "No change",
+        content: data.message,
+      });
+    } catch (err) {
+      message.error(err.message || "Couldn't check with CCAvenue");
+    } finally {
+      setCheckingGateway(false);
+    }
   };
 
   const resendReceipt = (record) => {
@@ -539,6 +573,7 @@ export default function AdminDonationsPage() {
             <Descriptions.Item label="Student Count">{renderMaybeText(viewItem.studentsCount)}</Descriptions.Item>
             <Descriptions.Item label="Donor Type">{renderMaybeText(viewItem.donorType)}</Descriptions.Item>
             <Descriptions.Item label="Order ID">{renderMaybeText(viewItem.orderId)}</Descriptions.Item>
+            <Descriptions.Item label="Payment Gateway">{renderMaybeText(viewItem.payment?.gateway)}</Descriptions.Item>
             <Descriptions.Item label="Transaction ID">{renderMaybeText(viewItem.payment?.transactionId)}</Descriptions.Item>
             <Descriptions.Item label="Bank Reference">{renderMaybeText(viewItem.payment?.bankRefNo)}</Descriptions.Item>
             <Descriptions.Item label="Payment Mode">{renderMaybeText(viewItem.payment?.paymentMode)}</Descriptions.Item>
@@ -573,6 +608,17 @@ export default function AdminDonationsPage() {
                 Send receipt again
               </Button>
             ) : null}
+          </Space>
+        ) : null}
+        {viewItem && viewItem.status !== "success" && isCcavenueDonation(viewItem) && canResendReceipt ? (
+          <Space direction="vertical" size={4} style={{ marginTop: 16 }}>
+            <Button icon={<SyncOutlined />} onClick={() => checkWithGateway(viewItem)} loading={checkingGateway}>
+              Check with CCAvenue
+            </Button>
+            <span style={{ fontSize: 12, color: "rgba(0, 0, 0, 0.55)" }}>
+              Asks CCAvenue whether this payment went through. A confirmed payment is marked successful and the
+              receipt is sent; a failed or cancelled one is marked so.
+            </span>
           </Space>
         ) : null}
       </Modal>

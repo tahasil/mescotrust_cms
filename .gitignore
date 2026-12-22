@@ -24,3 +24,6 @@ playwright-report/
 playwright-artifacts/
 test-results/
 
+
+# Private session memory
+.claude/context/

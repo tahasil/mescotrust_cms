@@ -6,6 +6,17 @@ The full project guide lives in AGENTS.md and is imported here. Keep AGENTS.md a
 
 @AGENTS.md
 
+## Project memory (shared by every session of this project)
+
+@.claude/context/STATUS.md
+@.claude/context/DECISIONS.md
+@.claude/context/LEARNINGS.md
+
+- Design system and brand: `.claude/context/DESIGN.md`. Read it before any UI or visual work.
+  This project's look is its own; don't reuse styles from other projects.
+- Full history: `.claude/context/LOG.md` (its latest entries are added at session start).
+- Project skills: `.claude/skills/`.
+
 ## Running tests
 
 There's no `npm test`. Each feature has its own script in `package.json` (`npm run test:<name>`), listed in section 6 of AGENTS.md. They come in three kinds:
