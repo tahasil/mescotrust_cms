@@ -483,8 +483,9 @@ test("returning donor: previous schemes replace only a selection the donor hasn'
   assert.strictEqual(sameCart({}, { "Zakat|a": 1 }), false, "an emptied selection is a change");
   assert.strictEqual(sameCart({ "Zakat|a": 1, "Zakat|b": 0 }, { "Zakat|a": 1 }), true);
   const donateNow = read("components/site/DonateNow/DonateNow.js");
-  assert.ok(donateNow.includes("if (force || sameCart(current, startingCartRef.current))"));
+  assert.ok(donateNow.includes("if (sameCart(current, {})) {"), "previous schemes fill only an empty selection");
   assert.ok(donateNow.includes("Repeat last donation"));
+  assert.ok(donateNow.includes("const [selectedSchemes, setSelectedSchemes] = useState({});"), "the page opens with nothing selected");
 });
 
 test("page: switching type keeps the donation; lines are keyed by type", () => {
@@ -492,10 +493,11 @@ test("page: switching type keeps the donation; lines are keyed by type", () => {
   assert.ok(donateNow.includes("const key = cartKey(cartCategory, schemeId);"));
   assert.ok(donateNow.includes("category: entry.category || fieldCategory,"), "each line sends its type");
   assert.ok(!donateNow.includes("Removed from your"), "no removal when switching type");
-  assert.ok(
-    donateNow.includes("selectedSchemesRef.current === afterLookupRef.current.schemes"),
-    "verified restore keeps a changed cart",
-  );
+  // Previous schemes come only with the verified answer, never the lookup.
+  const lookupStart = donateNow.indexOf("const performLookup = async");
+  const lookupEnd = donateNow.indexOf("const verificationRequest = async");
+  assert.ok(!donateNow.slice(lookupStart, lookupEnd).includes("applyRestoredSchemes("), "no refill before the code");
+  assert.ok(donateNow.includes("applyRestoredSchemes(data.lastDonation);"), "refill after the code");
 });
 
 test("editor: the Zakat Scheme switch saves its value, and quantity is capped", () => {

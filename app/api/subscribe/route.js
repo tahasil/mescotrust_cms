@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Subscriber from "@/models/Subscriber";
+import { clientIpFromHeaders } from "@/lib/clientIp";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,7 +21,7 @@ function checkRate(ip) {
 
 export async function POST(req) {
   try {
-    const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown";
+    const ip = clientIpFromHeaders(req.headers);
     if (!checkRate(ip)) {
       return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
     }

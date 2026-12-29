@@ -65,7 +65,7 @@ test("reading answers: found, wrapped in Order_Status_Result, not found, refused
   const refused = status.parseStatusResponse("status=1&enc_response=Access_code: Invalid Parameter", KEY);
   assert.equal(refused.ok, false);
   assert.match(refused.error, /Invalid Parameter/);
-  assert.match(refused.error, /whitelist this server's IP/, "an access code refusal says what to check");
+  assert.match(refused.error, /register this server's IP under API settings/, "an access code refusal says what to check");
 
   const wrongKey = status.parseStatusResponse(answer({ order_status: "Successful" }, "ffffffffffffffffffffffffffffffff"), KEY);
   assert.equal(wrongKey.ok, false, "an answer that doesn't decrypt with our key is never trusted");
@@ -155,6 +155,19 @@ test("fetchOrderStatus posts to the status API and reads the reply; missing keys
     fetchImpl: async () => ({ ok: false, status: 503, text: async () => "" }),
   });
   assert.match(http.error, /HTTP 503/);
+});
+
+test("API keys: the separate API pair wins as a pair, otherwise the payment pair", () => {
+  const payment = { CCAVENUE_ACCESS_CODE: "PAYCODE", CCAVENUE_WORKING_KEY: "paykey" };
+  assert.deepEqual(status.apiCredentials(payment), { accessCode: "PAYCODE", workingKey: "paykey", source: "payment" });
+  assert.deepEqual(
+    status.apiCredentials({ ...payment, CCAVENUE_API_ACCESS_CODE: "APICODE", CCAVENUE_API_WORKING_KEY: "apikey" }),
+    { accessCode: "APICODE", workingKey: "apikey", source: "api" },
+  );
+  // Half an API pair is never mixed with the payment pair.
+  assert.deepEqual(status.apiCredentials({ ...payment, CCAVENUE_API_ACCESS_CODE: "APICODE" }), {
+    accessCode: "APICODE", workingKey: "", source: "api",
+  });
 });
 
 test("admin route: PUT check only, CCAvenue and not-yet-successful only, saved like a callback", () => {

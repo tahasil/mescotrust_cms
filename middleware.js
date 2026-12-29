@@ -1,5 +1,6 @@
 import { getToken } from "next-auth/jwt";
 import { NextResponse } from "next/server";
+import { clientIpFromHeaders } from "@/lib/clientIp";
 import { getDefaultPermissionKeysForRole, getPermissionForAdminPage, getRequiredPermissionsForAdminApi } from "@/lib/rbac/catalog";
 import { isConfiguredSuperAdminEmail, ROLE_KEYS } from "@/lib/rbac/constants";
 import { readTokenPermissionKeys } from "@/lib/rbac/permissionCodec";
@@ -50,7 +51,7 @@ function checkLoginRate(ip) {
 }
 
 function getIp(req) {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+  return clientIpFromHeaders(req.headers);
 }
 
 function isAdminRoute(pathname) {

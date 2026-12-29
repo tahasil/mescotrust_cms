@@ -7,10 +7,8 @@ const assert = require("assert");
 const mongoose = require("mongoose");
 require("dotenv").config({ path: ".env" });
 
-const {
-  PURPOSE_ID_ALIASES,
-  computeMultipleSchemesAmount,
-} = require("../lib/donateNowConfig");
+const { computeMultipleSchemesAmount } = require("../lib/donateNowConfig");
+const { parseCartKey, restorePreviousSchemes: restoreCart } = require("../lib/donations/donationCart");
 const DonateNowSubmission = require("../models/DonateNowSubmission");
 const DonorHistoryOtp = require("../models/DonorHistoryOtp");
 const { CODE_PURPOSES } = require("../lib/donations/emailCodes");
@@ -47,69 +45,11 @@ const TEST_PURPOSES = [
   },
 ];
 
-// Helper identical to restorePreviousSchemes in DonateNow.js
+// The page's real restore (lib/donations/donationCart.js), with the type
+// buttons off, as { schemeId: quantity }.
 function restorePreviousSchemes(lastDonation, selectablePurposes) {
-  if (!lastDonation) return {};
-  const restored = {};
-
-  if (Array.isArray(lastDonation.schemes) && lastDonation.schemes.length > 0) {
-    lastDonation.schemes.forEach((item) => {
-      const rawId = String(item.schemeId || item.id || "").trim();
-      const rawName = String(item.schemeName || item.name || "").trim().toLowerCase();
-      const qty = Math.max(1, Number(item.quantity) || 1);
-
-      const matched = selectablePurposes.find(
-        (p) =>
-          p.id === rawId ||
-          PURPOSE_ID_ALIASES[rawId] === p.id ||
-          p.name.toLowerCase() === rawName ||
-          (p.cardTitle && p.cardTitle.toLowerCase() === rawName),
-      );
-      if (matched) {
-        restored[matched.id] = (restored[matched.id] || 0) + qty;
-      }
-    });
-  }
-
-  if (Object.keys(restored).length === 0 && lastDonation.purpose) {
-    const rawPurpose = String(lastDonation.purpose).trim();
-    const defaultQty = Math.max(1, Number(lastDonation.studentsCount) || 1);
-
-    if (rawPurpose.includes(",")) {
-      const parts = rawPurpose.split(",");
-      parts.forEach((part) => {
-        const trimmed = part.trim();
-        const matchWithQty = trimmed.match(/^(.*?)\s*\((?:Qty:\s*)?(\d+)\)$/i);
-        const namePart = matchWithQty ? matchWithQty[1].trim() : trimmed;
-        const partQty = matchWithQty ? Number(matchWithQty[2]) || 1 : 1;
-        const matched = selectablePurposes.find(
-          (p) =>
-            p.name.toLowerCase() === namePart.toLowerCase() ||
-            (p.cardTitle && p.cardTitle.toLowerCase() === namePart.toLowerCase()) ||
-            p.id === namePart.toLowerCase() ||
-            PURPOSE_ID_ALIASES[namePart] === p.id,
-        );
-        if (matched) {
-          restored[matched.id] = partQty;
-        }
-      });
-    }
-
-    if (Object.keys(restored).length === 0) {
-      const matched = selectablePurposes.find(
-        (p) =>
-          p.name.toLowerCase() === rawPurpose.toLowerCase() ||
-          (p.cardTitle && p.cardTitle.toLowerCase() === rawPurpose.toLowerCase()) ||
-          p.id === rawPurpose.toLowerCase() ||
-          PURPOSE_ID_ALIASES[rawPurpose] === p.id,
-      );
-      if (matched) {
-        restored[matched.id] = defaultQty;
-      }
-    }
-  }
-
-  return Object.keys(restored).length > 0 ? restored : {};
+  const { cart } = restoreCart(lastDonation, selectablePurposes, { typeSelectorOn: false });
+  return Object.fromEntries(Object.entries(cart).map(([key, qty]) => [parseCartKey(key).schemeId, qty]));
 }
 
 async function runTests() {
@@ -322,7 +262,7 @@ async function runTests() {
     await DonateNowSubmission.deleteOne({ orderId: data.orderId });
   });
 
-  await testAsync("HTTP API /api/payment/donor-lookup returns lastDonation with schemes", async () => {
+  await testAsync("HTTP API /api/payment/donor-lookup keeps lastDonation until the email code is checked", async () => {
     // Seed an existing donation with schemes to test lookup
     const seedOrderId = `TEST_LOOKUP_${Date.now()}`;
     const testEmail = `existing.donor.${Date.now()}@example.com`;
@@ -371,10 +311,11 @@ async function runTests() {
     );
     const getData = await getRes.json();
     assert.strictEqual(getData.found, true, `GET lookup failed: ${JSON.stringify(getData)}`);
-    assert.ok(getData.lastDonation, "lastDonation must be returned");
-    assert.strictEqual(getData.lastDonation.schemes.length, 2);
-    assert.strictEqual(getData.lastDonation.schemes[0].schemeId, "education-adoption-scheme");
-    assert.strictEqual(getData.lastDonation.schemes[0].quantity, 2);
+    // Before the code: masked details only, no past donation, no record IDs.
+    assert.strictEqual(getData.lastDonation, undefined, "lastDonation must not be sent before the code");
+    assert.strictEqual(getData.matchedSubmissionId, undefined, "no submission ID before the code");
+    assert.strictEqual(getData.matchedStatus, undefined, "no donation status before the code");
+    assert.ok(!JSON.stringify(getData).includes(String(seed._id)), "the submission ID isn't readable anywhere");
 
     // Test POST verify. The code row is created here, so no email is sent.
     const challengeId = generateChallengeId();

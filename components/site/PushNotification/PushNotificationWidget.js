@@ -52,12 +52,28 @@ function isPushServiceBlocked(err) {
   return err?.name === "AbortError" || /push service/i.test(String(err?.message || ""));
 }
 
+// The cookie banner (components/site/CookieConsent) stores the visitor's
+// choice here and fires this event when they make it.
+const COOKIE_CONSENT_KEY = "mesco_cookie_consent";
+const COOKIE_CONSENT_EVENT = "mesco:cookie-consent-changed";
+
+function cookieChoiceMade() {
+  try {
+    return Boolean(localStorage.getItem(COOKIE_CONSENT_KEY));
+  } catch {
+    // Storage blocked: the banner shows on every visit, so don't stack on it.
+    return false;
+  }
+}
+
 // The card only opens by itself to ask someone who hasn't answered yet. Anyone
 // who has allowed or blocked notifications has nothing to decide on a page load,
-// and nobody is asked where the push service is known to be blocked.
+// and nobody is asked where the push service is known to be blocked. It also
+// waits for the cookie banner to be answered, so the two never open together.
 function shouldAutoOpenCard() {
   return (
     typeof window !== "undefined" &&
+    cookieChoiceMade() &&
     typeof Notification !== "undefined" &&
     Notification.permission === "default" &&
     !wasPromptRecentlyDismissed() &&
@@ -175,6 +191,24 @@ export default function PushNotificationWidget({ initialSettings = null }) {
 
   const [settingsLoaded, setSettingsLoaded] = useState(true);
   const cardRef = useRef(null);
+
+  // First visit: the cookie banner comes first, and the card opens once the
+  // visitor has answered it.
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    let timer = null;
+    const onCookieChoice = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (shouldAutoOpenCard()) setCardOpen(true);
+      }, 800);
+    };
+    window.addEventListener(COOKIE_CONSENT_EVENT, onCookieChoice);
+    return () => {
+      window.removeEventListener(COOKIE_CONSENT_EVENT, onCookieChoice);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   const showToast = (msg) => {
     setToastMsg(msg);

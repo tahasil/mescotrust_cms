@@ -76,6 +76,54 @@ async function pickPurpose(page, optionText) {
   await option.click();
 }
 
+// Seeds an emailed code for this donor and fakes only the "email me a code"
+// answer, so no email goes out; the code itself is checked by the real route.
+async function prepareCode(page, email) {
+  const challengeId = generateChallengeId();
+  await DonorHistoryOtp.create({
+    challengeId,
+    email,
+    purpose: CODE_PURPOSES.donateForm,
+    codeHash: hashOtp(challengeId, "123456", getHistoryKey()),
+    expiresAt: new Date(Date.now() + 5 * 60_000),
+    purgeAt: new Date(Date.now() + 5 * 60_000),
+  });
+  await page.route("**/api/payment/donor-lookup", async (route) => {
+    const body = route.request().postDataJSON() || {};
+    if (body.challengeId) return route.continue();
+    return route.fulfill({ json: { ok: true, verified: false, codeSent: true, challengeId, message: "We've emailed a 6-digit code.", resendAfterSeconds: 60 } });
+  });
+  return challengeId;
+}
+
+async function verifyWithCode(page, email, mobile) {
+  await page.getByLabel("Verification Email").fill(email);
+  await page.getByLabel("Verification Mobile").fill(mobile);
+  await page.getByRole("button", { name: "Email Me a Code" }).click();
+  await page.getByLabel("Verification Code").fill("123456");
+  await page.getByRole("button", { name: "Verify & Show My Details" }).click();
+  await expect(page.getByLabel("Verification Code")).toHaveCount(0, { timeout: 15000 });
+}
+
+// Looks the donor up and returns what the lookup sent the browser.
+async function lookUp(page, value) {
+  const lookupInput = fieldByLabel(page, "Email / Mobile No.");
+  await lookupInput.waitFor({ state: "visible", timeout: 10000 });
+  const answer = page.waitForResponse(
+    (res) => res.url().includes("/api/payment/donor-lookup?") && res.request().method() === "GET",
+  );
+  await lookupInput.fill(value);
+  await lookupInput.press("Enter");
+  const body = await (await answer).json();
+  await expect(page.locator("text=Returning donor recognized")).toBeVisible({ timeout: 15000 });
+  return body;
+}
+
+// The Donate button under the form (the mobile bar has its own).
+function donateButton(page) {
+  return page.locator("#donate-now-details-section button", { hasText: /^Donate Now$/ });
+}
+
 async function clearCart(page) {
   const summary = page.locator('section[aria-label="Your donation"]');
   while ((await summary.locator(".item-remove-btn").count()) > 0) {
@@ -259,24 +307,27 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       status: "success",
     });
 
+    const challengeId = await prepareCode(page, testEmail);
     try {
       // 2. Open Donate Now page and select Existing Donor
       await openDonationForm(page);
       await selectAntOption(page, "Select donor type", "Existing Donor");
       await page.waitForTimeout(500);
 
-      // 3. Lookup donor via email
-      const lookupInput = fieldByLabel(page, "Email / Mobile No.");
-      await lookupInput.waitFor({ state: "visible", timeout: 10000 });
-      await lookupInput.fill(testEmail);
-      await lookupInput.press("Enter");
-      await page.waitForTimeout(1000);
+      // 3. Lookup donor via email: nothing about past donations yet, in the
+      // answer or on the page.
+      const answer = await lookUp(page, testEmail);
+      expect(answer.lastDonation).toBeUndefined();
+      expect(answer.matchedSubmissionId).toBeUndefined();
+      expect(answer.matchedStatus).toBeUndefined();
+      expect(JSON.stringify(answer)).not.toContain(String(seededDoc._id));
+      await expect(page.getByText("Last donation:")).toHaveCount(0);
+      await expect(schemeCard(page, "Education Adoption Scheme")).toHaveAttribute("aria-pressed", "false");
+      await expect(fieldByLabel(page, "Amount")).toHaveValue("");
 
-      // Wait for Returning donor recognized panel
-      const recognizedAlert = page.locator("text=Returning donor recognized");
-      await expect(recognizedAlert).toBeVisible({ timeout: 15000 });
-
-      // 4. Verify schemes and quantities automatically restored!
+      // 4. After the code, the previous schemes and quantities come back.
+      await verifyWithCode(page, testEmail, testMobile);
+      await expect(page.getByText("Last donation:")).toBeVisible();
       const easCard = page
         .locator('[role="button"]')
         .filter({ has: page.locator("h4", { hasText: "Education Adoption Scheme" }) })
@@ -327,10 +378,11 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     } finally {
       // Clean up seeded document
       await DonateNowSubmission.deleteOne({ _id: seededDoc._id });
+      await DonorHistoryOtp.deleteOne({ challengeId });
     }
   });
 
-  test("Existing Donor: a selection the donor changed is kept, and the last donation is offered", async ({
+  test("Existing Donor: a selection the donor made is kept after the code, and the last donation is offered", async ({
     page,
   }) => {
     const stamp = Date.now();
@@ -348,21 +400,21 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       donorType: "new",
       status: "success",
     });
+    const testEmail = `donor.keep.${stamp}@example.com`;
+    const challengeId = await prepareCode(page, testEmail);
 
     try {
       await openDonationForm(page);
-      // The donor empties the selection before saying they've given before.
-      await clearCart(page);
+      // The donor picks a scheme before saying they've given before.
+      await schemeCard(page, "Medical AID").click();
       await selectAntOption(page, "Select donor type", "Existing Donor");
-      const lookupInput = fieldByLabel(page, "Email / Mobile No.");
-      await lookupInput.waitFor({ state: "visible", timeout: 10000 });
-      await lookupInput.fill(testMobile);
-      await lookupInput.press("Enter");
-      await expect(page.locator("text=Returning donor recognized")).toBeVisible({ timeout: 15000 });
+      await lookUp(page, testMobile);
+      await expect(page.getByText("Last time you gave to")).toHaveCount(0);
+      await verifyWithCode(page, testEmail, testMobile);
 
       const eas = schemeCard(page, "Education Adoption Scheme");
       await expect(eas).toHaveAttribute("aria-pressed", "false");
-      await expect(fieldByLabel(page, "Amount")).toHaveValue("");
+      await expect(schemeCard(page, "Medical AID")).toHaveAttribute("aria-pressed", "true");
 
       const repeat = page.getByRole("button", { name: "Repeat last donation" });
       await expect(page.getByText("Last time you gave to")).toContainText("Education Adoption Scheme");
@@ -372,6 +424,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       await expect(repeat).toHaveCount(0);
     } finally {
       await DonateNowSubmission.deleteOne({ _id: seeded._id });
+      await DonorHistoryOtp.deleteOne({ challengeId });
     }
   });
 
@@ -416,6 +469,8 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       await lookupInput.press("Enter");
       const name = fieldByLabel(page, "Full Name");
       await expect(name).toHaveValue(/\*/);
+      await expect(page.getByText("Last donation:")).toHaveCount(0);
+      await expect(schemeCard(page, "Sewing Machine Sponsorship")).toHaveAttribute("aria-pressed", "false");
 
       await expect(page.getByLabel("Verification Code")).toHaveCount(0);
       await page.getByLabel("Verification Email").fill(email);
@@ -432,14 +487,15 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       await expect(page.getByText("That code is incorrect or has expired")).toBeVisible();
       await expect(name).toHaveValue(/\*/);
 
-      // A cart changed while waiting for the code is left alone.
+      // A scheme picked while waiting for the code is kept.
       await schemeCard(page, "Medical AID").click();
       await code.fill("123456");
       await code.press("Enter");
       await expect(name).toHaveValue("Code Test Donor");
       await expect(fieldByLabel(page, "PAN")).toHaveValue("ABCDE1234F");
       await expect(page.getByLabel("Verification Code")).toHaveCount(0);
-      await expect(page.locator('section[aria-label="Your donation"] .item-title')).toHaveText(["Sewing Machine Sponsorship", "Medical AID"]);
+      await expect(page.locator('section[aria-label="Your donation"] .item-title')).toHaveText(["Medical AID"]);
+      await expect(page.getByText("Last time you gave to")).toContainText("Sewing Machine Sponsorship");
     } finally {
       await DonateNowSubmission.deleteOne({ _id: seeded._id });
       await DonorHistoryOtp.deleteOne({ challengeId });
@@ -553,9 +609,10 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
   test("Mobile: notices show above the sticky donation bar", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    // Coming back from a failed payment shows a notice; the page's default
-    // scheme puts the sticky donation bar on screen.
+    // Coming back from a failed payment shows a notice; picking a scheme puts
+    // the sticky donation bar on screen.
     await openDonationForm(page, "?donation=failed&order=TEST123&status=failed");
+    await schemeCard(page, "Medical AID").click();
 
     const notice = page.locator(".ant-notification-notice").first();
     await expect(notice).toBeVisible();
@@ -564,5 +621,179 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     const noticeBox = await notice.boundingBox();
     const barBox = await bar.boundingBox();
     expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(barBox.y + 1);
+  });
+  test("Opening: nothing selected, each scheme has an icon, and desktop Donate says what's missing", async ({ page }) => {
+    await openDonationForm(page);
+    await expect(page.locator('[role="button"][aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.locator('section[aria-label="Your donation"]')).toHaveCount(0);
+    await expect(fieldByLabel(page, "Amount")).toHaveCount(0);
+
+    // A real icon on every card, not the old placeholder circle.
+    const cards = page.locator('[role="button"]:has(h4)');
+    const cardCount = await cards.count();
+    expect(cardCount).toBeGreaterThanOrEqual(13);
+    await expect(cards.locator("span[aria-hidden='true'] .anticon, img")).toHaveCount(cardCount);
+
+    // The Donate button isn't greyed out: clicking it explains.
+    await schemeCard(page, "Medical AID").click();
+    const donate = donateButton(page);
+    await expect(donate).toBeEnabled();
+    await donate.click();
+    await expect(page.getByText("Please select donor type")).toBeVisible();
+    // The dropdown is marked too, and points at its error.
+    const donorType = page.getByLabel("Donor Type");
+    await expect(donorType).toHaveAttribute("aria-invalid", "true");
+    const describedBy = await donorType.getAttribute("aria-describedby");
+    await expect(page.locator(`[id="${describedBy}"]`)).toHaveText("Please select donor type");
+  });
+
+  test("Existing Donor: if verification runs out before paying, verifying again keeps the edits", async ({ page }) => {
+    const stamp = Date.now();
+    const email = `donor.reverify.${stamp}@example.com`;
+    const mobile = `96${String(stamp).slice(-8)}`;
+    const seeded = await DonateNowSubmission.create({
+      orderId: `DON_E2E_REVERIFY_${stamp}`,
+      amount: 9000,
+      currency: "INR",
+      purpose: "Sewing Machine Sponsorship",
+      donationCategory: "Zakat",
+      schemes: [{ schemeId: "sewing-machine", schemeName: "Sewing Machine Sponsorship", amount: 9000, quantity: 1, subtotal: 9000 }],
+      donor: { name: "Reverify Donor", email, mobile, address: "12 Marine Drive", city: "Mumbai", state: "Maharashtra", country: "India", pincode: "400001" },
+      source: "DonateNow",
+      donorType: "new",
+      status: "success",
+    });
+    const firstCode = await prepareCode(page, email);
+    let secondCode = "";
+    let expiredOnce = false;
+    await page.route("**/api/payment/initiate", (route) => {
+      if (expiredOnce) return route.abort();
+      expiredOnce = true;
+      return route.fulfill({
+        status: 401,
+        json: { error: "Your verification has expired. Please verify again with an emailed code, or donate with the details we have on file.", code: "VERIFICATION_EXPIRED" },
+      });
+    });
+
+    try {
+      await openDonationForm(page);
+      await selectAntOption(page, "Select donor type", "Existing Donor");
+      await lookUp(page, email);
+      await verifyWithCode(page, email, mobile);
+      const name = fieldByLabel(page, "Full Name");
+      await expect(name).toHaveValue("Reverify Donor");
+      await name.fill("Reverify Donor Edited");
+
+      await donateButton(page).click();
+      await expect(page.getByText("Verify Again to Keep Your Changes")).toBeVisible();
+      await expect(name).toHaveValue("Reverify Donor Edited");
+
+      secondCode = await prepareCode(page, email);
+      await verifyWithCode(page, email, mobile);
+      await expect(name).toHaveValue("Reverify Donor Edited");
+      await expect(page.locator('section[aria-label="Your donation"] .item-title')).toHaveText(["Sewing Machine Sponsorship"]);
+    } finally {
+      await DonateNowSubmission.deleteOne({ _id: seeded._id });
+      await DonorHistoryOtp.deleteMany({ challengeId: { $in: [firstCode, secondCode].filter(Boolean) } });
+    }
+  });
+
+  test("Form checks: wrong mobile, pincode and city are refused and tied to their fields", async ({ page }) => {
+    let paymentRequests = 0;
+    await page.route("**/api/payment/initiate", (route) => {
+      paymentRequests += 1;
+      return route.abort();
+    });
+    await openDonationForm(page);
+    await schemeCard(page, "Medical AID").click();
+    await selectAntOption(page, "Select donor type", "New Donor");
+    await fieldByLabel(page, "Full Name").fill("Asha Khan");
+    await fieldByLabel(page, "Email ID").fill("asha@example.com");
+    const mobile = fieldByLabel(page, "Mobile No.");
+    const pincode = fieldByLabel(page, "Pincode");
+    const city = fieldByLabel(page, "City");
+    await mobile.fill("0000000000");
+    await pincode.fill("00000");
+    await city.fill("123");
+    const address = fieldByLabel(page, "Address");
+    if (await address.count()) await address.fill("12 Marine Drive");
+    await donateButton(page).click();
+
+    const expectations = [
+      [mobile, "Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9"],
+      [pincode, "Please enter a valid 6-digit pincode (it can't start with 0)"],
+      [city, "Please enter a city name without numbers"],
+    ];
+    for (const [field, message] of expectations) {
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      const describedBy = await field.getAttribute("aria-describedby");
+      await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(message);
+    }
+    // The label points at its field.
+    await expect(page.getByLabel("Mobile No.")).toHaveValue("0000000000");
+    expect(paymentRequests).toBe(0);
+
+    // Fixed values clear the marks.
+    await mobile.fill("9876543210");
+    await pincode.fill("400001");
+    await city.fill("Mumbai");
+    await donateButton(page).click();
+    await expect(mobile).not.toHaveAttribute("aria-invalid", "true");
+    await expect(city).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("Amount limit: shown while typing, before Donate is clicked", async ({ page }) => {
+    await openDonationForm(page);
+    const other = schemeCard(page, "Other Amount");
+    await other.click();
+    await other.locator("input").fill("999999999999");
+    await expect(page.locator("[data-donate-error]").filter({ hasText: "Online donations are limited to" })).toBeVisible();
+    await expect(page.locator('section[aria-label="Your donation"]')).toContainText("Online donations are limited to");
+    await other.locator("input").fill("5000");
+    await expect(page.getByText("Online donations are limited to")).toHaveCount(0);
+  });
+
+  test("Mobile: cookie banner comes first, then the notifications popup clears the donation bar", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Headless Chromium answers "denied"; a first-time visitor hasn't decided.
+    await page.addInitScript(() => {
+      if (window.Notification) Object.defineProperty(Notification, "permission", { get: () => "default" });
+    });
+    await page.goto("/donate-now", { waitUntil: "domcontentloaded" });
+    const pushSupported = await page.evaluate(
+      () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
+    );
+    test.skip(!pushSupported, "this browser can't show the notifications popup");
+
+    const banner = page.locator(".mesco-cookie-banner");
+    const card = page.locator(".mesco-push-card");
+    await expect(banner).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(2500);
+    await expect(card).toHaveCount(0);
+
+    await banner.getByRole("button", { name: "Accept All" }).click();
+    await expect(card).toBeVisible({ timeout: 10000 });
+
+    // With the donation bar up and the page scrolled (scroll-to-top button
+    // showing), every button on the popup can still be tapped.
+    await schemeCard(page, "Medical AID").click();
+    await expect(page.locator('aside[aria-label="Your donation"]')).toBeVisible();
+    await page.mouse.wheel(0, 1500);
+    await page.waitForTimeout(800);
+    for (const target of [
+      card.getByRole("button", { name: /Not Now/ }),
+      card.getByRole("button", { name: /Enable Alerts/ }),
+      card.locator(".mesco-push-close-btn"),
+    ]) {
+      const box = await target.boundingBox();
+      expect(box, "button on screen").toBeTruthy();
+      const onTop = await target.evaluate((el, point) => {
+        const hit = document.elementFromPoint(point.x, point.y);
+        return Boolean(hit && (hit === el || el.contains(hit)));
+      }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      expect(onTop).toBe(true);
+    }
+    await card.getByRole("button", { name: /Not Now/ }).click();
+    await expect(card).toHaveCount(0);
   });
 });

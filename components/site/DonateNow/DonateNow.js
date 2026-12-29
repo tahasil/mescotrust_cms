@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Col, Row, Select, notification } from "antd";
 import {
   AppstoreOutlined,
@@ -20,8 +20,11 @@ import {
   SubTitle,
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
+import { OtherAmountIcon, getSchemeIcon } from "./schemeIcons";
 import {
+  isValidCity,
   isValidEmail,
+  isValidIndianMobile,
   isValidName,
   isValidPan,
   isValidPhone,
@@ -38,7 +41,6 @@ import {
   DONATE_NOW_OTHER_PURPOSE_ID,
   DONATION_CATEGORY_OPTIONS,
   getDefaultDonateNowPurposes,
-  getDefaultPurposeValue,
   getPurposeRuleState,
   getStartingQuantity,
   getQuantityFieldLabel,
@@ -179,6 +181,21 @@ function getFieldValidationError(fieldKey, value, fieldConfig, required, selecte
   }
   if (!normalized) return "";
 
+  // These three are checked by field, whatever validation the page was saved
+  // with: older saves have "none" for city and "number" for pincode. The
+  // payment route applies the same rules.
+  if (fieldKey === "mobile") {
+    return isValidIndianMobile(normalized)
+      ? ""
+      : "Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9";
+  }
+  if (fieldKey === "pincode") {
+    return isValidPincode(normalized) ? "" : "Please enter a valid 6-digit pincode (it can't start with 0)";
+  }
+  if (fieldKey === "city") {
+    return isValidCity(normalized) ? "" : "Please enter a city name without numbers";
+  }
+
   const validation = String(fieldConfig?.validation || "").toLowerCase();
   if (validation === "email" && !isValidEmail(normalized)) {
     return "Please enter a valid email address";
@@ -290,8 +307,13 @@ function getInitialLookupState() {
     verificationProof: "",
     requiresPanLast4: false,
     masked: null,
-    matchedSubmissionId: "",
+    // Which lookup this is, so a late answer for an earlier one is ignored.
+    lookupSeq: 0,
+    // The donor's last donation: only sent once the emailed code is checked.
     lastDonation: null,
+    // Verified before but the proof ran out: verifying again keeps the
+    // details the donor has edited and the schemes they've picked.
+    reverify: false,
   };
 }
 
@@ -364,10 +386,7 @@ export default function DonateNow(props = {}) {
   const normalizedConfig = useMemo(() => {
     const config = normalizeDonateNowConfig(props);
     const purposes = applyTrustedSchemePrices(config.purposes);
-    const defaultPurposeId = purposes.some((item) => item.id === config.defaultPurposeId)
-      ? config.defaultPurposeId
-      : purposes[0]?.id || "";
-    return { ...config, purposes, defaultPurposeId };
+    return { ...config, purposes };
   }, [props]);
   const {
     fieldConfig,
@@ -376,7 +395,6 @@ export default function DonateNow(props = {}) {
     copy,
     lookupSettings,
     paymentSettings,
-    defaultPurposeId,
     historyLink,
     donationTypeSelector,
   } = normalizedConfig;
@@ -525,29 +543,16 @@ export default function DonateNow(props = {}) {
     return [...figmaOrdered, ...remaining];
   }, [selectablePurposes, purposeSource]);
 
-  // With the donation type buttons on, the type starts at the admin's
-  // default and the preselected scheme must be one that type shows.
+  // With the donation type buttons on, the type starts at the admin's default.
   const initialCategory = typeSelectorOn ? donationTypeSelector.defaultValue : "";
   const getStartingFieldValues = () => {
     const values = getInitialFieldValues(fieldConfig);
     if (initialCategory) values.donationCategory = initialCategory;
     return values;
   };
-  const getStartingSchemes = () => {
-    const initId = defaultPurposeId || getDefaultPurposeValue(selectablePurposes);
-    const initPurpose = selectablePurposes.find((purpose) => purpose.id === initId);
-    if (!initPurpose) return {};
-    if (initialCategory && !isSchemeShownForType(initPurpose, initialCategory)) {
-      return {};
-    }
-    return { [cartKey(initialCategory, initId)]: getStartingQuantity(initPurpose) };
-  };
-
-  // The selection the page opened with. A returning donor's previous schemes
-  // replace it only while the donor hasn't changed it.
-  const startingCartRef = useRef(null);
-  if (startingCartRef.current === null) startingCartRef.current = getStartingSchemes();
-  const [selectedSchemes, setSelectedSchemes] = useState(() => startingCartRef.current);
+  // The page opens with nothing selected and a total of ₹0, so nobody donates
+  // to a scheme they didn't pick.
+  const [selectedSchemes, setSelectedSchemes] = useState({});
   // A returning donor's previous schemes, offered instead of applied because
   // the donor had already changed the selection: { cart, label }.
   const [repeatOffer, setRepeatOffer] = useState(null);
@@ -566,8 +571,19 @@ export default function DonateNow(props = {}) {
   const codeInputRef = useRef(null);
   // Which lookup a verification answer belongs to: the donor may look up
   // someone else while a request is on its way.
-  const lookupIdRef = useRef("");
-  lookupIdRef.current = lookupState.found ? lookupState.matchedSubmissionId : "";
+  const lookupIdRef = useRef(0);
+  const lookupSeqRef = useRef(0);
+  // Field ids, so each label points at its field and an error is tied to the
+  // field it's about (aria-invalid + aria-describedby) for screen readers.
+  const fieldIdPrefix = `donate-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const fieldDomId = (key) => `${fieldIdPrefix}-${String(key).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const fieldA11y = (key, error) => ({
+    id: fieldDomId(key),
+    "aria-invalid": error ? "true" : undefined,
+    "aria-describedby": error ? `${fieldDomId(key)}-error` : undefined,
+  });
+  const fieldErrorId = (key) => `${fieldDomId(key)}-error`;
+  lookupIdRef.current = lookupState.found ? lookupState.lookupSeq : 0;
 
   useEffect(() => {
     if (codeResendIn <= 0) return undefined;
@@ -594,9 +610,7 @@ export default function DonateNow(props = {}) {
   );
 
   useEffect(() => {
-    const startingCart = getStartingSchemes();
-    startingCartRef.current = startingCart;
-    setSelectedSchemes(startingCart);
+    setSelectedSchemes({});
     setRepeatOffer(null);
     setOtherAmounts({});
     setDonorType("");
@@ -610,7 +624,7 @@ export default function DonateNow(props = {}) {
     previousPurposeIdRef.current = "";
     // getStarting* only read the values listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultPurposeId, selectablePurposes, fieldConfig, initialCategory]);
+  }, [selectablePurposes, fieldConfig, initialCategory]);
 
   useEffect(() => {
     if (lookupTimerRef.current) {
@@ -778,12 +792,8 @@ export default function DonateNow(props = {}) {
   // the type meanwhile, so they read the type when the answer arrives.
   const donationCategoryRef = useRef(donationCategory);
   donationCategoryRef.current = donationCategory;
-  // The cart and type as the lookup left them. Waiting for the emailed code
-  // takes a while, so verifying refills the previous schemes only if the donor
-  // hasn't changed either since.
   const selectedSchemesRef = useRef(selectedSchemes);
   selectedSchemesRef.current = selectedSchemes;
-  const afterLookupRef = useRef({ schemes: null, restored: false });
 
   // "Education Adoption Scheme ×2, Ration Support (Non-Zakat)".
   const describeCart = (cart) => {
@@ -813,12 +823,11 @@ export default function DonateNow(props = {}) {
     }
   };
 
-  // A returning donor's previous schemes, each under its previous type where
-  // this page allows it. They replace the selection only while it is still
-  // the one the page opened with (or `force`: the lookup already put them in
-  // and nothing has changed since); otherwise the donor is offered them.
-  // Returns the cart put in, or null.
-  const applyRestoredSchemes = (lastDonation, { force = false } = {}) => {
+  // A verified returning donor's previous schemes, each under its previous
+  // type where this page allows it. They fill the selection only while it's
+  // empty; otherwise the donor is offered them. Returns the cart put in, or
+  // null.
+  const applyRestoredSchemes = (lastDonation) => {
     const { cart, leftOut } = restorePreviousSchemes(lastDonation, selectablePurposes, {
       typeSelectorOn,
       options: donationTypeSelector.options,
@@ -828,7 +837,7 @@ export default function DonateNow(props = {}) {
       return null;
     }
     const current = selectedSchemesRef.current;
-    if (force || sameCart(current, startingCartRef.current)) {
+    if (sameCart(current, {})) {
       notifySchemesLeftOut(leftOut);
       applyCart(cart);
       return cart;
@@ -954,6 +963,12 @@ export default function DonateNow(props = {}) {
   const isCustomSingleAmount = isSingleScheme && Boolean(singleSchemeEntry?.isOther);
   const isAmountFromSchemes = selectedCount > 0 && !isCustomSingleAmount;
   const payableAmount = totalCalculatedAmount;
+  // Shown as soon as the total passes what one online payment can take, not
+  // only when Donate is clicked. The payment route refuses it too.
+  const amountLimitMessage =
+    Number(payableAmount) > MAX_ONLINE_DONATION_AMOUNT
+      ? `Online donations are limited to ${formatInr(MAX_ONLINE_DONATION_AMOUNT)}. Please lower the amount or contact MESCO for a larger donation.`
+      : "";
   const otherLineMissingAmount = selectedSchemeEntries.find(
     (entry) => entry.isOther && !(entry.amount > 0),
   );
@@ -1468,8 +1483,8 @@ export default function DonateNow(props = {}) {
         verificationProof: "",
         requiresPanLast4: Boolean(data.requiresPanLast4),
         masked: data.masked || null,
-        matchedSubmissionId: String(data.matchedSubmissionId || ""),
-        lastDonation: data.lastDonation || null,
+        lookupSeq: (lookupSeqRef.current += 1),
+        lastDonation: null,
       });
 
       setFieldValues((previous) => {
@@ -1483,17 +1498,6 @@ export default function DonateNow(props = {}) {
         return next;
       });
       setVerificationValues(getInitialVerificationState());
-
-      let schemesAfterLookup = selectedSchemesRef.current;
-      let restoredAtLookup = false;
-      if (data?.lastDonation) {
-        const restored = applyRestoredSchemes(data.lastDonation);
-        if (restored) {
-          schemesAfterLookup = restored;
-          restoredAtLookup = true;
-        }
-      }
-      afterLookupRef.current = { schemes: schemesAfterLookup, restored: restoredAtLookup };
 
       if (copy.donorFoundMessage) {
         notification.success({
@@ -1570,7 +1574,7 @@ export default function DonateNow(props = {}) {
       return;
     }
 
-    const lookupId = lookupState.matchedSubmissionId;
+    const lookupId = lookupState.lookupSeq;
     setVerifyingDonor(true);
     setErrors((previous) => {
       const next = { ...previous };
@@ -1633,7 +1637,7 @@ export default function DonateNow(props = {}) {
       return;
     }
 
-    const lookupId = lookupState.matchedSubmissionId;
+    const lookupId = lookupState.lookupSeq;
     setVerifyingDonor(true);
     try {
       const { response, data } = await verificationRequest({
@@ -1650,17 +1654,18 @@ export default function DonateNow(props = {}) {
         return;
       }
 
+      const reverifying = lookupState.reverify;
       setLookupState((previous) => ({
         ...previous,
         loading: false,
         found: true,
         verified: true,
-        matchedSubmissionId:
-          String(data?.matchedSubmissionId || "") || previous.matchedSubmissionId,
+        reverify: false,
         verificationProof: String(data?.verificationProof || ""),
+        lastDonation: data?.lastDonation || null,
       }));
 
-      setFieldValues((previous) => {
+      if (!reverifying) setFieldValues((previous) => {
         const next = { ...previous };
         lookupAutofillFields.forEach((fieldKey) => {
           if (!DONATE_NOW_BASE_FIELDS.some((field) => field.key === fieldKey))
@@ -1671,15 +1676,10 @@ export default function DonateNow(props = {}) {
         return next;
       });
 
-      const lastDonationData = data?.lastDonation || lookupState?.lastDonation;
-      // The verified answer can be fuller than the masked one. It replaces
-      // the lookup's schemes only if the donor hasn't changed them since;
-      // a selection the donor made is kept and the schemes are offered.
-      const unchangedSinceLookup =
-        afterLookupRef.current.restored &&
-        selectedSchemesRef.current === afterLookupRef.current.schemes;
-      if (lastDonationData) {
-        applyRestoredSchemes(lastDonationData, { force: unchangedSinceLookup });
+      // The previous schemes fill an untouched selection; a selection the
+      // donor has made is kept and the previous schemes are offered instead.
+      if (data?.lastDonation && !reverifying) {
+        applyRestoredSchemes(data.lastDonation);
       }
 
       setErrors((previous) => {
@@ -1805,14 +1805,11 @@ export default function DonateNow(props = {}) {
       else nextErrors.purpose = message;
     }
 
-    // The payment route refuses more than this in one online payment.
-    if (Number(payableAmount) > MAX_ONLINE_DONATION_AMOUNT) {
-      const limitText = formatInr(MAX_ONLINE_DONATION_AMOUNT);
-      if (isAmountFromSchemes) {
-        nextErrors.purpose = `Online donations are limited to ${limitText}. Please lower the quantities or contact MESCO.`;
-      } else {
-        nextErrors.amount = `Online donations are limited to ${limitText}. Please contact MESCO for a larger donation.`;
-      }
+    // The payment route refuses more than this in one online payment. Same
+    // words as the note shown while typing, which hides once this shows.
+    if (amountLimitMessage) {
+      if (isAmountFromSchemes) nextErrors.purpose = amountLimitMessage;
+      else nextErrors.amount = amountLimitMessage;
     }
 
     if (canUseDonationFields) {
@@ -1949,7 +1946,7 @@ export default function DonateNow(props = {}) {
         query: lookupRaw,
         method: lookupRaw ? lookupMethod : "none",
         matched: lookupState.found,
-        matchedSubmissionId: lookupState.matchedSubmissionId || "",
+        lookupToken: lookupState.verificationToken || "",
         verificationProof: lookupState.verificationProof || "",
       },
       purposeRuleSnapshot: {
@@ -1977,6 +1974,20 @@ export default function DonateNow(props = {}) {
             data?.error || copy.errorMessage || "Failed to initiate payment",
           placement: "bottomRight",
         });
+        if (data?.code === "VERIFICATION_EXPIRED") {
+          // Back to the code step; the edited details stay in the form.
+          setLookupState((previous) => ({
+            ...previous,
+            verified: false,
+            verificationProof: "",
+            reverify: true,
+          }));
+          setVerificationValues(getInitialVerificationState());
+        } else if (data?.code === "LOOKUP_EXPIRED") {
+          lastLookedUpRef.current = "";
+          setLookupState(getInitialLookupState());
+          setVerificationValues(getInitialVerificationState());
+        }
         setSubmitting(false);
         return;
       }
@@ -2063,11 +2074,12 @@ export default function DonateNow(props = {}) {
       return (
         <Col key={key} {...colProps}>
           <FieldWrap>
-            <FieldLabel>
+            <FieldLabel htmlFor={fieldDomId(key)}>
               {fieldLabel}
               {required ? <span className="req">*</span> : null}
             </FieldLabel>
             <FieldSelect
+              {...fieldA11y(key, error)}
               size="large"
               value={purposeValue}
               onChange={(nextPurposeId) => selectPurpose(nextPurposeId)}
@@ -2081,7 +2093,7 @@ export default function DonateNow(props = {}) {
                 }))}
               disabled={disabled}
             />
-            {error ? <FieldError>{error}</FieldError> : null}
+            {error ? <FieldError id={fieldErrorId(key)}>{error}</FieldError> : null}
           </FieldWrap>
         </Col>
       );
@@ -2120,11 +2132,12 @@ export default function DonateNow(props = {}) {
       return (
         <Col key={key} {...colProps}>
           <FieldWrap>
-            <FieldLabel>
+            <FieldLabel htmlFor={fieldDomId(key)}>
               {fieldLabel}
               {required ? <span className="req">*</span> : null}
             </FieldLabel>
             <FieldSelect
+              {...fieldA11y(key, error)}
               size="large"
               value={selectValue}
               onChange={(nextValue) => handleFieldValue(key, nextValue ?? "")}
@@ -2151,7 +2164,7 @@ export default function DonateNow(props = {}) {
                 </span>
               </CategoryRestrictionNotice>
             ) : null}
-            {error ? <FieldError>{error}</FieldError> : null}
+            {error ? <FieldError id={fieldErrorId(key)}>{error}</FieldError> : null}
           </FieldWrap>
         </Col>
       );
@@ -2161,17 +2174,18 @@ export default function DonateNow(props = {}) {
       return (
         <Col key={key} {...(colPropsOverride || FORM_TEXTAREA_COL_PROPS)}>
           <FieldWrap>
-            <FieldLabel>
+            <FieldLabel htmlFor={fieldDomId(key)}>
               {fieldLabel}
               {required ? <span className="req">*</span> : null}
             </FieldLabel>
             <AddressTextArea
+              {...fieldA11y(key, error)}
               value={value}
               placeholder={placeholder}
               disabled={disabled}
               onChange={(event) => handleFieldValue(key, event.target.value)}
             />
-            {error ? <FieldError>{error}</FieldError> : null}
+            {error ? <FieldError id={fieldErrorId(key)}>{error}</FieldError> : null}
           </FieldWrap>
         </Col>
       );
@@ -2180,11 +2194,12 @@ export default function DonateNow(props = {}) {
     return (
       <Col key={key} {...colProps}>
         <FieldWrap>
-          <FieldLabel>
+          <FieldLabel htmlFor={fieldDomId(key)}>
             {fieldLabel}
             {required ? <span className="req">*</span> : null}
           </FieldLabel>
           <FieldInput
+            {...fieldA11y(key, error)}
             type={
               key === "amount" || key === "studentsCount" ? "number" : "text"
             }
@@ -2237,7 +2252,7 @@ export default function DonateNow(props = {}) {
           {key === "amount" && isAmountFromSchemes ? (
             <FieldHint>Worked out from the schemes you selected.</FieldHint>
           ) : null}
-          {error ? <FieldError>{error}</FieldError> : null}
+          {error ? <FieldError id={fieldErrorId(key)}>{error}</FieldError> : null}
         </FieldWrap>
       </Col>
     );
@@ -2520,10 +2535,16 @@ export default function DonateNow(props = {}) {
                             />
                           </CardIconWrap>
                         ) : (
-                          <CardDot
+                          <CardIconWrap
                             $active={isSelected}
                             $pkgActiveColor={cardActiveBg}
-                          />
+                            aria-hidden="true"
+                          >
+                            {(() => {
+                              const SchemeIcon = getSchemeIcon(purpose);
+                              return <SchemeIcon className="scheme-icon" />;
+                            })()}
+                          </CardIconWrap>
                         )}
                         <h4>{purpose.cardTitle || purpose.name}</h4>
                         <div className="amount">
@@ -2604,7 +2625,13 @@ export default function DonateNow(props = {}) {
                           }
                         }}
                       >
-                        <CardDot $active={isSelected} $pkgActiveColor={cardActiveBg} />
+                        <CardIconWrap
+                          $active={isSelected}
+                          $pkgActiveColor={cardActiveBg}
+                          aria-hidden="true"
+                        >
+                          <OtherAmountIcon className="scheme-icon" />
+                        </CardIconWrap>
                         <h4>{OTHER_AMOUNT_LABEL}</h4>
                         <div className="amount">Any amount</div>
                         <p>Give an amount of your choice{typeText ? ` as ${donationCategory}` : ""}.</p>
@@ -2630,6 +2657,11 @@ export default function DonateNow(props = {}) {
                     );
                   })() : null}
                 </PurposeGrid>
+                {!errors.purpose && !errors.amount && amountLimitMessage ? (
+                  <FieldError style={{ textAlign: "center", marginTop: 8 }}>
+                    {amountLimitMessage}
+                  </FieldError>
+                ) : null}
                 {errors.purpose ? (
                   <FieldError style={{ textAlign: "center", marginTop: 8 }}>
                     {errors.purpose}
@@ -2664,7 +2696,7 @@ export default function DonateNow(props = {}) {
                       Email:{" "}
                       <strong>{lookupState?.masked?.email || "-"}</strong>
                     </div>
-                    {lookupState?.lastDonation?.amount ? (
+                    {lookupState.verified && lookupState.lastDonation?.amount ? (
                       <div className="lookup-line">
                         Last donation:{" "}
                         <strong>
@@ -2694,11 +2726,12 @@ export default function DonateNow(props = {}) {
                 <Row gutter={[20, 10]}>
                   <Col {...FORM_GRID_COL_PROPS}>
                     <FieldWrap>
-                      <FieldLabel>
+                      <FieldLabel htmlFor={fieldDomId("donorType")}>
                         Donor Type
                         <span className="req">*</span>
                       </FieldLabel>
                       <FieldSelect
+                        {...fieldA11y("donorType", errors.donorType)}
                         size="large"
                         value={donorType || undefined}
                         onChange={handleDonorTypeChange}
@@ -2707,7 +2740,7 @@ export default function DonateNow(props = {}) {
                         options={DONOR_TYPE_OPTIONS}
                       />
                       {errors.donorType ? (
-                        <FieldError>{errors.donorType}</FieldError>
+                        <FieldError id={fieldErrorId("donorType")}>{errors.donorType}</FieldError>
                       ) : null}
                       {historyLink?.enabled ? (
                         <HistoryLink href={historyLink.href}>
@@ -2734,23 +2767,37 @@ export default function DonateNow(props = {}) {
                   {isExistingDonor && lookupState.found && !lookupState.verified ? (
                     <Col {...FORM_GRID_FULL_COL_PROPS}>
                       <VerificationPanel>
-                        <h4>Verify Your Identity to See Your Details</h4>
-                        <p>
-                          For security, your saved details are masked. Enter your
-                          registered email and mobile number and we&apos;ll email
-                          you a {VERIFICATION_CODE_LENGTH}-digit code. Your full
-                          details show once the code is checked.
-                        </p>
+                        {lookupState.reverify ? (
+                          <>
+                            <h4>Verify Again to Keep Your Changes</h4>
+                            <p>
+                              Your verification ran out before you donated. Enter
+                              your registered email and mobile number for a new
+                              {" "}{VERIFICATION_CODE_LENGTH}-digit code. Your edited
+                              details stay as they are.
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <h4>Verify Your Identity to See Your Details</h4>
+                            <p>
+                              For security, your saved details are masked. Enter your
+                              registered email and mobile number and we&apos;ll email
+                              you a {VERIFICATION_CODE_LENGTH}-digit code. Your full
+                              details show once the code is checked.
+                            </p>
+                          </>
+                        )}
                         <Row gutter={[12, 8]}>
                           <Col xs={24} md={12}>
-                            <FieldLabel>
+                            <FieldLabel htmlFor={fieldDomId("verifyEmail")}>
                               Verification Email
                               <span className="req">*</span>
                             </FieldLabel>
                             <FieldInput
+                              {...fieldA11y("verifyEmail", errors.verifyEmail)}
                               type="email"
                               value={verificationValues.email}
-                              aria-label="Verification Email"
                               disabled={verifyingDonor || codeStep}
                               onKeyDown={(event) => onVerifyEnter(event, sendVerificationCode)}
                               placeholder="Enter registered email"
@@ -2762,20 +2809,20 @@ export default function DonateNow(props = {}) {
                               }
                             />
                             {errors.verifyEmail ? (
-                              <FieldError>{errors.verifyEmail}</FieldError>
+                              <FieldError id={fieldErrorId("verifyEmail")}>{errors.verifyEmail}</FieldError>
                             ) : null}
                           </Col>
                           <Col xs={24} md={12}>
-                            <FieldLabel>
+                            <FieldLabel htmlFor={fieldDomId("verifyMobile")}>
                               Verification Mobile
                               <span className="req">*</span>
                             </FieldLabel>
                             <FieldInput
+                              {...fieldA11y("verifyMobile", errors.verifyMobile)}
                               type="text"
                               inputMode="numeric"
                               maxLength={10}
                               value={verificationValues.mobile}
-                              aria-label="Verification Mobile"
                               disabled={verifyingDonor || codeStep}
                               onKeyDown={(event) => onVerifyEnter(event, sendVerificationCode)}
                               placeholder="Enter registered mobile"
@@ -2787,23 +2834,23 @@ export default function DonateNow(props = {}) {
                               }
                             />
                             {errors.verifyMobile ? (
-                              <FieldError>{errors.verifyMobile}</FieldError>
+                              <FieldError id={fieldErrorId("verifyMobile")}>{errors.verifyMobile}</FieldError>
                             ) : null}
                           </Col>
                           {codeStep ? (
                             <Col xs={24} md={12}>
-                              <FieldLabel>
+                              <FieldLabel htmlFor={fieldDomId("verifyCode")}>
                                 Verification Code
                                 <span className="req">*</span>
                               </FieldLabel>
                               <FieldInput
+                                {...fieldA11y("verifyCode", errors.verifyCode)}
                                 ref={codeInputRef}
                                 type="text"
                                 inputMode="numeric"
                                 autoComplete="one-time-code"
                                 maxLength={VERIFICATION_CODE_LENGTH}
                                 value={verificationValues.code}
-                                aria-label="Verification Code"
                                 placeholder={`Enter the ${VERIFICATION_CODE_LENGTH}-digit code`}
                                 disabled={verifyingDonor}
                                 onKeyDown={(event) => onVerifyEnter(event, verifyExistingDonor)}
@@ -2818,7 +2865,7 @@ export default function DonateNow(props = {}) {
                                 }
                               />
                               {errors.verifyCode ? (
-                                <FieldError>{errors.verifyCode}</FieldError>
+                                <FieldError id={fieldErrorId("verifyCode")}>{errors.verifyCode}</FieldError>
                               ) : null}
                             </Col>
                           ) : null}
@@ -2889,7 +2936,7 @@ export default function DonateNow(props = {}) {
                         return (
                           <Col key={extraField.key} {...FORM_GRID_COL_PROPS}>
                             <FieldWrap>
-                              <FieldLabel>
+                              <FieldLabel htmlFor={fieldDomId(errorKey)}>
                                 {extraField.label}
                                 {extraField.required ? (
                                   <span className="req">*</span>
@@ -2897,6 +2944,7 @@ export default function DonateNow(props = {}) {
                               </FieldLabel>
                               {isSelect ? (
                                 <FieldSelect
+                                  {...fieldA11y(errorKey, error)}
                                   size="large"
                                   value={currentValue || undefined}
                                   onChange={(nextValue) =>
@@ -2917,6 +2965,7 @@ export default function DonateNow(props = {}) {
                                 />
                               ) : extraField.type === "textarea" ? (
                                 <FieldTextArea
+                                  {...fieldA11y(errorKey, error)}
                                   value={currentValue}
                                   onChange={(event) =>
                                     handleAdditionalValue(
@@ -2929,6 +2978,7 @@ export default function DonateNow(props = {}) {
                                 />
                               ) : (
                                 <FieldInput
+                                  {...fieldA11y(errorKey, error)}
                                   type={
                                     extraField.type === "number"
                                       ? "number"
@@ -2945,7 +2995,7 @@ export default function DonateNow(props = {}) {
                                   disabled={extraField.disabled}
                                 />
                               )}
-                              {error ? <FieldError>{error}</FieldError> : null}
+                              {error ? <FieldError id={fieldErrorId(errorKey)}>{error}</FieldError> : null}
                             </FieldWrap>
                           </Col>
                         );
@@ -2970,6 +3020,9 @@ export default function DonateNow(props = {}) {
                         Total <strong>{formatInr(payableAmount) || "-"}</strong>
                       </span>
                     </div>
+                    {amountLimitMessage ? (
+                      <SummaryLimitNote>{amountLimitMessage}</SummaryLimitNote>
+                    ) : null}
                   </DesktopDonationSummary>
                 ) : null}
 
@@ -2990,11 +3043,9 @@ export default function DonateNow(props = {}) {
                       background: donateButtonBg,
                       color: donateButtonText,
                     }}
-                    disabled={
-                      submitting ||
-                      !isDonorTypeSelected ||
-                      (isExistingDonor && !lookupState.found)
-                    }
+                    // Clickable before a donor type is chosen, as on mobile:
+                    // the click says what's missing instead of a grey button.
+                    disabled={submitting}
                     onClick={handleSubmit}
                   >
                     {submitting
@@ -3149,6 +3200,9 @@ export default function DonateNow(props = {}) {
                         {formatInr(payableAmount)}
                       </span>
                     </div>
+                    {amountLimitMessage ? (
+                      <SummaryLimitNote>{amountLimitMessage}</SummaryLimitNote>
+                    ) : null}
                   </DrawerSummarySection>
 
                   <DrawerFooterAction>
@@ -3495,6 +3549,15 @@ const FieldError = styled.div.attrs({
   font-size: 12px;
 `;
 
+// The over-the-limit note in the desktop summary and the mobile drawer. The
+// one under the scheme cards is the announced alert, so this one isn't.
+const SummaryLimitNote = styled.p`
+  margin: 8px 0 0;
+  color: #c0322a;
+  font-size: 12px;
+  line-height: 1.45;
+`;
+
 // `&&` doubles the class so it beats the global `.fable-section a` reset.
 const HistoryLink = styled.a`
   && {
@@ -3834,31 +3897,6 @@ const PurposeCard = styled.div`
   }
 `;
 
-const CardDot = styled.span`
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  background: ${(props) =>
-    props.$active
-      ? (props.$pkgActiveColor
-        ? `linear-gradient(135deg, ${props.$pkgActiveColor} 0%, #7b1c1c 100%)`
-        : "linear-gradient(135deg, #a92d26 0%, #7b1c1c 100%)")
-      : "#8b1a1a"};
-  display: inline-block;
-  position: relative;
-  &:after {
-    content: "";
-    width: 16px;
-    height: 16px;
-    border-radius: 999px;
-    background-image: linear-gradient(120deg, #ffffff 0%, #ffe8e7 100%);
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-`;
-
 const CardIconWrap = styled.span`
   width: 36px;
   height: 36px;
@@ -3873,6 +3911,11 @@ const CardIconWrap = styled.span`
   align-items: center;
   justify-content: center;
   overflow: hidden;
+
+  .scheme-icon {
+    color: #ffffff;
+    font-size: 18px;
+  }
 `;
 
 const CardIcon = styled.img`
@@ -4685,6 +4728,14 @@ const DonatePageMobileOverrides = createGlobalStyle`
         z-index: 10003 !important;
       }
 
+      /* 3c'. Notifications popup - above the bar and over the chat and
+         scroll-to-top buttons, so Not Now, Enable Alerts and its close
+         button can all be tapped */
+      .mesco-push-root {
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+        z-index: 10003 !important;
+      }
+
       /* 3c. Notices (e.g. previous schemes not added) - above the bar
          rather than behind it */
       .ant-notification {
@@ -4723,7 +4774,8 @@ const DonatePageMobileOverrides = createGlobalStyle`
     /* When bottom cart drawer is open, hide floating launcher & scroll-to-top so they don't obstruct drawer sheet */
     body.has-mobile-cart-drawer-open [data-chatbot-launcher],
     body.has-mobile-cart-drawer-open .scroll-to-top-btn,
-    body.has-mobile-cart-drawer-open .mesco-cookie-banner {
+    body.has-mobile-cart-drawer-open .mesco-cookie-banner,
+    body.has-mobile-cart-drawer-open .mesco-push-root {
       opacity: 0 !important;
       pointer-events: none !important;
       visibility: hidden !important;

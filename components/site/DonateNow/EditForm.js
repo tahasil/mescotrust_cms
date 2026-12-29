@@ -99,20 +99,6 @@ function withTrustedPrice(purpose = {}) {
   };
 }
 
-function getPurposeSelectOptions(values = []) {
-  const seen = new Map();
-  return values.map((purpose, index) => {
-    const baseId = resolvePurposeId(purpose, index);
-    const count = (seen.get(baseId) || 0) + 1;
-    seen.set(baseId, count);
-    const value = count === 1 ? baseId : `${baseId}-${count}`;
-    return {
-      label: toTrimmedString(purpose?.name) || value,
-      value,
-    };
-  });
-}
-
 function normalizeFieldConfigForForm(fieldConfigMap, orderedFields = []) {
   const baseByKey = new Map(
     DONATE_NOW_BASE_FIELDS.map((baseField) => [baseField.key, baseField]),
@@ -313,7 +299,6 @@ function DonateNowEditForm(
         donateNowHistoryLink: normalized.historyLink,
         donateNowDonationTypeSelector: normalized.donationTypeSelector,
         donateNowPurposes: normalized.purposes.map(withTrustedPrice),
-        donateNowDefaultPurposeId: normalized.defaultPurposeId,
       });
 
       if (theme) {
@@ -515,7 +500,6 @@ function DonateNowEditForm(
             defaultValue: values?.donateNowDonationTypeSelector?.defaultValue,
           }),
           donateNowPurposes: purposes,
-          donateNowDefaultPurposeId: toTrimmedString(values?.donateNowDefaultPurposeId),
           donateNowPurposeOptions: purposes.map((purpose) => purpose.name).join(", "),
           donateNowPackages: purposes.map((purpose) => ({
             amount:
@@ -996,27 +980,6 @@ function DonateNowEditForm(
                   message="Scheme prices are fixed in the system"
                   description="The price shown for each scheme is the amount donors are charged, so it can't be changed here, and new schemes can't be added yet. You can still edit the name, icon, description, order and whether a scheme is shown. Editable prices come with the new Donate Now design."
                 />
-                <Form.Item
-                  shouldUpdate={(prev, next) =>
-                    prev.donateNowPurposes !== next.donateNowPurposes ||
-                    prev.donateNowDefaultPurposeId !== next.donateNowDefaultPurposeId
-                  }
-                  noStyle
-                >
-                  {() => {
-                    const values = form.getFieldValue("donateNowPurposes") || [];
-                    return (
-                      <Form.Item name="donateNowDefaultPurposeId" label="Default Selected Purpose">
-                        <Select
-                          allowClear
-                          placeholder="Select default purpose"
-                          options={getPurposeSelectOptions(values)}
-                        />
-                      </Form.Item>
-                    );
-                  }}
-                </Form.Item>
-
                 <Form.List name="donateNowPurposes">
                   {(fields, { add, remove, move }) => (
                     <SortableFormList

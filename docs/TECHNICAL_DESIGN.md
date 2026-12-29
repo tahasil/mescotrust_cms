@@ -615,12 +615,14 @@ Utility file: `lib/ccavenue.js` â€” exports `encrypt(data, workingKey)` and
 ### 4.5 Auto-fill Donor Lookup
 
 `GET /api/payment/donor-lookup?q=<email_or_mobile>`
-- Finds the latest donation matching the email or mobile and returns the donor's details **masked**, plus a 10-minute `verificationToken`
+- Finds the latest donation matching the email or mobile and returns the donor's details **masked**, plus a `verificationToken`
+- Nothing about past donations (amount, purpose, schemes, status) and no record IDs: `verificationToken` is an encrypted reference to the matched donation (`lib/donations/donorLookupRef.js`, AES-256-GCM), good for 10 minutes for the email code and 2 hours for payment. Payment initiate reads the linked donation from it (`lookup.lookupToken`), never from an ID the browser sends
+- 15 lookups per address in 10 minutes (in memory, per server process; the address comes from `lib/clientIp.js`, so a made-up `X-Forwarded-For` doesn't reset it)
 - Used by the "Email / Mobile No." field at top of form; the donor can donate with the masked details on file
 
 `POST /api/payment/donor-lookup` returns the full details, in two steps:
 1. `{ token, email, mobile }`: both must match the donor's record, then a 6-digit code is emailed. Answer: `{ verified: false, codeSent: true, challengeId, sentTo, message, resendAfterSeconds, verificationToken }`, no details.
-2. The same plus `{ challengeId, code }`: `{ verified: true, donor, lastDonation, verificationProof }`. Payment initiate needs the proof to accept edited details.
+2. The same plus `{ challengeId, code }`: `{ verified: true, donor, lastDonation, verificationProof }`. The last donation is only sent here, after the code; the page then fills an empty selection with it or offers "Repeat last donation". Payment initiate needs the proof (encrypted like the reference, good for 30 minutes) to accept edited details; an expired one is refused with `code: "VERIFICATION_EXPIRED"` and the page asks the donor to verify again, keeping their edits. Step 1 accepts the reference for 2 hours so that re-check works; step 2 needs the one refreshed when the code was sent.
 
 Codes are shared with donation history (`lib/donations/emailCodes.js`): 10-minute expiry, 5 attempts, 60 seconds between sends, 5 an hour per email. A code only works for the page it was sent for (`purpose`).
 

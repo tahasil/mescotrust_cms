@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import crypto from "crypto";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import DonateNowSubmission from "@/models/DonateNowSubmission";
 import ThemeConfig from "@/models/ThemeConfig";
 import { encrypt } from "@/lib/ccavenue";
 import * as razorpay from "@/lib/razorpay";
-import { isValidPan, isValidPincode } from "@/lib/formValidation";
+import { isValidCity, isValidIndianMobile, isValidPan, isValidPincode } from "@/lib/formValidation";
+import { PAYMENT_TTL_MS, readLookupRef, readVerificationProof } from "@/lib/donations/donorLookupRef";
 import DonorProfile from "@/models/DonorProfile";
 import { mobileStillValid, overlayProfile } from "@/lib/donations/donorProfile";
 import {
@@ -62,28 +62,10 @@ function sanitizePurposeRuleSnapshot(snapshot) {
   return { ...rest, purpose: purposeWithoutId };
 }
 
-function verifyDonorProof(token) {
-  const [payloadEncoded, signature, ...extra] = String(token || "").split(".");
-  if (!payloadEncoded || !signature || extra.length) return null;
-  const expected = crypto
-    .createHmac("sha256", process.env.NEXTAUTH_SECRET || "donor_lookup_secret")
-    .update(payloadEncoded)
-    .digest("base64url");
-  if (
-    expected.length !== signature.length ||
-    !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
-  ) {
-    return null;
-  }
-  try {
-    const payload = JSON.parse(Buffer.from(payloadEncoded, "base64url").toString("utf8"));
-    if (!payload?.verified || !payload?.sid || Date.now() > Number(payload?.exp || 0)) {
-      return null;
-    }
-    return payload;
-  } catch {
-    return null;
-  }
+// City is optional; when given it can't contain digits.
+function donorCityError(value) {
+  const city = toSafeString(value);
+  return city && !isValidCity(city) ? "Please enter a city name without numbers" : "";
 }
 
 export async function POST(req) {
@@ -174,7 +156,11 @@ export async function POST(req) {
               ? body.lookup.method
               : "none",
             matched: Boolean(body.lookup.matched),
-            matchedSubmissionId: toSafeString(body.lookup.matchedSubmissionId),
+            // Read from the lookup's encrypted reference: the browser never
+            // gets the donation's ID, so it can't send one.
+            matchedSubmissionId: readLookupRef(toSafeString(body.lookup.lookupToken, 2000), {
+              maxAgeMs: PAYMENT_TTL_MS,
+            }),
           }
         : {
             query: "",
@@ -192,7 +178,10 @@ export async function POST(req) {
       const linkedId = lookupMeta.matchedSubmissionId;
       if (!mongoose.Types.ObjectId.isValid(linkedId)) {
         return NextResponse.json(
-          { error: "Valid existing donor reference is required" },
+          {
+            error: "Your returning donor check has expired. Please enter your email or mobile number again.",
+            code: "LOOKUP_EXPIRED",
+          },
           { status: 400 },
         );
       }
@@ -222,12 +211,22 @@ export async function POST(req) {
         );
       }
 
-      const donorProof = verifyDonorProof(body?.lookup?.verificationProof);
-      const isVerified = Boolean(
-        donorProof &&
-        donorProof.sid === linkedId &&
-        donorProof.verified,
-      );
+      // A donor who verified with the emailed code sends the proof, and their
+      // edited details are used. A proof that has run out is refused rather
+      // than quietly paying with the saved details instead of their edits.
+      const sentProof = toSafeString(body?.lookup?.verificationProof, 2000);
+      const donorProof = sentProof ? readVerificationProof(sentProof) : null;
+      if (sentProof && donorProof?.sid !== linkedId) {
+        return NextResponse.json(
+          {
+            error:
+              "Your verification has expired. Please verify again with an emailed code, or donate with the details we have on file.",
+            code: "VERIFICATION_EXPIRED",
+          },
+          { status: 401 },
+        );
+      }
+      const isVerified = Boolean(donorProof);
 
       if (isVerified) {
         const normEmail = toSafeString(donor?.email, 254).toLowerCase();
@@ -246,9 +245,24 @@ export async function POST(req) {
             { status: 400 },
           );
         }
-        if (normMobile.length < 10 || normMobile.length > 15) {
+        // Ten digits is an Indian number; overseas numbers from My details
+        // keep their country code.
+        if (
+          normMobile.length < 10 ||
+          normMobile.length > 15 ||
+          (normMobile.length === 10 && !isValidIndianMobile(normMobile))
+        ) {
           return NextResponse.json(
             { error: "A valid mobile number is required" },
+            { status: 400 },
+          );
+        }
+        const cityError = donorCityError(donor?.city);
+        if (cityError) return NextResponse.json({ error: cityError }, { status: 400 });
+        const typedPincode = toDigits(donor?.pincode);
+        if (typedPincode && !isValidPincode(typedPincode)) {
+          return NextResponse.json(
+            { error: "A valid 6-digit pincode is required" },
             { status: 400 },
           );
         }
@@ -308,12 +322,14 @@ export async function POST(req) {
           { status: 400 },
         );
       }
-      if (normMobile.length !== 10) {
+      if (!isValidIndianMobile(normMobile)) {
         return NextResponse.json(
-          { error: "A valid 10-digit mobile number is required" },
+          { error: "A valid 10-digit mobile number starting with 6, 7, 8 or 9 is required" },
           { status: 400 },
         );
       }
+      const cityError = donorCityError(donor?.city);
+      if (cityError) return NextResponse.json({ error: cityError }, { status: 400 });
 
       // Enforced server-side too: the client checks are bypassable, and a PAN
       // drives 80G tax exemption, so a malformed one must never be stored.

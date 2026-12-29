@@ -5,7 +5,13 @@ import DonorProfile from "@/models/DonorProfile";
 import { mobileStillValid, overlayProfile } from "@/lib/donations/donorProfile";
 import { maskMobile } from "@/lib/donateNowConfig";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
-import { signToken, verifySignedToken } from "@/lib/donations/signedToken";
+import {
+  PAYMENT_TTL_MS,
+  VERIFY_TTL_MS,
+  createLookupRef,
+  createVerificationProof,
+  readLookupRef,
+} from "@/lib/donations/donorLookupRef";
 import { isEmailConfigured } from "@/lib/email";
 import { CODE_PURPOSES, consumeEmailCode, issueEmailCode } from "@/lib/donations/emailCodes";
 import { emailDonorCode } from "@/lib/donations/donorHistoryServer";
@@ -30,8 +36,12 @@ const SAFE_REUSABLE_FIELDS = [
   "pincode",
 ];
 
-const VERIFICATION_TTL_MS = 10 * 60 * 1000;
-const checkLookupRateLimit = createRateLimiter({ windowMs: 60_000, max: 20 });
+// The lookup tells whoever asks whether an email or mobile has donated, so
+// each address gets 15 lookups in 10 minutes (per server process). The page
+// only looks up a complete email or 10+ digit number, so a donor fixing a
+// typo stays well inside it.
+const LOOKUP_LIMIT = Object.freeze({ windowMs: 10 * 60_000, max: 15 });
+const checkLookupRateLimit = createRateLimiter(LOOKUP_LIMIT);
 const checkVerifyRateLimit = createRateLimiter({ windowMs: 60_000, max: 12 });
 
 function toTrimmedString(value) {
@@ -137,32 +147,15 @@ function maskByField(fieldKey, value) {
   return maskTail(normalized, 4);
 }
 
-function getVerificationSecret() {
-  return process.env.NEXTAUTH_SECRET || "donor_lookup_secret";
-}
-
-// Token format is shared with verifyDonorProof in /api/payment/initiate, which
-// still checks these tokens with the same key, so keep the two in step.
-function createVerificationToken(payload) {
-  return signToken(payload, getVerificationSecret());
-}
-
-function verifyVerificationToken(token) {
-  const payload = verifySignedToken(token, getVerificationSecret());
-  if (!payload?.sid || !payload?.exp || Date.now() > Number(payload.exp)) {
-    return null;
-  }
-  return payload;
-}
-
 function logLookupDebug(stage, payload = {}) {
   if (process.env.NODE_ENV === "production") return;
   console.info("[donor-lookup]", stage, payload);
 }
 
 /**
- * Auto-fill lookup with masked donor data only.
- * Full donor details are returned only after verification (POST).
+ * Auto-fill lookup with masked donor data only: nothing about past donations
+ * and no record IDs (the reference is encrypted, see donorLookupRef). Full
+ * details and the last donation come only after the email code (POST).
  */
 export async function GET(req) {
   try {
@@ -270,10 +263,6 @@ export async function GET(req) {
       donorMasked[fieldKey] = maskByField(fieldKey, shownDonor?.[fieldKey] || "");
     });
 
-    const verificationToken = createVerificationToken({
-      sid: String(donation?._id || ""),
-      exp: Date.now() + VERIFICATION_TTL_MS,
-    });
     const hasPan = toTrimmedString(donation?.donor?.pan).length >= 4;
 
     return NextResponse.json({
@@ -281,19 +270,10 @@ export async function GET(req) {
       donorMasked,
       requiresVerification: true,
       requiresPanLast4: hasPan,
-      verificationToken,
-      matchedStatus: toTrimmedString(donation?.status || ""),
+      verificationToken: createLookupRef(donation?._id),
       masked: {
         email: maskEmailStrict(donation?.donor?.email || ""),
         mobile: maskMobile(shownDonor?.mobile || ""),
-      },
-      matchedSubmissionId: String(donation?._id || ""),
-      lastDonation: {
-        amount: donation?.amount || 0,
-        purpose: toTrimmedString(donation?.purpose),
-        schemes: Array.isArray(donation?.schemes) ? donation.schemes : [],
-        studentsCount: toTrimmedString(donation?.studentsCount),
-        createdAt: donation?.createdAt || null,
       },
     });
   } catch (err) {
@@ -328,8 +308,11 @@ export async function POST(req) {
     const challengeId = toTrimmedString(body?.challengeId);
     const include = getReusableFieldKeys(body?.include);
 
-    const tokenPayload = verifyVerificationToken(token);
-    if (!tokenPayload?.sid) {
+    // Asking for a code works as long as payment would (a donor whose 30-minute
+    // proof ran out can verify again); checking the code needs the reference
+    // refreshed when the code was sent.
+    const sid = readLookupRef(token, { maxAgeMs: challengeId ? VERIFY_TTL_MS : PAYMENT_TTL_MS });
+    if (!sid) {
       return NextResponse.json(
         { verified: false, error: "Verification expired. Please lookup again." },
         { status: 401 },
@@ -351,7 +334,7 @@ export async function POST(req) {
     }
 
     await connectDB();
-    const donation = await DonateNowSubmission.findById(tokenPayload.sid).lean();
+    const donation = await DonateNowSubmission.findById(sid).lean();
     if (!donation) {
       return NextResponse.json(
         { verified: false, error: "Donor record not found." },
@@ -369,7 +352,7 @@ export async function POST(req) {
 
     if (!emailMatch || !mobileMatch) {
       logLookupDebug("verify-failed", {
-        sid: tokenPayload.sid,
+        sid: sid,
         emailMatch,
         mobileMatch,
       });
@@ -408,14 +391,7 @@ export async function POST(req) {
           verified: false,
           codeSent: status === 200,
           // A fresh token, so the lookup doesn't expire before the code does.
-          ...(status === 200
-            ? {
-                verificationToken: createVerificationToken({
-                  sid: tokenPayload.sid,
-                  exp: Date.now() + VERIFICATION_TTL_MS,
-                }),
-              }
-            : {}),
+          ...(status === 200 ? { verificationToken: createLookupRef(sid) } : {}),
         },
         { status },
       );
@@ -445,8 +421,7 @@ export async function POST(req) {
     return NextResponse.json({
       verified: true,
       donor,
-      matchedSubmissionId: String(donation?._id || ""),
-      matchedStatus: toTrimmedString(donation?.status || ""),
+      // Past donations only once the emailed code is checked.
       lastDonation: {
         amount: donation?.amount || 0,
         purpose: toTrimmedString(donation?.purpose),
@@ -457,13 +432,11 @@ export async function POST(req) {
         interestMoney: toTrimmedString(donation?.interestMoney),
         createdAt: donation?.createdAt || null,
       },
-      verificationProof: createVerificationToken({
+      verificationProof: createVerificationProof({
         sid: String(donation?._id || ""),
-        verified: true,
         email: donorEmail,
         // The number the donor is known by now (My details over the donation).
         mobile: toDigits(verifiedDonor?.mobile).slice(-10),
-        exp: Date.now() + VERIFICATION_TTL_MS,
       }),
     });
   } catch (err) {
