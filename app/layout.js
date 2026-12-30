@@ -14,6 +14,7 @@ import {
 import { connectDB } from "@/lib/db";
 import Page from "@/models/Page";
 import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
+import { SYSTEM_DEFAULT_DESCRIPTION } from "@/lib/seo";
 import {
   extractFaqSchemaFromLayout,
   serializeFaqJsonLd,
@@ -61,7 +62,7 @@ export async function generateMetadata() {
   const defaultMetaImage = getGlobalMetaImage(theme);
   const faviconUrl = String(theme?.faviconUrl || "").trim();
   const resolvedTitle = defaultMetaTitle || siteName || "MESCO Trust";
-  const resolvedDescription = defaultMetaDescription || "Content management system";
+  const resolvedDescription = defaultMetaDescription || SYSTEM_DEFAULT_DESCRIPTION;
   const titleTemplateBase = siteName || resolvedTitle;
 
   return {

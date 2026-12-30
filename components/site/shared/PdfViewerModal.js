@@ -525,6 +525,29 @@ const ViewerBody = styled.div`
     }
   }
 
+  /* On a phone the buttons go onto a second row. In one row, Download, Print
+     and Fullscreen sat off-screen with nothing to say the bar scrolled. */
+  @media (max-width: 767px) {
+    .sharedPdfViewer__toolbar {
+      overflow-x: hidden;
+    }
+
+    .sharedPdfViewer__toolbarTrack {
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      justify-content: center;
+      min-width: 0;
+      padding: 5px 6px;
+    }
+
+    /* The minus and plus stay. */
+    .sharedPdfViewer__zoomSelectLabel,
+    .sharedPdfViewer__toolbarSpacer,
+    .sharedPdfViewer__separator {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .sharedPdfViewer__spinner {
       animation-duration: 1.8s;

@@ -1042,9 +1042,8 @@ export default function ChatbotWidget() {
       if (!bootstrapLoadedRef.current) {
         loadBootstrap(true);
       }
-      if (!historyLoadedRef.current) {
-        loadConversationHistory();
-      }
+      // The conversation itself loads when the chat is opened: loading it
+      // starts a record on the server, which every page view used to do.
     };
 
     if (typeof window !== "undefined" && "requestIdleCallback" in window) {

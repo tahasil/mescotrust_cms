@@ -51,7 +51,7 @@ async function selectAntOption(page, placeholder, optionText) {
 
 function schemeCard(page, title) {
   return page
-    .locator('[role="button"]')
+    .locator("[data-scheme-card]")
     .filter({ has: page.locator("h4", { hasText: new RegExp(`^${title}$`) }) })
     .first();
 }
@@ -158,7 +158,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
     // Let's locate the Education Adoption Scheme card
     const easCard = page
-      .locator('[role="button"]')
+      .locator("[data-scheme-card]")
       .filter({ has: page.locator("h4", { hasText: "Education Adoption Scheme" }) })
       .first();
     await expect(easCard).toBeVisible();
@@ -203,7 +203,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
     // 8. Select multiple schemes: Click "Sewing Machine Sponsorship" card
     const sewingCard = page
-      .locator('[role="button"]')
+      .locator("[data-scheme-card]")
       .filter({ has: page.locator("h4", { hasText: "Sewing Machine Sponsorship" }) })
       .first();
     await expect(sewingCard).toBeVisible();
@@ -322,22 +322,22 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       expect(answer.matchedStatus).toBeUndefined();
       expect(JSON.stringify(answer)).not.toContain(String(seededDoc._id));
       await expect(page.getByText("Last donation:")).toHaveCount(0);
-      await expect(schemeCard(page, "Education Adoption Scheme")).toHaveAttribute("aria-pressed", "false");
+      await expect(schemeCard(page, "Education Adoption Scheme").locator("[aria-pressed]")).toHaveAttribute("aria-pressed", "false");
       await expect(fieldByLabel(page, "Amount")).toHaveValue("");
 
       // 4. After the code, the previous schemes and quantities come back.
       await verifyWithCode(page, testEmail, testMobile);
       await expect(page.getByText("Last donation:")).toBeVisible();
       const easCard = page
-        .locator('[role="button"]')
+        .locator("[data-scheme-card]")
         .filter({ has: page.locator("h4", { hasText: "Education Adoption Scheme" }) })
         .first();
       const sewingCard = page
-        .locator('[role="button"]')
+        .locator("[data-scheme-card]")
         .filter({ has: page.locator("h4", { hasText: "Sewing Machine Sponsorship" }) })
         .first();
       const rationCard = page
-        .locator('[role="button"]')
+        .locator("[data-scheme-card]")
         .filter({ has: page.locator("h4", { hasText: "Ration Support" }) })
         .first();
 
@@ -353,7 +353,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
       // Verify unselected cards do not have quantity controls
       const educationalAidCard = page
-        .locator('[role="button"]')
+        .locator("[data-scheme-card]")
         .filter({ has: page.locator("h4", { hasText: "Educational Aid" }) })
         .first();
       await expect(educationalAidCard.locator(".qty-controls")).toHaveCount(0);
@@ -413,13 +413,13 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       await verifyWithCode(page, testEmail, testMobile);
 
       const eas = schemeCard(page, "Education Adoption Scheme");
-      await expect(eas).toHaveAttribute("aria-pressed", "false");
-      await expect(schemeCard(page, "Medical AID")).toHaveAttribute("aria-pressed", "true");
+      await expect(eas.locator("[aria-pressed]")).toHaveAttribute("aria-pressed", "false");
+      await expect(schemeCard(page, "Medical AID").locator("[aria-pressed]")).toHaveAttribute("aria-pressed", "true");
 
       const repeat = page.getByRole("button", { name: "Repeat last donation" });
       await expect(page.getByText("Last time you gave to")).toContainText("Education Adoption Scheme");
       await repeat.click();
-      await expect(eas).toHaveAttribute("aria-pressed", "true");
+      await expect(eas.locator("[aria-pressed]")).toHaveAttribute("aria-pressed", "true");
       await expect(fieldByLabel(page, "Amount")).toHaveValue("30000");
       await expect(repeat).toHaveCount(0);
     } finally {
@@ -470,7 +470,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
       const name = fieldByLabel(page, "Full Name");
       await expect(name).toHaveValue(/\*/);
       await expect(page.getByText("Last donation:")).toHaveCount(0);
-      await expect(schemeCard(page, "Sewing Machine Sponsorship")).toHaveAttribute("aria-pressed", "false");
+      await expect(schemeCard(page, "Sewing Machine Sponsorship").locator("[aria-pressed]")).toHaveAttribute("aria-pressed", "false");
 
       await expect(page.getByLabel("Verification Code")).toHaveCount(0);
       await page.getByLabel("Verification Email").fill(email);
@@ -528,7 +528,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     // Non-Zakat shows every scheme; switching keeps the Zakat line.
     await typeButton(page, "Non-Zakat").click();
     await expect(cards).toHaveCount(zakatCards + 1);
-    await expect(sewing).toHaveAttribute("aria-pressed", "false");
+    await expect(sewing.locator("[aria-pressed]")).toHaveAttribute("aria-pressed", "false");
     await hces.click();
     await sewing.click();
     await expect(typeButton(page, "Non-Zakat")).toHaveText("Non-Zakat2");
@@ -549,7 +549,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
     // Back on Zakat: the card shows its Zakat line, HCES stays in the donation.
     await typeButton(page, "Zakat").click();
-    await expect(sewing).toHaveAttribute("aria-pressed", "true");
+    await expect(sewing.locator("[aria-pressed]")).toHaveAttribute("aria-pressed", "true");
     await expect(hces).toHaveCount(0);
     await expect(summary.locator(".item-title")).toHaveCount(3);
   });
@@ -585,7 +585,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
 
     // A second Other Amount under Non-Zakat has its own amount.
     await typeButton(page, "Non-Zakat").click();
-    await expect(other).toHaveAttribute("aria-pressed", "false");
+    await expect(other.locator("[aria-pressed]")).toHaveAttribute("aria-pressed", "false");
     await other.click();
     await expect(page.getByRole("button", { name: /Donate Now/ }).first()).toBeVisible();
     await page.getByRole("button", { name: /Donate Now/ }).first().click();
@@ -605,6 +605,22 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     for (let i = 1; i < 100; i += 1) await plus.click();
     await expect(card.locator(".qty-value")).toHaveText("100");
     await expect(plus).toBeDisabled();
+  });
+
+  test("Keyboard: Enter chooses a scheme, and Enter or Space on + changes only the quantity", async ({ page }) => {
+    await openDonationForm(page);
+    await clearCart(page);
+    const card = schemeCard(page, "Sewing Machine Sponsorship");
+    const choice = card.locator("[aria-pressed]");
+    await choice.focus();
+    await page.keyboard.press("Enter");
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Tab");
+    await expect(card.locator(".qty-plus")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await expect(card.locator(".qty-value")).toHaveText("3");
+    await expect(choice).toHaveAttribute("aria-pressed", "true");
   });
 
   test("Mobile: notices show above the sticky donation bar", async ({ page }) => {
@@ -629,7 +645,7 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     await expect(fieldByLabel(page, "Amount")).toHaveCount(0);
 
     // A real icon on every card, not the old placeholder circle.
-    const cards = page.locator('[role="button"]:has(h4)');
+    const cards = page.locator("[data-scheme-card]");
     const cardCount = await cards.count();
     expect(cardCount).toBeGreaterThanOrEqual(13);
     await expect(cards.locator("span[aria-hidden='true'] .anticon, img")).toHaveCount(cardCount);

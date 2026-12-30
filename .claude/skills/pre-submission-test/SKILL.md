@@ -18,6 +18,10 @@ should happen, a screenshot from the deployed site, and Done / Not built / Not t
 is there" doesn't count as done. In the October round 23 of 64 points were missing requirements,
 not bugs, so tell MESCO up front what isn't built.
 
+Start from the last table, `docs/Client-UAT/Pre-submission check 30-12-2026.csv`, and look at the live
+page again for every row. Keep its screenshots in `playwright-artifacts/` (not in git). When a scripted
+check says no, look at the picture before believing it: on 30 December 7 of 17 were the script's mistake.
+
 ## 2. Stranger check
 
 From the project folder:
@@ -38,11 +42,10 @@ fine as it is (with the reason). Known to be fine:
 - Donate taking Indian mobiles only from new donors ("real details refused" for +971).
 - The ₹ box on Donate under "error not announced": the limit is read out while typing, and the
   Amount field carries it after Donate is pressed.
-- My Donations under "form went through with junk": the page only asks for something to be typed, the
-  server checks it and answers with the message.
-- Name on a blog post's comment form under "junk accepted": the browser stops at the junk email first.
-  With a real email the name is refused.
+- My Donations under "form went through with junk" for "0000000000" and "999999999999" only: an old
+  donation can hold a mobile like that, so any 10 to 15 digits may be looked up.
 - `_id` and image fields sent by the public blog and category APIs.
+- "Previous card" greyed out on the home page: there is no card before the first one.
 - A Google Maps error on Contact Us, because the check stops Google's own POST.
 - On a local copy, 404s under `/uploads/`: the copy doesn't have every image.
 
@@ -52,10 +55,21 @@ copy, or list them as not tested.
 
 ## 3. Blind tester
 
-A session that has read this project knows what we fixed and looks for that. So ask the user to
-start a new Claude session in an empty folder outside the project, and paste the brief from
-`${CLAUDE_SKILL_DIR}/blind-tester-brief.md`. Don't add hints, the fix list or notes about the
-code. Compare its report with step 2.
+A session that has read this project knows what we fixed and looks for that. Run a separate one, in
+the background, while step 2 runs:
+
+```
+${CLAUDE_SKILL_DIR}/blind-tester.sh <site address> <folder outside the project>
+```
+
+It takes about 30 minutes and cost $15 the first time. Its browser can only read, so it's safe on the
+live demo. Don't add hints, the fix list or notes about the code. The first run (30 December) found
+59 points, among them two the stranger check and all our suites had missed: "+" on a scheme card
+removed the scheme with a keyboard, and Apply Now put the cursor in the hidden spam trap.
+
+Read the whole report, check each code point in the code before fixing it (some are wrong), and put
+the content points (wrong names, missing documents, placeholder text) in the message to MESCO. For
+sign-in and emailed codes, which it can't do, the user can paste the brief into a session of their own.
 
 ## 4. Every bug, on every page
 

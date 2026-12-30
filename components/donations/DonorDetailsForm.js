@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PROFILE_LIMITS } from "@/lib/donations/donorProfile";
+import { PROFILE_LIMITS, normalizeProfileInput } from "@/lib/donations/donorProfile";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 const API = "/api/public/donor-history/profile";
 
@@ -59,6 +60,12 @@ export default function DonorDetailsForm({ email, onSignedOut }) {
     };
   }, [onSignedOut]);
 
+  // The same rules the server uses.
+  const checkOnLeave = useCheckOnLeave(
+    (name) => normalizeProfileInput(values || {}).errors[name] || "",
+    showIn(setFieldErrors),
+  );
+
   const save = async (event) => {
     event.preventDefault();
     setState({ busy: true, error: "", saved: "" });
@@ -100,7 +107,7 @@ export default function DonorDetailsForm({ email, onSignedOut }) {
   }
 
   return (
-    <form className="dh-card dd-form" onSubmit={save} noValidate>
+    <form className="dh-card dd-form" onSubmit={save} onBlur={checkOnLeave} noValidate>
       <p className="dd-intro">
         These details fill in your next donation. Receipts you already have keep the details they were issued with.
       </p>
@@ -117,9 +124,14 @@ export default function DonorDetailsForm({ email, onSignedOut }) {
             </label>
             <input
               id={`dd-${field.name}`}
+              name={field.name}
               className="dh-input"
               value={values[field.name] || ""}
-              onChange={(e) => setValues((current) => ({ ...current, [field.name]: e.target.value }))}
+              onChange={(e) => {
+                const { value } = e.target;
+                setValues((current) => ({ ...current, [field.name]: value }));
+                if (fieldErrors[field.name]) setFieldErrors((current) => ({ ...current, [field.name]: "" }));
+              }}
               autoComplete={field.autoComplete}
               inputMode={field.inputMode}
               maxLength={field.maxLength}
@@ -128,7 +140,7 @@ export default function DonorDetailsForm({ email, onSignedOut }) {
               disabled={state.busy}
             />
             {fieldErrors[field.name] ? (
-              <span id={`dd-${field.name}-error`} className="dh-error dd-field-error">
+              <span id={`dd-${field.name}-error`} className="dh-error dd-field-error" role="alert">
                 {fieldErrors[field.name]}
               </span>
             ) : null}

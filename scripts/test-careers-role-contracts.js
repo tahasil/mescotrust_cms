@@ -464,3 +464,13 @@ test("20. Renderer, forms, Careers cards and API all use the shared openings lis
   assert.match(careers, /internship-select-role/);
   assert.match(careers, /\/api\/public\/internship-upload\/openings/);
 });
+
+test("21. Apply Now goes to Full name, never to the hidden spam trap, and a missing CV shows with the other errors", () => {
+  const careers = readFile("components/site/Careers/Careers.js");
+  assert.match(careers, /formEl\.querySelector\("#fullName, input\[name='fullName'\]"\)/);
+  for (const file of ["components/site/CareersUpload/CareersUpload.js", "components/site/InternshipUpload/InternshipUpload.js"]) {
+    const form = readFile(file);
+    assert.match(form, /onFinishFailed=\{checkResume\}/, file);
+    assert.match(form, /help=\{resumeError \|\| undefined\}/, file);
+  }
+});

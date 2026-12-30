@@ -34,6 +34,7 @@ import {
 } from "@/lib/formValidation";
 import FormSelect from "@/components/common/FormSelect";
 import { resolveFormRoles } from "@/lib/careers/openings";
+import { antdCheckOnLeave } from "@/components/common/useCheckOnLeave";
 
 const InternshipSelectDropdownStyles = createGlobalStyle`
   .internship-upload-dropdown.ant-select-dropdown {
@@ -502,6 +503,7 @@ export default function InternshipUpload(props = {}) {
 
   /* -- State -- */
   const [fileList, setFileList] = useState([]);
+  const [resumeError, setResumeError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submittedRef, setSubmittedRef] = useState(null);
 
@@ -616,6 +618,7 @@ export default function InternshipUpload(props = {}) {
     }
 
     setFileList([file]);
+    setResumeError("");
     return false;
   };
 
@@ -623,15 +626,15 @@ export default function InternshipUpload(props = {}) {
     setFileList([]);
   };
 
+  // The CV isn't an antd field, so it's checked here, along with the others.
+  const checkResume = () => {
+    const missing = fileList.length === 0;
+    setResumeError(missing ? "Please attach your resume / CV" : "");
+    return !missing;
+  };
+
   const onFinish = async (values) => {
-    if (fileList.length === 0) {
-      notification.error({
-        message: "Resume Required",
-        description: "Please attach your resume / CV document.",
-        placement: "bottomRight",
-      });
-      return;
-    }
+    if (!checkResume()) return;
 
     const isOther = values.roleTitle === "Other";
     const customRole = normalizeText(values.customRole);
@@ -800,8 +803,11 @@ export default function InternshipUpload(props = {}) {
                     >
                       <Form
                         form={form}
+                        {...antdCheckOnLeave(form)}
                         layout="vertical"
                         onFinish={onFinish}
+                        onFinishFailed={checkResume}
+                        scrollToFirstError={{ behavior: "smooth", block: "center" }}
                         initialValues={{
                           workMode: "Office",
                           duration: "3 Months",
@@ -1048,6 +1054,8 @@ export default function InternshipUpload(props = {}) {
                             <Form.Item
                               label="Upload Resume / CV"
                               required
+                              validateStatus={resumeError ? "error" : undefined}
+                              help={resumeError || undefined}
                             >
                               <Dragger
                                 fileList={fileList}

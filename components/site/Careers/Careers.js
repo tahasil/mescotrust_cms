@@ -612,7 +612,7 @@ export default function Careers(props) {
                       window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
 
                       setTimeout(() => {
-                        const firstInput = formEl.querySelector("input#fullName, input[name='fullName'], input");
+                        const firstInput = formEl.querySelector("#fullName, input[name='fullName']");
                         if (firstInput) {
                           try {
                             firstInput.focus({ preventScroll: true });

@@ -18,6 +18,7 @@ import {
   PHONE_ERROR,
 } from "@/lib/formValidation";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 
 /**
@@ -235,21 +236,44 @@ export default function EventRegistrationForm(props = {}) {
     setPageUrl(currentPath + window.location.search);
   }, []);
 
+  const readFields = (data) => ({
+    eventTitle: eventTitle || normalizeText(data.get("eventTitleFallback")),
+    name: normalizeText(data.get("name")),
+    email: normalizeText(data.get("email")),
+    phone: normalizeText(data.get("phone")),
+  });
+
+  const getErrors = (fields) => {
+    const nextErrors = {};
+    if (!fields.eventTitle) nextErrors.eventTitleFallback = "Event name is required";
+    if (!fields.name) nextErrors.name = "Full name is required";
+    if (fields.name && !isValidName(fields.name)) {
+      nextErrors.name = "Name should contain alphabets only";
+    }
+    if (!fields.email) nextErrors.email = "Email is required";
+    if (fields.email && !isValidEmail(fields.email)) {
+      nextErrors.email = "Please enter a valid email address";
+    }
+    if (fields.phone && !isValidPhoneNumber(fields.phone)) nextErrors.phone = PHONE_ERROR;
+    return nextErrors;
+  };
+
+  const checkOnLeave = useCheckOnLeave(
+    (name) =>
+      (formRef.current && getErrors(readFields(new FormData(formRef.current)))[name]) || "",
+    showIn(setErrors),
+  );
+
   const onSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
     const formEl = e.currentTarget;
     const data = new FormData(formEl);
     const payload = {
-      eventTitle:
-        eventTitle ||
-        normalizeText(data.get("eventTitleFallback")),
+      ...readFields(data),
       eventDate: eventDate || "",
       eventId: eventId || "",
       eventSlug: eventSlug || "",
-      name: normalizeText(data.get("name")),
-      email: normalizeText(data.get("email")),
-      phone: normalizeText(data.get("phone")),
       school: normalizeText(data.get("school")),
       classOrYear: normalizeText(data.get("classOrYear")),
       message: normalizeText(data.get("message")),
@@ -259,17 +283,7 @@ export default function EventRegistrationForm(props = {}) {
       website: (data.get("website") || "").toString(), // honeypot
     };
 
-    const nextErrors = {};
-    if (!payload.eventTitle) nextErrors.eventTitleFallback = "Event name is required";
-    if (!payload.name) nextErrors.name = "Full name is required";
-    if (payload.name && !isValidName(payload.name)) {
-      nextErrors.name = "Name should contain alphabets only";
-    }
-    if (!payload.email) nextErrors.email = "Email is required";
-    if (payload.email && !isValidEmail(payload.email)) {
-      nextErrors.email = "Please enter a valid email address";
-    }
-    if (payload.phone && !isValidPhoneNumber(payload.phone)) nextErrors.phone = PHONE_ERROR;
+    const nextErrors = getErrors(payload);
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
@@ -341,7 +355,7 @@ export default function EventRegistrationForm(props = {}) {
                   )}
                   {intro && <Intro style={{ color: introColor }}>{intro}</Intro>}
 
-                  <form ref={formRef} onSubmit={onSubmit} noValidate>
+                  <form ref={formRef} onSubmit={onSubmit} onBlur={checkOnLeave} noValidate>
                     {/* Honeypot: hidden from real users; bots that fill it are silently rejected */}
                     <Honeypot
                       type="text"
@@ -590,7 +604,7 @@ const ErrorText = styled.div`
   margin-top: 6px;
   font-size: 12px;
   line-height: 1.4;
-  color: #E03C33;
+  color: var(--primary-text-color, #C0322A);
 `;
 
 const Input = styled.input`

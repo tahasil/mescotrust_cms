@@ -1,0 +1,102 @@
+﻿Ref,Raised in,Point,Page,"Live demo, 30 Dec 2026 (version 98a07e67)",Status,Waiting on / next,Screenshot
+T1-Pages,Testing 1,All website pages open,All,All 43 addresses in the sitemap open. Unknown addresses give a real 404.,Done,,A7.jpg
+T1-Layout,Testing 1,"Layout on phone, tablet and computer",All,"Phone and desktop sizes checked on 46 pages, no sideways scroll. Tablet size not checked this time.",Done,,
+T1-3,Testing 1,Home slider starts below the menu,Home,Slider starts under the menu.,Done,,T1-3.jpg
+T1-4,Testing 1,Partner logos bigger and in colour,Home,"In colour. Their descriptions for screen readers are still just numbers (1, 2, 05).",Done,MESCO / content: logo names,UI-09.jpg
+T1-5,Testing 1,Video plays by itself when scrolled to,Home,YouTube is stopped by the test browser.,Not tested,,
+T1-6,Testing 1,Jumping text in 'Be someone's tomorrow',Home,Section height stays the same for 4 seconds.,Done,,T1-6.jpg
+T1-13,Testing 1,Team section shows every member,"Our Team, Managing Committee",All members show.,Done,,T3-06.jpg
+T1-16,Testing 1,Home page scrolls by itself,Home,Position didn't move in 6 seconds.,Done,,T1-16.jpg
+T1-18,Testing 1,+ / - buttons for the donation,Donate Now,"Work with mouse and touch. With a keyboard, + removed the scheme. Fixed.","Fixed, not deployed",,DON-01.jpg
+"T1-19, T1-20",Testing 1,Existing donors found with email or mobile,Donate Now,"Finds the donor and asks for the emailed code. Showed too much of the PAN, name and address before the code. Fixed.","Fixed, not deployed",,
+T1-22,Testing 1,Newsletter page shows the issues,Newsletter,18 issues. On desktop the View button was invisible to keyboard users. Fixed.,"Fixed, not deployed",,pdfcard-d-newsletter.jpg
+T1-23,Testing 1,Friendlier 'page not found' page,Any wrong address,"Shows, with status 404.",Done,,A7.jpg
+T1-25,Testing 1,Back to top button,All,Goes to the top.,Done,,T1-25.jpg
+"T1-1, 2, 8, 10, 11, 12, 14, 15, 17, 21, Roles",Testing 1,Admin panel points,Admin,MESCO marked these done on 23 Nov. Not signed in to the live admin for this check.,Not tested,,
+WEB-01,Testing 2,Loading circle after closing a PDF,Ex-Student Directory,Gone after closing.,Done,,pdfclosed-m-ex-student-directory.jpg
+"WEB-02, UI-02",Testing 2,Study Centre menu link,Our Works,Opens our own Study Centre page.,Done,,WEB-02.jpg
+"WEB-03, BRD-05",Testing 2,Home gallery shows photos,Home,Photos show.,Done,,WEB-03.jpg
+WEB-04,Testing 2,Animations smooth on mobile,Home,Needs a real phone.,Not tested,Us: real phone,
+WEB-05,Testing 2,Slider video on phones,Home,"2 of 3 videos have an upright version, one is a wide video cropped to fit.",Done,MESCO: upright version of the third video,WEB-05.jpg
+WEB-06,Testing 2,Chatbot cuts long answers,Chat,"Not opened on the live site, because that saves a chat record.",Not tested,,
+WEB-07,Testing 2,Annual report covers upright,Annual Reports,"7 covers, upright and uncropped.",Done,,WEB-07.jpg
+DON-01,Testing 2,New donation box design,Donate Now,"Amount, description and quantity on each card.",Done,,DON-01.jpg
+DON-02,Testing 2,One control for the donation type,Donate Now,Zakat and Non-Zakat buttons above the cards.,Done,,DON-01.jpg
+DON-03,Testing 2,"Chosen scheme is clear, summary on phones",Donate Now,Dark card and a bar with the total.,Done,,DON-03.jpg
+DON-04,Testing 2,High Cost Education is Non-Zakat only,Donate Now,"Not shown under Zakat, shown under Non-Zakat.",Done,,DON-04.jpg
+"DON-05, BRD-19, BRD-20",Testing 2,"Donation history, receipt and details after verification",My Donations,"Page opens and asks for email or mobile. The code, history and receipt weren't requested on the live site.",Not tested,Us: one signed-in run,DON-05.jpg
+NEW-01,Testing 2,Coffee Table Book page,-,No such page.,Not built,MESCO: book PDF and videos,NEW-01.jpg
+NEW-02,Testing 2,Membership button next to Volunteer,Header,"Not in the live header. It's built, but switched off in Appearance > Header.",Open,"Us / MESCO: switch on, or confirm it was turned off on purpose",NEW-02.jpg
+"NEW-03, T3-09",Testing 2,Careers form lists only current openings,Careers,"Lists Programme Coordinator, Medical Officer and Other.",Done,,NEW-03.jpg
+"NEW-04, C6.1, C6.2",Testing 2,FAQ section with search and categories,FAQ,"12 questions, categories and search work. Several answers are vague (scholarship steps, documents).",Done,MESCO: real answers,NEW-04.jpg
+NEW-05,Testing 2,Ex-Student Directory by year,Ex-Student Directory,"One card, the 2025 edition. The PDF shows former students' personal emails to anyone.",Waiting on MESCO,"MESCO: confirm consent, or remove the emails; other years",NEW-05.jpg
+NEW-06,Testing 2,Event reply: Yes / No / Maybe,Events,"Built, but not switched on for the published PD Camp (31 Dec).",Open,Us / MESCO: switch on per event,NEW-06.jpg
+NEW-07,Testing 2,Cause of the Month pop-up,Home,Can be done with the Popups screen. Nothing set up.,Waiting on MESCO,MESCO: cause and dates,NEW-07.jpg
+UI-01,Testing 2,"Sharp logo, left-aligned",Header,"Sharp, at the left edge.",Done,,UI-01.jpg
+UI-03,Testing 2,Justified body text,Content pages,"Long text is justified on desktop. Centred intros and list items aren't, on purpose.",Done,,UI-03.jpg
+UI-04,Testing 2,Long paragraphs as bullets,Our Works,Bullets on Educational Support. Not every page was compared.,Done,,UI-04.jpg
+UI-05,Testing 2,Old Newspaper page,Old Newspaper Units,No placeholder text.,Done,,UI-05.jpg
+UI-06,Testing 2,Headings breaking onto two lines,"Home, Old Newspaper Units",Section headings stay on one line on desktop.,Done,,UI-05.jpg
+UI-07,Testing 2,'Become a Donor' button,Donor Testimonials,Says Become a Donor.,Done,,UI-07.jpg
+UI-08,Testing 2,Phone number format,"Contact Us, footer","One format, +91 22 2444 1442. WhatsApp number not set.",Waiting on MESCO,MESCO: WhatsApp number,UI-08.jpg
+UI-09,Testing 2,Three-line menu icon on phones,Header,Three lines.,Done,,UI-09.jpg
+"BRD-01, BRD-22",Testing 2,Google Analytics,All,"On, ID G-VFHX0BGSPJ. It also counts visitors before they answer the cookie banner, and after Reject.",Open,Decision: load only after Accept?,BRD-01.jpg
+BRD-02,Testing 2,Browser alerts,All,The pop-up opens after the cookie choice. Its text only says 'Stay connected...'. The bell is switched off in admin. No alert was sent.,Done,MESCO: better text,BRD-02.jpg
+"BRD-03, BRD-04",Testing 2,FAQ and breadcrumb data for Google,"FAQ, inner pages",Both present.,Done,,BRD-04.jpg
+"BRD-06, C1.1",Testing 2,Our Founding Story page,About Us,Page is live.,Done,,BRD-06.jpg
+"BRD-07, C2.1",Testing 2,Milestones timeline,About Us,"Timeline is there, but the page is headed 'Founding Story' and repeats that whole text first.",Open,Us: page editor,BRD-07.jpg
+"BRD-08, C4.1 to C4.5",Testing 2,Campaigns / crowdfunding,-,No page or link.,Not built,Aiolos: platform and approach,BRD-08.jpg
+BRD-09,Testing 2,Contact person for volunteers,Volunteer,"General office email and phone, no person.",Waiting on MESCO,MESCO: name and details,BRD-09.jpg
+"BRD-10, C5.1, C5.3",Testing 2,Department contacts,Contact Us,"7 departments with search, all with the same email and phones.",Waiting on MESCO,MESCO: each department's details,BRD-10.jpg
+BRD-11,Testing 2,Feedback in the footer,Footer,Link and form open.,Done,,BRD-11.jpg
+BRD-12,Testing 2,"Search across pages, events, news and reports",Search,"26 results for 'scholarship', with a tab per kind.",Done,,BRD-12.jpg
+"BRD-13, C3.1 to C3.3",Testing 2,Mission & Vision page,About Us,Page is live.,Done,,BRD-13.jpg
+"BRD-14, C7.1",Testing 2,"Advisors, sub-committees and volunteers",About Us,'Advisors' lists the office bearers. No volunteers.,Waiting on MESCO,MESCO: advisor and volunteer profiles,BRD-14.jpg
+"BRD-15, C9.2",Testing 2,Testimonials under About Us,Menu,The About Us menu links to Testimonials.,Done,,T3-02.jpg
+"BRD-16, C8.1, T3-10",Testing 2,Internships,"Careers, Internships","Openings listed, and Careers links to them. Dates, stipend and eligibility are mostly missing.",Done,MESCO: details per internship,BRD-16.jpg
+BRD-17,Testing 2,Banner text visible at first load on phones,Home,Visible 1.5 seconds after loading.,Done,,BRD-17.jpg
+"BRD-18, A1",Testing 2,Script injection,All,Not attacked on the live site. Covered by our tests on a copy.,Not tested,,
+"BRD-21, T3-14",Testing 2,Alumni portal,Alumni,"Page, directory and join link are live and in the menu. The only member is a test person ('Askari'). Joining and posting not run live.",Open,Us: remove the test member. One signed-in run,BRD-21.jpg
+A3,Testing 2,Placeholder text,"Events, Blog, Testimonials",None visible. One unused testimonial with lorem ipsum is still sent in the page's code.,Open,Us: delete it in Testimonials,A3.jpg
+"A4, C10.1",Testing 2,Awards & Recognition,About Us,"One card, Credibility Alliance.",Waiting on MESCO,MESCO: awards list,A4.jpg
+"A6, Gap 7",Testing 2,Social wall and Follow Us,Home / Media,Not on any page. Instagram not connected.,Open,MESCO: Instagram and Facebook access,A6.jpg
+A7,Testing 2,Missing pages return 404,Any wrong address,Status 404.,Done,,A7.jpg
+A8,Testing 2,PAN optional for small amounts,Donate Now,"Optional at 30,000, required at 60,000.",Done,,A8.jpg
+"ADM-01 to 05, BRD-22, BRD-23, A2, A5",Testing 2,Admin panel points,Admin,Checked on our own copy in November. Not signed in to the live admin for this check.,Not tested,Us: one signed-in run,
+C6.3,Testing 2,FAQs on programme pages,Our Works,None.,Not built,,C6.3.jpg
+T3-01,Test 3,Glitch on reload,All,"Not measured on the live site this time (it was on our copy, 29 Nov).",Not tested,,
+T3-02,Test 3,Institute menu opens off the screen,Header,Opens inside the screen.,Done,,T3-02.jpg
+T3-03 panel,Test 3,Four Ways We Serve on phones,Home,Cards slide sideways as you scroll. The feel needs a real phone.,Not tested,Us: real phone,T3-03-panel.jpg
+T3-03 Donate,Test 3,Donate as text in the phone header,Header,Says Donate Now.,Done,,T3-03-donate.jpg
+T3-04,Test 3,Phone slider too tall,Home,569 of 844 pixels.,Done,,T3-04.jpg
+T3-05,Test 3,Dark layer on slides without text,Home,"None on slides without text. The 1968 slide has pink text on a pink photo, hard to read.",Done,Us / MESCO: add a dark layer to that slide,slide-3.jpg
+T3-06,Test 3,Two people per row on phones,Our Team,Two per row.,Done,,T3-06.jpg
+T3-07,Test 3,Bullets shown as numbers,Educational Support,Real bullets.,Done,,UI-04.jpg
+T3-08,Test 3,Graphs and tables,Page Builder,Not used on a live page.,Not tested,,
+T3-11,Test 3,Gallery shows latest photos,Home,Photos show. Whether they're the latest depends on the admin setting.,Done,,WEB-03.jpg
+T3-12,Test 3,Events as a grid,Events,Cards side by side.,Done,,T3-12.jpg
+T3-20,Test 3,PDF viewer scroll and search,Newsletter,"All pages scroll, search button there. On phones the toolbar ran off the edge. Fixed.","Fixed, not deployed",,pdfopen-m-newsletter.jpg
+T3-25,Test 3,Error with an ad blocker,All,Not run with an ad blocker.,Not tested,,
+"T3-13, 15 to 19, 21 to 24, T1-11",Test 3,Admin panel points,Admin,Checked on our own copy in November. Not signed in to the live admin for this check.,Not tested,Us: one signed-in run,
+P-1,Donation report 28 Dec,Past donation shown before verification,Donate Now,Not sent any more. The partly hidden details were still too readable. Fixed.,"Fixed, not deployed",,
+"P-2, P-7",Donation report 28 Dec,"Notifications pop-up over the donation bar, and with the cookie banner",Donate Now,Waits for the cookie choice and sits above the bar.,Done,,
+"P-3, P-4, P-9",Donation report 28 Dec,"Mobile, pincode and city rules",Donate Now,"0000000000, wrong pincodes and numbers in the city are refused.",Done,,
+P-5,Donation report 28 Dec,Limit message while typing,Donate Now,Shows while typing.,Done,,
+P-6,Donation report 28 Dec,Nothing chosen on opening,Donate Now,"Nothing chosen, total 0.",Done,,
+"P-8, P-10, P-11",Donation report 28 Dec,"Donate button, screen reader messages, scheme icons",Donate Now,"Button explains what's missing, messages belong to their fields, each scheme has its icon.",Done,,DON-01.jpg
+Gap 3,BRD,Old donors and donations imported,My Donations,Only donations made on the new site are known.,Not built,MESCO: export from the old system,
+Gap 6,BRD,Application deadline on student events,Events,Built. Neither live event uses it.,Not tested,,
+Gap 9,BRD,In the News: short text and link to the article,In Media,Built. None of the 7 cards has a link yet.,Waiting on MESCO,MESCO: article links,
+Gap 10,BRD,AI chatbot,Chat,"Answers from a set list of questions, no AI.",Not built,MESCO: provider and monthly cost,
+Gap 11,BRD,Pages cached on the server,All,Not built.,Not built,,
+Gap 12,BRD,"Easier admin, second part",Admin,"Three-column editor, undo and device preview aren't built.",Not built,,
+Gap 13,BRD,"Partner names, separate awards strip",Home,Awards & Recognition is a second label beside the partners. No names under the logos.,Open,,UI-09.jpg
+N-1,Our check 30 Dec,Mistakes show when you leave a field,All 16 public forms,Only showed after pressing the button. Fixed.,"Fixed, not deployed",,
+N-2,Our check 30 Dec,Apply Now goes to the first field,"Careers, Internships","Went to a hidden anti-spam field, and an application typed there was refused. Fixed.","Fixed, not deployed",,
+N-3,Our check 30 Dec,Selected students lists open from the banner,Notices,School list has no document. College list isn't on the page at all.,Open,MESCO: both documents,
+N-4,Our check 30 Dec,Volunteers under 18,Volunteer,"Age 15 was accepted though the page says 18. Fixed, under 18 is refused.","Fixed, not deployed",MESCO: confirm,
+N-5,Our check 30 Dec,Description Google shows,"FAQ, Membership, Milestones and others",Said 'Content management system'. Fixed with one general sentence. Each page still needs its own.,"Fixed, not deployed",Us / MESCO: per-page descriptions,
+N-6,Our check 30 Dec,Google Map before consent,Contact Us,Loads before the cookie choice.,Open,Decision,
+N-7,Our check 30 Dec,Donation kept on Back or reload,Donate Now,Chosen schemes and details are lost.,Open,Decision,
+N-8,Our check 30 Dec,Payroll Giving,Donate Now,"Reads as monthly, charges once.",Open,MESCO: wording,
+N-9,Our check 30 Dec,'Scholarship applications are open' button,Home,Opens the donation page.,Open,MESCO: where applications go,BRD-17.jpg

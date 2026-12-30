@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useState } from "react";
 import Link from "next/link";
 import styled from "styled-components";
 import {
@@ -766,10 +766,15 @@ export function ShareButtons({ title }) {
 }
 
 export function Field({ label, htmlFor, error, hint, wide, children }) {
+  // Ties the message to the field, so a screen reader reads it with the field.
+  const field =
+    error && isValidElement(children)
+      ? cloneElement(children, { "aria-invalid": "true", "aria-describedby": `${htmlFor}-error` })
+      : children;
   return (
     <div className={`fable-field${wide ? " is-wide" : ""}`} data-invalid={error ? "true" : undefined}>
       <label htmlFor={htmlFor}>{label}</label>
-      {children}
+      {field}
       {error ? (
         <p className="al-error" id={`${htmlFor}-error`} role="alert">
           {error}

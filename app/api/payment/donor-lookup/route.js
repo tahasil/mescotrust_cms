@@ -3,7 +3,6 @@ import { connectDB } from "@/lib/db";
 import DonateNowSubmission from "@/models/DonateNowSubmission";
 import DonorProfile from "@/models/DonorProfile";
 import { mobileStillValid, overlayProfile } from "@/lib/donations/donorProfile";
-import { maskMobile } from "@/lib/donateNowConfig";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
 import {
   PAYMENT_TTL_MS,
@@ -85,66 +84,39 @@ function getLookupOrConditions({
   return conditions;
 }
 
-function maskTail(value = "", keepLast = 4) {
-  const raw = toTrimmedString(value);
-  if (!raw) return "";
-  if (raw.length <= keepLast) return "*".repeat(Math.max(4, raw.length));
-  return `${"*".repeat(Math.max(4, raw.length - keepLast))}${raw.slice(-keepLast)}`;
+/**
+ * What a stranger who types someone's mobile or email gets to see, so only
+ * enough for the donor to recognise their own record: first letters of the
+ * name, the start of the email the code goes to, the last two digits of the
+ * mobile. The rest says "on file" and nothing about what's in it. Never part
+ * of a PAN or an address.
+ */
+const ON_FILE = "******";
+
+function maskEmail(value = "") {
+  const [local, domain] = toTrimmedString(value).toLowerCase().split("@");
+  return local && domain ? `${local.slice(0, local.length > 2 ? 2 : 1)}****@****` : "";
 }
 
-function maskEmailStrict(value = "") {
-  const email = toTrimmedString(value).toLowerCase();
-  if (!email.includes("@")) return "";
-  const [local, domain] = email.split("@");
-  if (!local || !domain) return "";
-
-  const tldMatch = domain.match(/(\.[^.]+)$/);
-  const tld = tldMatch ? tldMatch[1] : "";
-  const domainMain = tld ? domain.slice(0, -tld.length) : domain;
-  const maskedLocal =
-    local.length <= 2
-      ? `${local[0] || "*"}*`
-      : `${local.slice(0, 2)}${"*".repeat(Math.max(2, local.length - 2))}`;
-  const maskedDomain = "*".repeat(Math.max(6, domainMain.length));
-  return `${maskedLocal}@${maskedDomain}${tld || ""}`;
+function maskMobile(value = "") {
+  const digits = toDigits(value);
+  return digits ? `********${digits.slice(-2)}` : "";
 }
 
 function maskName(value = "") {
-  const name = toTrimmedString(value);
-  if (!name) return "";
-  return name
+  return toTrimmedString(value)
     .split(/\s+/)
-    .map((part) => {
-      if (part.length <= 2) return `${part[0] || "*"}*`;
-      if (part.length <= 5) return `${part.slice(0, 1)}***${part.slice(-1)}`;
-      return `${part.slice(0, 2)}${"*".repeat(Math.max(3, part.length - 5))}${part.slice(-3)}`;
-    })
+    .filter(Boolean)
+    .map((part) => `${part[0]}****`)
     .join(" ");
 }
 
-function maskPan(value = "") {
-  const pan = toTrimmedString(value).toUpperCase();
-  return maskTail(pan, 4);
-}
-
-function maskAddress(value = "") {
-  const address = toTrimmedString(value);
-  if (!address) return "";
-  const keep = Math.min(8, Math.max(4, Math.floor(address.length * 0.25)));
-  if (address.length <= keep) return "*".repeat(address.length);
-  return `${"*".repeat(address.length - keep)}${address.slice(-keep)}`;
-}
-
 function maskByField(fieldKey, value) {
-  const normalized = toTrimmedString(value);
-  if (!normalized) return "";
-  if (fieldKey === "email") return maskEmailStrict(normalized);
-  if (fieldKey === "mobile") return maskMobile(normalized);
-  if (fieldKey === "pan") return maskPan(normalized);
-  if (fieldKey === "name") return maskName(normalized);
-  if (fieldKey === "address") return maskAddress(normalized);
-  if (fieldKey === "pincode") return maskTail(toDigits(normalized), 4);
-  return maskTail(normalized, 4);
+  if (!toTrimmedString(value)) return "";
+  if (fieldKey === "email") return maskEmail(value);
+  if (fieldKey === "mobile") return maskMobile(value);
+  if (fieldKey === "name") return maskName(value);
+  return ON_FILE;
 }
 
 function logLookupDebug(stage, payload = {}) {
@@ -269,10 +241,10 @@ export async function GET(req) {
       found: true,
       donorMasked,
       requiresVerification: true,
-      requiresPanLast4: hasPan,
+      hasPan,
       verificationToken: createLookupRef(donation?._id),
       masked: {
-        email: maskEmailStrict(donation?.donor?.email || ""),
+        email: maskEmail(donation?.donor?.email || ""),
         mobile: maskMobile(shownDonor?.mobile || ""),
       },
     });

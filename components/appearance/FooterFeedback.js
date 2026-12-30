@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { isValidEmail } from "@/lib/formValidation";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 const MESSAGE_MAX = 2000;
 
@@ -17,6 +19,7 @@ export default function FooterFeedback({ label = "Feedback" }) {
   const [website, setWebsite] = useState(""); // honeypot, never shown
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [sent, setSent] = useState(false);
   const dialogRef = useRef(null);
   const openerRef = useRef(null);
@@ -32,6 +35,7 @@ export default function FooterFeedback({ label = "Feedback" }) {
   const close = () => {
     setOpen(false);
     setError("");
+    setFieldErrors({});
     if (sent) {
       setSent(false);
       setMessage("");
@@ -39,15 +43,36 @@ export default function FooterFeedback({ label = "Feedback" }) {
     openerRef.current?.focus();
   };
 
+  const getErrors = () => {
+    const next = {};
+    if (!message.trim()) next.message = "Please write your feedback first.";
+    else if (message.trim().length < 2) next.message = "Please write a little more.";
+    if (email.trim() && !isValidEmail(email)) {
+      next.email = "That email address doesn't look right. Leave it empty if you'd rather not say.";
+    }
+    return next;
+  };
+
+  const checkOnLeave = useCheckOnLeave((field) => getErrors()[field] || "", showIn(setFieldErrors));
+  const clearFieldError = (field) => {
+    if (fieldErrors[field]) setFieldErrors((previous) => ({ ...previous, [field]: "" }));
+  };
+  const describedBy = (field) => (fieldErrors[field] ? `${ids}-${field}-error` : undefined);
+  const renderFieldError = (field) =>
+    fieldErrors[field] ? (
+      <p id={`${ids}-${field}-error`} className="footer-feedback-error" role="alert">
+        {fieldErrors[field]}
+      </p>
+    ) : null;
+
   const submit = async (event) => {
     event.preventDefault();
     setError("");
-    if (message.trim().length < 2) {
-      setError("Please write your feedback first.");
-      return;
-    }
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("That email address doesn't look right. Leave it empty if you'd rather not say.");
+    const nextErrors = getErrors();
+    setFieldErrors(nextErrors);
+    const firstError = Object.keys(nextErrors)[0];
+    if (firstError) {
+      event.currentTarget.elements[firstError]?.focus();
       return;
     }
     setBusy(true);
@@ -113,21 +138,27 @@ export default function FooterFeedback({ label = "Feedback" }) {
               </button>
             </div>
           ) : (
-            <form onSubmit={submit} noValidate>
+            <form onSubmit={submit} onBlur={checkOnLeave} noValidate>
               <p className="footer-feedback-intro">
                 Suggestions, questions or something that didn&apos;t work? Tell us here.
               </p>
               <label htmlFor={`${ids}-message`}>Your feedback</label>
               <textarea
                 id={`${ids}-message`}
+                name="message"
                 rows={5}
                 maxLength={MESSAGE_MAX}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  clearFieldError("message");
+                }}
                 required
-                aria-invalid={error && message.trim().length < 2 ? "true" : undefined}
+                aria-invalid={fieldErrors.message ? "true" : undefined}
+                aria-describedby={describedBy("message")}
                 disabled={busy}
               />
+              {renderFieldError("message")}
               <div className="footer-feedback-row">
                 <div>
                   <label htmlFor={`${ids}-name`}>Name (optional)</label>
@@ -135,7 +166,22 @@ export default function FooterFeedback({ label = "Feedback" }) {
                 </div>
                 <div>
                   <label htmlFor={`${ids}-email`}>Email (optional)</label>
-                  <input id={`${ids}-email`} type="email" value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} autoComplete="email" disabled={busy} />
+                  <input
+                    id={`${ids}-email`}
+                    name="email"
+                    type="email"
+                    value={email}
+                    maxLength={200}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearFieldError("email");
+                    }}
+                    aria-invalid={fieldErrors.email ? "true" : undefined}
+                    aria-describedby={describedBy("email")}
+                    autoComplete="email"
+                    disabled={busy}
+                  />
+                  {renderFieldError("email")}
                 </div>
               </div>
               <p className="footer-feedback-hint">Add your email if you&apos;d like a reply.</p>

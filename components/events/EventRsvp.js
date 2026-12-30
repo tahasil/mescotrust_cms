@@ -7,6 +7,8 @@ import {
   SEAT_ATTENDANCE,
   getAttendanceLabel,
 } from "@/lib/events/rsvp";
+import { isValidEmail, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 const Root = styled.div`
   margin-top: 18px;
@@ -101,7 +103,8 @@ const Root = styled.div`
     min-height: 46px;
     border: none;
     border-radius: 8px;
-    background: var(--event-detail-accent, #e03c33);
+    /* The darker red: white on the brand red is 4.3:1, too low for text this size. */
+    background: var(--primary-text-color, #c0322a);
     color: #ffffff;
     font: inherit;
     font-weight: 700;
@@ -140,7 +143,7 @@ const Root = styled.div`
     display: inline-block;
     margin-top: 10px;
     font-weight: 600;
-    color: var(--event-detail-accent, #e03c33);
+    color: var(--primary-text-color, #c0322a);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -159,7 +162,23 @@ export default function EventRsvp({ slug }) {
   const [fields, setFields] = useState({ name: "", email: "", phone: "", website: "" });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [done, setDone] = useState(null);
+
+  const getErrors = () => {
+    const next = {};
+    if (!fields.name.trim()) next.name = "Please enter your name";
+    // Someone changing a reply can't edit the email, so it isn't checked again.
+    const changing = Boolean(token);
+    if (!changing && !fields.email.trim()) next.email = "Please enter your email address";
+    else if (!changing && !isValidEmail(fields.email)) next.email = "Please enter a valid email address";
+    // The server lets a number saved earlier through, so changing a reply isn't blocked by it.
+    const phone = fields.phone.trim();
+    if (phone && phone !== status?.reply?.phone && !isValidPhoneNumber(phone)) next.phone = PHONE_ERROR;
+    return next;
+  };
+
+  const checkOnLeave = useCheckOnLeave((field) => getErrors()[field] || "", showIn(setFieldErrors));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -239,12 +258,33 @@ export default function EventRsvp({ slug }) {
   const holdsSeatNow = SEAT_ATTENDANCE.includes(status.reply?.attendance);
   const seatsUnavailable = status.full && !holdsSeatNow;
 
-  const updateField = (key) => (event) =>
+  const updateField = (key) => (event) => {
     setFields((prev) => ({ ...prev, [key]: event.target.value }));
+    if (fieldErrors[key]) setFieldErrors((prev) => ({ ...prev, [key]: "" }));
+  };
+
+  const errorProps = (key) => ({
+    "aria-invalid": fieldErrors[key] ? "true" : undefined,
+    "aria-describedby": fieldErrors[key] ? `event-rsvp-${key}-error` : undefined,
+  });
+
+  const renderFieldError = (key) =>
+    fieldErrors[key] ? (
+      <p id={`event-rsvp-${key}-error`} className="rsvp-error" role="alert">
+        {fieldErrors[key]}
+      </p>
+    ) : null;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (submitting) return;
+    const nextErrors = getErrors();
+    setFieldErrors(nextErrors);
+    const firstError = Object.keys(nextErrors)[0];
+    if (firstError) {
+      event.currentTarget.elements[firstError]?.focus();
+      return;
+    }
     setSubmitting(true);
     setError("");
     try {
@@ -304,40 +344,49 @@ export default function EventRsvp({ slug }) {
       ) : null}
 
       {attendance ? (
-        <form className="rsvp-form" onSubmit={handleSubmit}>
+        <form className="rsvp-form" onSubmit={handleSubmit} onBlur={checkOnLeave} noValidate>
           <div className="rsvp-field">
             <label htmlFor="event-rsvp-name">Name</label>
             <input
               id="event-rsvp-name"
+              name="name"
               value={fields.name}
               onChange={updateField("name")}
               autoComplete="name"
               maxLength={120}
               required
+              {...errorProps("name")}
             />
+            {renderFieldError("name")}
           </div>
           <div className="rsvp-field">
             <label htmlFor="event-rsvp-email">Email</label>
             <input
               id="event-rsvp-email"
+              name="email"
               type="email"
               value={fields.email}
               onChange={updateField("email")}
               autoComplete="email"
               readOnly={isChanging}
               required
+              {...errorProps("email")}
             />
+            {renderFieldError("email")}
           </div>
           <div className="rsvp-field">
             <label htmlFor="event-rsvp-phone">Phone (optional)</label>
             <input
               id="event-rsvp-phone"
+              name="phone"
               type="tel"
               value={fields.phone}
               onChange={updateField("phone")}
               autoComplete="tel"
               maxLength={30}
+              {...errorProps("phone")}
             />
+            {renderFieldError("phone")}
           </div>
           <div className="rsvp-trap" aria-hidden="true">
             <label htmlFor="event-rsvp-website">Website</label>

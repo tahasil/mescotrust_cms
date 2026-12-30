@@ -64,8 +64,10 @@ const RULES = {
   "check failed": "The page couldn't be checked. Open it by hand.",
   "popups on top of each other": "Two popups are open at once and one hides the other.",
   "covered control": "A button is hidden behind something else, so it can't be pressed.",
+  "site name twice": "The browser tab says the site's name twice.",
   "already chosen on opening": "Something is selected, or a total shows, before the visitor has done anything.",
   "limit not shown": "An amount over the limit says nothing until Donate is pressed.",
+  "silent until the button": "Leaving the field with a wrong value says nothing. The message only comes after the button is pressed.",
   "junk accepted": "The field took this without a word, and it isn't a free-text field.",
   "form went through with junk": "The page let it go with junk in every field. The server may still refuse it: try it on a test copy.",
   "real details refused": "An ordinary answer was turned away.",
@@ -74,7 +76,11 @@ const RULES = {
   "sent without signing in": "The server sent this to someone who hasn't signed in. Check that each one is meant to be public.",
   "disabled with no reason": "A greyed-out button that doesn't say what's missing.",
   "same icon on every card": "Cards that should look different share one icon.",
+  keyboard: "Pressing a key does something else than a click would.",
+  "invisible when focused": "Tab reaches this, but nothing shows on the screen, so a keyboard user is lost.",
+  "same name on every button": "A screen reader lists several buttons with one name and no way to tell them apart.",
   accessibility: "Found by axe (WCAG 2.1 A and AA).",
+  "shadow on the edge": "Something waiting just off-screen casts its shadow over the page.",
   "sideways scroll": "The page is wider than the screen.",
   "failed request": "Something the page asked for returned an error.",
   "page error": "An error in the browser console.",
@@ -123,6 +129,9 @@ function coveredControls() {
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
     const top = document.elementFromPoint(x, y);
     if (!top || e.contains(top) || top.contains(e)) continue;
+    // A sticky side panel that has reached the end of its section scrolls away
+    // under the header like the rest of the page.
+    if (getComputedStyle(own).position === "sticky" && own.getBoundingClientRect().top < parseFloat(getComputedStyle(own).top) - 1) continue;
     const over = layer(top) || top;
     if (over !== own) out.add(`"${name(e)}" is covered by "${name(over)}"`);
   }
@@ -279,6 +288,9 @@ async function lookAround(tab, page, size, seen) {
   for (const m of await tab.evaluate(overlappingPopups)) add(page, size, "popups on top of each other", m);
   await tab.screenshot({ path: path.join(OUT, `${size}-${fileName(page)}.png`) });
   const look = await tab.evaluate(firstLook);
+  const title = await tab.title();
+  const names = title.split(/\s[|\u2013\u2014-]\s/);
+  if (new Set(names).size < names.length) add(page, size, "site name twice", title);
   for (const m of look.chosen) add(page, size, "already chosen on opening", m);
   for (const m of look.disabled) add(page, size, "disabled with no reason", m);
   for (const m of look.sameIcon) add(page, size, "same icon on every card", m);
@@ -290,6 +302,15 @@ async function lookAround(tab, page, size, seen) {
     await tab.waitForTimeout(2000);
     await scrollAndLook(tab, page, size, "after accepting cookies");
   }
+  for (const m of await tab.evaluate(() =>
+    [...document.querySelectorAll("body *")]
+      .filter((e) => {
+        const c = getComputedStyle(e);
+        const r = e.getBoundingClientRect();
+        return c.boxShadow !== "none" && c.visibility !== "hidden" && +c.opacity > 0.05 && r.height > innerHeight / 2 && r.width > 40 && (Math.abs(r.left - innerWidth) < 3 || Math.abs(r.right) < 3);
+      })
+      .map((e) => String(e.className).slice(0, 60)),
+  )) add(page, size, "shadow on the edge", m);
   const wider = await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (wider > 2) add(page, size, "sideways scroll", `${wider}px`);
   for (const m of new Set(seen.failed)) add(page, size, "failed request", m);
@@ -322,6 +343,29 @@ async function lookAround(tab, page, size, seen) {
   }
 }
 
+/** Tab to a control inside something clickable and press it: the outer one mustn't react. */
+async function tryKeyboard(tab, page, size) {
+  const outer = tab.locator("main [aria-pressed=false][role=button]").first();
+  if (!(await outer.count())) return;
+  const pressed = () => tab.locator("main [aria-pressed=true][role=button]").count();
+  const before = await pressed();
+  await outer.focus({ timeout: 2000 }).catch(() => {});
+  await tab.keyboard.press("Enter");
+  await tab.waitForTimeout(500);
+  if ((await pressed()) !== before + 1) return add(page, size, "keyboard", "Enter on a card doesn't choose it");
+  await tab.keyboard.press("Tab");
+  const inner = await tab.evaluate(() => document.activeElement?.getAttribute("aria-label") || document.activeElement?.innerText?.trim().slice(0, 40) || "");
+  if (/increase|decrease|quantity/i.test(inner)) {
+    await tab.keyboard.press("Enter");
+    await tab.waitForTimeout(500);
+    if ((await pressed()) !== before + 1) add(page, size, "keyboard", `Enter on "${inner}" undid the choice`);
+  }
+  const seen = await tab.evaluate(() =>
+    window.axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }).then((result) => result.violations.flatMap((v) => v.nodes.map((n) => `${v.impact} ${v.id} once something is chosen: ${n.html.replace(/\s+/g, " ").slice(0, 90)}`))),
+  );
+  for (const m of seen) add(page, size, "accessibility", m);
+}
+
 async function tryForm(tab, page, size, seen, formNo, looseFields = false) {
   // Sections fade in when scrolled to; until then their button can't be pressed.
   await tab.locator("main form").nth(formNo).scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => {});
@@ -346,6 +390,32 @@ async function tryForm(tab, page, size, seen, formNo, looseFields = false) {
   const accepted = {};
   const messages = {};
   const announced = {};
+
+  // A mistake should show when the visitor leaves the field, before any button.
+  const onLeaving = {};
+  for (const f of fields) {
+    const field = tab.locator(`[data-field-no="${f.id}"]`);
+    if (!(await field.click({ timeout: 2000 }).then(() => true, () => false))) continue;
+    await tab.keyboard.type("!!!!", { delay: 25 });
+    await tab.keyboard.press("Tab");
+    await tab.waitForTimeout(500);
+    onLeaving[f.id] = (await read()).find((now) => now.id === f.id)?.says || "";
+  }
+  await submit().catch(() => {}); // a button that can't be pressed is reported below
+  for (const f of await read()) {
+    if (f.id in onLeaving && f.says && !onLeaving[f.id]) add(page, size, "silent until the button", `${f.name}: "${f.says}"`);
+  }
+  // Error messages only exist now, so the first axe run never saw them.
+  await tab.evaluate(AXE).catch(() => {});
+  const faint = await tab.evaluate((no) => {
+    const form = document.querySelector(`[data-form-no="${no}"]`);
+    if (!form || !window.axe) return [];
+    return window.axe.run(form, { runOnly: ["color-contrast"] }).then((result) =>
+      result.violations.flatMap((v) => v.nodes.map((n) => `with errors showing: "${(n.html.match(/>([^<]{3,60})/) || [])[1] || n.html.slice(0, 60)}" ${n.any[0]?.data?.contrastRatio}:1`)),
+    );
+  }, formNo).catch(() => []);
+  for (const m of faint) add(page, size, "accessibility", m);
+
   for (const junk of JUNK) {
     await fill(fields, () => junk);
     try {
@@ -456,13 +526,54 @@ function whatTheServerSent(page, size, seen) {
   for (const url in sent) add(page, size, "sent without signing in", `${url}: ${[...sent[url]].slice(0, 12).join(", ")}`);
 }
 
+/** Buttons that only appear under the mouse, and rows of buttons that all have one name. */
+async function tryFocus(tab, page, size) {
+  await tab.keyboard.press("Tab"); // from here on focus() counts as coming from the keyboard
+  const found = await tab.evaluate(async () => {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const controls = [...document.querySelectorAll("main a[href], main button, main input, main select, main textarea")].filter(
+      (e) => !e.disabled && e.tabIndex >= 0 && !e.closest("[aria-hidden=true], form, .ant-select") && e.getClientRects().length,
+    );
+    const nameOf = (e) => (e.getAttribute("aria-label") || e.innerText || e.title || "").replace(/\s+/g, " ").trim();
+    const kinds = new Map();
+    for (const e of controls) if (!kinds.has(e.className)) kinds.set(e.className, e);
+    const invisible = [];
+    for (const e of [...kinds.values()].slice(0, 40)) {
+      let hidden = false;
+      // Twice, because a slider may change slides during the first look.
+      for (let look = 0; look < 2; look += 1) {
+        e.focus();
+        if (document.activeElement !== e) break;
+        await wait(700 + look * 1000);
+        const box = e.getBoundingClientRect();
+        let seen = 1;
+        for (let x = e; x; x = x.parentElement) seen *= Number(getComputedStyle(x).opacity);
+        hidden = document.activeElement === e && (seen < 0.1 || box.width < 4 || box.height < 4);
+        if (!hidden) break;
+      }
+      if (hidden) invisible.push(nameOf(e) || e.outerHTML.slice(0, 80));
+    }
+    const names = {};
+    for (const e of controls) if (e.tagName === "BUTTON" && nameOf(e)) names[nameOf(e)] = (names[nameOf(e)] || 0) + 1;
+    return { invisible, repeated: Object.entries(names).filter(([, n]) => n > 2).map(([name, n]) => `"${name}" x ${n}`) };
+  });
+  for (const m of found.invisible) add(page, size, "invisible when focused", m);
+  for (const m of found.repeated) add(page, size, "same name on every button", m);
+}
+
 async function checkPage(browser, size, page) {
   let session;
   try {
     session = await open(browser, size, page);
     const { tab, seen } = session;
     await lookAround(tab, page, size, seen);
+    await tryFocus(tab, page, size);
     const isDonate = await tab.locator(".ant-select").filter({ hasText: "Select donor type" }).count();
+    if (await tab.locator("main [aria-pressed=false][role=button]").count()) {
+      await tryKeyboard(tab, page, size);
+      await tab.goto(BASE + page);
+      await tab.waitForTimeout(3000);
+    }
     if (isDonate) await tryDonate(tab, page, size, seen);
     else {
       const forms = await tab.evaluate(markFields, false);

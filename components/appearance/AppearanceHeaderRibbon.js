@@ -386,6 +386,8 @@ export default function AppearanceHeaderRibbon({
                           <a
                             className="appearance-header-ribbon__action"
                             href={item.actionUrl}
+                            // The second and third sets only fill the moving strip.
+                            tabIndex={setIdx > 0 ? -1 : undefined}
                             target={
                               item.actionTarget === "_blank" ? "_blank" : undefined
                             }

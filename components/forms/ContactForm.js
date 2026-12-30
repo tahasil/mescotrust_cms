@@ -6,6 +6,7 @@ import { notification } from "antd";
 import styled from "styled-components";
 import { submitContact } from "@/app/actions/contact";
 import { getColor, getTextColor } from "@/styles/Theme";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 import {
   hasMinText,
   isValidEmail,
@@ -185,7 +186,7 @@ const FormWrapper = styled.div`
     margin-top: 6px;
     font-size: 12px;
     line-height: 1.4;
-    color: var(--primary-color);
+    color: ${getTextColor("primary")};
   }
 
   @media (max-width: 1023px) {
@@ -695,8 +696,7 @@ export default function ContactForm({
     }
   }, [state]);
 
-  const handleSubmit = (event) => {
-    const form = event.currentTarget;
+  const getErrors = (form) => {
     const formData = new FormData(form);
     const nextErrors = {};
     const name = normalizeText(formData.get("name"));
@@ -715,7 +715,16 @@ export default function ContactForm({
     if (subject && !hasMinText(subject, 3)) nextErrors.subject = "Subject must be at least 3 characters";
     if (!msg) nextErrors.message = "Message is required";
     if (msg && !hasMinText(msg, 5)) nextErrors.message = "Message must be at least 5 characters";
+    return nextErrors;
+  };
 
+  const checkOnLeave = useCheckOnLeave(
+    (name) => (formRef.current && getErrors(formRef.current)[name]) || "",
+    showIn(setErrors),
+  );
+
+  const handleSubmit = (event) => {
+    const nextErrors = getErrors(event.currentTarget);
     if (Object.keys(nextErrors).length > 0) {
       event.preventDefault();
       setErrors(nextErrors);
@@ -816,7 +825,7 @@ export default function ContactForm({
 
         <section className="contact-form-panel" aria-labelledby="contact-form-title">
           <h2 id="contact-form-title" className="form-heading">Send us a message</h2>
-          <form className="contact-message-form" ref={formRef} action={formAction} onSubmit={handleSubmit} noValidate>
+          <form className="contact-message-form" ref={formRef} action={formAction} onSubmit={handleSubmit} onBlur={checkOnLeave} noValidate>
             <input type="hidden" name="page" value={page || ""} />
             <input type="hidden" name="source" value={source || ""} />
 
@@ -1066,6 +1075,7 @@ export default function ContactForm({
                           target={dept.enquiryLink.startsWith("mailto:") ? "_self" : "_blank"}
                           rel="noopener noreferrer"
                           className="dept-enquiry-btn"
+                          aria-label={dept.name ? `${btnText}: ${dept.name}` : undefined}
                         >
                           <span>{btnText}</span>
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -1077,6 +1087,7 @@ export default function ContactForm({
                         <button
                           type="button"
                           className="dept-enquiry-btn"
+                          aria-label={dept.name ? `${btnText}: ${dept.name}` : undefined}
                           onClick={() => handleDeptEnquiry(dept)}
                         >
                           <span>{btnText}</span>

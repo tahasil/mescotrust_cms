@@ -188,3 +188,42 @@ test("9. every error message is tied to its field and announced", () => {
     assert.ok(count(/role="alert"/g) >= fields, `${file} role="alert"`);
   }
 });
+
+test("10. every public form checks a field when it's left, not only after the button is pressed", () => {
+  const CHECKED_ON_LEAVE = [
+    "components/forms/ContactForm.js",
+    "components/site/Volunteer/Volunteer.js",
+    "components/site/VolunteersFeedback/VolunteersFeedback.js",
+    "components/site/EventRegistrationForm/EventRegistrationForm.js",
+    "components/site/Subscribe/Subscribe.js",
+    "components/site/DonateNow/DonateNow.js",
+    "components/events/EventRsvp.js",
+    "components/blog/BlogComments.js",
+    "components/appearance/FooterFeedback.js",
+    "components/donations/DonationHistoryClient.js",
+    "components/donations/DonorDetailsForm.js",
+    "components/alumni/AlumniAccountClient.js",
+  ];
+  for (const file of CHECKED_ON_LEAVE) {
+    const source = read(file);
+    assert.match(source, /onBlur=\{checkOnLeave\}/, `${file} should check fields on leaving them`);
+    // Without noValidate the browser shows its own pop-up and stops at the first mistake.
+    for (const form of source.match(/<(?:form|FeedbackForm)\b[^>]*onSubmit[^]*?>/g) || []) {
+      assert.match(form, /noValidate/, `${file}: ${form.slice(0, 80)}`);
+    }
+  }
+  for (const file of [
+    "components/site/CareersUpload/CareersUpload.js",
+    "components/site/InternshipUpload/InternshipUpload.js",
+    "components/site/LeaveusamessageModal/LeaveusamessageModal.js",
+    "components/site/FormEmbed/FormEmbed.js",
+  ]) {
+    assert.match(read(file), /\{\.\.\.antdCheckOnLeave\(form\)\}/, `${file} should check fields on leaving them`);
+  }
+});
+
+test("11. My details refuses a name with numbers, like Donate", () => {
+  const { normalizeProfileInput } = require("../lib/donations/donorProfile.js");
+  assert.ok(normalizeProfileInput({ name: "J0hn 99", mobile: "9876543210" }).errors.name);
+  assert.strictEqual(normalizeProfileInput({ name: "Asha D\u2019Souza", mobile: "9876543210" }).errors.name, undefined);
+});

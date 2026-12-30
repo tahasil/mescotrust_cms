@@ -10,9 +10,10 @@ import {
   isValidPhoneNumber,
   normalizeText,
 } from "@/lib/formValidation";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import { DEFAULT_VOLUNTEERS_FEEDBACK_PROPS } from "./constants";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 function text(value, fallback = "") {
   if (value == null) return fallback;
@@ -402,10 +403,7 @@ export default function VolunteersFeedback(props = {}) {
     values.volunteersFeedbackPlaceholderColorKey,
     "rgba(15, 23, 42, 0.42)",
   );
-  const errorColor = colorFromKey(
-    values.volunteersFeedbackErrorColorKey,
-    "#E03C33",
-  );
+  const errorColor = getTextColor(values.volunteersFeedbackErrorColorKey || "primary");
   const buttonBgColor = colorFromKey(
     values.volunteersFeedbackButtonBgColorKey,
     getColor("gradient"),
@@ -617,6 +615,32 @@ export default function VolunteersFeedback(props = {}) {
     clearFieldError(fieldName);
   };
 
+  const getErrors = (payload) => {
+    const nextErrors = {};
+    if (!payload.name) nextErrors.name = errorNameRequired;
+    else if (!isValidName(payload.name)) nextErrors.name = errorNameInvalid;
+    if (!payload.email) nextErrors.email = errorEmailRequired;
+    else if (!isValidEmail(payload.email)) nextErrors.email = errorEmailInvalid;
+    if (!payload.phone) nextErrors.phone = errorPhoneRequired;
+    else if (!isValidPhoneNumber(payload.phone)) nextErrors.phone = errorPhoneInvalid;
+    if (!payload.message) nextErrors.message = errorMessageRequired;
+    else if (!hasMinText(payload.message, messageMinLength)) {
+      nextErrors.message = errorMessageMin;
+    }
+    return nextErrors;
+  };
+
+  const checkOnLeave = useCheckOnLeave(
+    (name) =>
+      getErrors({
+        name: normalizeText(formData.name),
+        email: normalizeText(formData.email),
+        phone: normalizeText(formData.phone),
+        message: normalizeText(formData.message),
+      })[name] || "",
+    showIn(setErrors),
+  );
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (submitting) return;
@@ -635,17 +659,7 @@ export default function VolunteersFeedback(props = {}) {
       volunteersFeedbackTrap: "",
     };
 
-    const nextErrors = {};
-    if (!payload.name) nextErrors.name = errorNameRequired;
-    else if (!isValidName(payload.name)) nextErrors.name = errorNameInvalid;
-    if (!payload.email) nextErrors.email = errorEmailRequired;
-    else if (!isValidEmail(payload.email)) nextErrors.email = errorEmailInvalid;
-    if (!payload.phone) nextErrors.phone = errorPhoneRequired;
-    else if (!isValidPhoneNumber(payload.phone)) nextErrors.phone = errorPhoneInvalid;
-    if (!payload.message) nextErrors.message = errorMessageRequired;
-    else if (!hasMinText(payload.message, messageMinLength)) {
-      nextErrors.message = errorMessageMin;
-    }
+    const nextErrors = getErrors(payload);
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -712,7 +726,7 @@ export default function VolunteersFeedback(props = {}) {
               ) : null}
             </FeedbackHeader>
 
-            <FeedbackForm onSubmit={handleSubmit} noValidate>
+            <FeedbackForm onSubmit={handleSubmit} onBlur={checkOnLeave} noValidate>
               <Row gutter={[gridColumnGap, gridRowGap]}>
                 <Col xs={24} md={8}>
                   <FieldWrap>
@@ -721,6 +735,7 @@ export default function VolunteersFeedback(props = {}) {
                     </FieldLabel>
                     <FieldInput
                       id={`${fieldId}-name`}
+                      name="name"
                       type="text"
                       value={formData.name}
                       placeholder={namePlaceholder}
@@ -743,6 +758,7 @@ export default function VolunteersFeedback(props = {}) {
                     </FieldLabel>
                     <FieldInput
                       id={`${fieldId}-email`}
+                      name="email"
                       type="email"
                       value={formData.email}
                       placeholder={emailPlaceholder}
@@ -765,6 +781,7 @@ export default function VolunteersFeedback(props = {}) {
                     </FieldLabel>
                     <FieldInput
                       id={`${fieldId}-phone`}
+                      name="phone"
                       type="tel"
                       value={formData.phone}
                       placeholder={phonePlaceholder}
@@ -788,6 +805,7 @@ export default function VolunteersFeedback(props = {}) {
                     </FieldLabel>
                     <FieldTextArea
                       id={`${fieldId}-message`}
+                      name="message"
                       value={formData.message}
                       placeholder={messagePlaceholder}
                       aria-invalid={Boolean(errors.message)}

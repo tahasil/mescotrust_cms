@@ -215,6 +215,31 @@ a {
   color: rgba(0, 0, 0, 0.6);
 }
 
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 2000;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--primary-text-color);
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  color: #ffffff;
+  transform: none;
+}
+
+/* Ant Design's own error red is 3.3:1 on white. The message pop-up opens
+   outside .public-site, so it's named too. */
+.public-site .ant-form-item .ant-form-item-explain-error,
+.leave-message-modal .ant-form-item .ant-form-item-explain-error {
+  color: var(--primary-text-color);
+}
+
 /* Links inside CMS rich text sit in running text, so they use the text-safe
    red (the brand red is 4.1:1 on the cream background). */
 .cms-rich-text a:not([style*="color"]) {

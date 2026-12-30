@@ -467,6 +467,10 @@ export default function PublicShell({
         flexDirection: "column",
       }}
     >
+      {/* Shows only when reached with Tab: past the notices and the whole menu. */}
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <RoutePopupHost />
       {hasAppearanceHeaderRibbon ? (
         <AppearanceHeaderRibbon {...appearanceHeaderRibbon} />
@@ -476,7 +480,7 @@ export default function PublicShell({
           ? <Fragment key={`fallback-header-${index}`}>{fallbackHeader}</Fragment>
           : renderGlobalComponent(id, `before-${id}-${index}`),
       )}
-      <div style={{ flex: 1 }}>{children}</div>
+      <div id="main-content" tabIndex={-1} style={{ flex: 1, outline: "none" }}>{children}</div>
       {afterRenderOrder.map((id, index) =>
         id === "__fallback_footer__"
           ? <Fragment key={`fallback-footer-${index}`}>{fallbackFooter}</Fragment>

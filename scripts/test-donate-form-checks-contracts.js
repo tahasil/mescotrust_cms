@@ -44,6 +44,22 @@ const initiateRoute = read("app/api/payment/initiate/route.js");
 const donateNow = read("components/site/DonateNow/DonateNow.js");
 const pushWidget = read("components/site/PushNotification/PushNotificationWidget.js");
 
+test("0. a stranger who types a donor's mobile sees no part of a PAN, address, city or pincode", () => {
+  const masks = between(lookupRoute, "const ON_FILE", "function logLookupDebug");
+  const maskByField = new Function(
+    "toTrimmedString",
+    "toDigits",
+    `${masks}; return maskByField;`,
+  )((value) => String(value ?? "").trim(), (value) => String(value ?? "").replace(/\D/g, ""));
+  for (const [field, value] of [["pan", "ABCDE1234F"], ["address", "12 Hill Road"], ["city", "Mumbai"], ["state", "Goa"], ["pincode", "400050"]]) {
+    assert.equal(maskByField(field, value), "******", field);
+    assert.equal(maskByField(field, ""), "", `${field} not on file`);
+  }
+  assert.equal(maskByField("name", "Asha Khan"), "A**** K****");
+  assert.equal(maskByField("mobile", "9876543210"), "********10");
+  assert.equal(maskByField("email", "asha@gmail.com"), "as****@****");
+});
+
 test("1. lookup sends no past donation, status or record ID before the code", () => {
   const getHandler = between(lookupRoute, "export async function GET", "export async function POST");
   for (const field of ["lastDonation", "matchedSubmissionId", "matchedStatus"]) {

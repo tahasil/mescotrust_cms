@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import dayjs from "dayjs";
 import Image from "next/image";
 import styled from "styled-components";
@@ -23,7 +23,8 @@ import {
 import { ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { FORM_DEFAULTS } from "@/lib/forms/constants";
 import { isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
-import { getColor } from "@/styles/Theme";
+import { antdCheckOnLeave } from "@/components/common/useCheckOnLeave";
+import { getColor, getSmallButtonFill } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 
@@ -36,6 +37,9 @@ const DEFAULT_STYLE_SETTINGS = {
   ...FORM_DEFAULTS.styleSettings,
 };
 const CAPTCHA_TYPES = new Set(["alphanumeric", "math", "checkbox_v2"]);
+// Checked once the visitor leaves them. Choices, dates and files are finished
+// the moment they're picked, so those are checked straight away as well.
+const TYPED_QUESTION_TYPES = new Set(["short_text", "paragraph", "email", "phone", "url", "number"]);
 
 function normalizeText(value, fallback = "") {
   return String(value ?? fallback).trim();
@@ -651,6 +655,18 @@ const FormShell = styled.div`
   }
 `;
 
+/**
+ * Form.Item puts aria-required on whatever it holds. antd draws both groups as
+ * a plain <div>, where that means nothing: the radio group needs its role for
+ * it, and a checkbox group can't have it at all.
+ */
+const RadioQuestion = forwardRef(function RadioQuestion(props, ref) {
+  return <Radio.Group {...props} ref={ref} role="radiogroup" />;
+});
+const CheckboxQuestion = forwardRef(function CheckboxQuestion({ "aria-required": _required, ...props }, ref) {
+  return <Checkbox.Group {...props} ref={ref} role="group" />;
+});
+
 export default function FormEmbed(props = {}) {
   const [form] = Form.useForm();
   const mode = normalizeText(props.mode || "formId");
@@ -807,7 +823,8 @@ export default function FormEmbed(props = {}) {
       inputBorderColor: resolveThemeColorValue(runtimeStyleSettings.inputBorderColor),
       inputFocusColor: resolveThemeColorValue(runtimeStyleSettings.inputFocusColor),
       inputErrorColor: resolveThemeColorValue(runtimeStyleSettings.inputErrorColor),
-      buttonBgColor: resolveThemeColorValue(runtimeStyleSettings.buttonBgColor),
+      // White on the brand red is too faint at this size, so it becomes the darker red.
+      buttonBgColor: resolveThemeColorValue(getSmallButtonFill(runtimeStyleSettings.buttonBgColor)),
       buttonHoverColor: resolveThemeColorValue(runtimeStyleSettings.buttonHoverColor),
       buttonFocusColor: resolveThemeColorValue(runtimeStyleSettings.buttonFocusColor),
       buttonTextColor: resolveThemeColorValue(runtimeStyleSettings.buttonTextColor),
@@ -1294,7 +1311,7 @@ export default function FormEmbed(props = {}) {
           extra={descriptionText || undefined}
           rules={fieldRules}
           getValueProps={type === "file" ? () => ({}) : undefined}
-          validateTrigger={["onChange", "onBlur"]}
+          validateTrigger={TYPED_QUESTION_TYPES.has(type) ? "onBlur" : ["onChange", "onBlur"]}
         >
           {type === "short_text" || type === "email" || type === "phone" || type === "url" ? (
             <Input
@@ -1329,7 +1346,8 @@ export default function FormEmbed(props = {}) {
           ) : null}
 
           {type === "single_choice" ? (
-            <Radio.Group
+            <RadioQuestion
+              aria-label={label}
               disabled={submitting}
               options={options.map((option) => ({
                 label: option.label || option.key,
@@ -1339,7 +1357,8 @@ export default function FormEmbed(props = {}) {
           ) : null}
 
           {type === "multiple_choice" ? (
-            <Checkbox.Group
+            <CheckboxQuestion
+              aria-label={label}
               disabled={submitting}
               options={options.map((option) => ({
                 label: option.label || option.key,
@@ -1557,6 +1576,7 @@ export default function FormEmbed(props = {}) {
 
       <Form
         form={form}
+        {...antdCheckOnLeave(form)}
         initialValues={initialFormValues}
         layout="vertical"
         requiredMark

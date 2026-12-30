@@ -623,7 +623,8 @@ export const MobileMenu = styled.div`
   bottom: 0;
   width: min(320px, 85vw);
   background: ${(props) => props.$headerBgValue || "transparent"};
-  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.3);
+  /* Only while it's open: closed, it waits just off-screen and its shadow darkened the page's right edge. */
+  box-shadow: ${(props) => (props.$open ? "-4px 0 24px rgba(0, 0, 0, 0.3)" : "none")};
   z-index: ${(props) => (props.$preview ? 2 : 1003)};
   padding: 80px 24px 24px;
   overflow-y: auto;

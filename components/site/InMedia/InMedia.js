@@ -181,7 +181,8 @@ const ProfileOverlay = styled.div`
   @media (hover: hover) and (pointer: fine) {
     display: flex;
 
-    .card-wrapper:hover & {
+    .card-wrapper:hover &,
+    .card-wrapper:focus-within:has(button:focus-visible) & {
       transform: scale(1);
       opacity: 1;
       /* Clicks pass through to the card (e.g. "Read the article"); only the
@@ -212,7 +213,8 @@ const ViewBtn = styled.button`
     background 0.25s ease,
     border-color 0.25s ease,
     color 0.25s ease;
-  .card-wrapper:hover & {
+  .card-wrapper:hover &,
+  .card-wrapper:focus-within:has(button:focus-visible) & {
     opacity: 1;
     transform: scale(1);
   }
@@ -550,6 +552,7 @@ export default function InMedia(props) {
                         ) : null}
                         {image && (
                           <CardViewBtn
+                            aria-label={name ? `View ${name}` : undefined}
                             onClick={() => {
                               setSelectedItem(item);
                               setModalOpen(true);
@@ -563,6 +566,7 @@ export default function InMedia(props) {
                     {image && (
                       <ProfileOverlay>
                         <ViewBtn
+                          aria-label={name ? `View ${name}` : undefined}
                           onClick={() => {
                             setSelectedItem(item);
                             setModalOpen(true);

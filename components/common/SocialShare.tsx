@@ -65,7 +65,7 @@ export default function SocialShare({
   const firstActionRef = useRef<HTMLAnchorElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
-  const [toastText, setToastText] = useState("Link copied successfully");
+  const [toastText, setToastText] = useState("");
 
   const shareData = useMemo(
     () => ({

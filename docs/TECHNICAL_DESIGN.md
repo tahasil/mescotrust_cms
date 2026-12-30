@@ -615,7 +615,7 @@ Utility file: `lib/ccavenue.js` â€” exports `encrypt(data, workingKey)` and
 ### 4.5 Auto-fill Donor Lookup
 
 `GET /api/payment/donor-lookup?q=<email_or_mobile>`
-- Finds the latest donation matching the email or mobile and returns the donor's details **masked**, plus a `verificationToken`
+- Finds the latest donation matching the email or mobile and returns the donor's details **masked**, plus a `verificationToken`. Shown: first letters of the name (`A**** K****`), first two of the email (`as****@****`), last two digits of the mobile. PAN, address, city, state and pincode only say `******` when on file, and `hasPan` says whether there is a PAN
 - Nothing about past donations (amount, purpose, schemes, status) and no record IDs: `verificationToken` is an encrypted reference to the matched donation (`lib/donations/donorLookupRef.js`, AES-256-GCM), good for 10 minutes for the email code and 2 hours for payment. Payment initiate reads the linked donation from it (`lookup.lookupToken`), never from an ID the browser sends
 - 15 lookups per address in 10 minutes (in memory, per server process; the address comes from `lib/clientIp.js`, so a made-up `X-Forwarded-For` doesn't reset it)
 - Used by the "Email / Mobile No." field at top of form; the donor can donate with the masked details on file

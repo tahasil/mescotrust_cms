@@ -5,6 +5,7 @@ import { useFormState, useFormStatus } from "react-dom";
 import { Checkbox, Col, ConfigProvider, Row, notification } from "antd";
 import styled from "styled-components";
 import { submitContact } from "@/app/actions/contact";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 import { FullWidthBackground, PageContainer, getColor, getTextColor } from "@/styles/Theme";
 import {
   hasMinText,
@@ -37,6 +38,9 @@ function listFromValue(value, separator = ",") {
     .map((item) => item.trim())
     .filter(Boolean);
 }
+
+// The "Minimum Age: 18 years" on the page's eligibility list.
+const MINIMUM_AGE = 18;
 
 const Wrapper = styled.div`
   width: 100%;
@@ -527,9 +531,7 @@ export default function Volunteer(props = {}) {
     }
   }, [state, successTitle, successMessage, failureTitle, failureMessage]);
 
-  const handleSubmit = (event) => {
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+  const getErrors = (formData) => {
     const name = normalizeText(formData.get("name"));
     const email = normalizeText(formData.get("email"));
     const phone = normalizeText(formData.get("phone"));
@@ -545,7 +547,10 @@ export default function Volunteer(props = {}) {
     if (!phone) nextErrors.phone = errorPhoneRequired;
     if (phone && !isValidPhoneNumber(phone)) nextErrors.phone = errorPhoneInvalid;
     if (!ageVal) nextErrors.age = errorAgeRequired;
-    if (ageVal && !isValidAge(ageVal)) nextErrors.age = errorAgeInvalid;
+    if (ageVal && !isValidAge(ageVal, 1)) nextErrors.age = errorAgeInvalid;
+    else if (ageVal && !isValidAge(ageVal, MINIMUM_AGE)) {
+      nextErrors.age = `Volunteers need to be at least ${MINIMUM_AGE} years old`;
+    }
     if (!availabilityVal) nextErrors.availability = errorAvailabilityRequired;
     if (availabilityVal && !/^\d{1,3}$/.test(availabilityVal)) {
       nextErrors.availability = errorAvailabilityInvalid;
@@ -554,6 +559,18 @@ export default function Volunteer(props = {}) {
     if (motivationVal && !hasMinText(motivationVal, 5)) {
       nextErrors.motivation = errorMotivationMin;
     }
+    return nextErrors;
+  };
+
+  const checkOnLeave = useCheckOnLeave(
+    (name) => (formRef.current && getErrors(new FormData(formRef.current))[name]) || "",
+    showIn(setValidationErrors),
+  );
+
+  const handleSubmit = (event) => {
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const nextErrors = getErrors(formData);
 
     if (Object.keys(nextErrors).length > 0) {
       event.preventDefault();
@@ -570,8 +587,9 @@ export default function Volunteer(props = {}) {
     const education = text(formData.get("education"));
     const occupation = text(formData.get("occupation"));
     const experience = text(formData.get("experience"));
-    const motivation = motivationVal;
-    const availability = availabilityVal;
+    const ageVal = normalizeText(formData.get("age"));
+    const motivation = normalizeText(formData.get("motivation"));
+    const availability = normalizeText(formData.get("availability"));
 
     const details = [
       `Age: ${ageVal || "-"}`,
@@ -645,7 +663,7 @@ export default function Volunteer(props = {}) {
   const checkboxColor = colorFromKey(checkboxColorKey, getColor("primary"));
   const areasTextColor = colorFromKey(areasTextColorKey, labelColor);
   const requiredStarColor = colorFromKey(requiredStarColorKey, "#E03C33");
-  const errorTextColor = colorFromKey(errorTextColorKey, "#E03C33");
+  const errorTextColor = getTextColor(errorTextColorKey || "primary");
 
   const submitBtnBgColor = colorFromKey(submitBtnBgColorKey, getColor("black"));
   const submitBtnTextColor = colorFromKey(submitBtnTextColorKey, "#ffffff");
@@ -882,6 +900,7 @@ export default function Volunteer(props = {}) {
                   ref={formRef}
                   action={formAction}
                   onSubmit={handleSubmit}
+                  onBlur={checkOnLeave}
                   className="volunteer-form"
                   noValidate
                 >

@@ -8,10 +8,13 @@ import {
   LIMITS,
   POST_TYPE_LABELS,
   PROFILE_STATUS_LABELS,
+  normalizePostInput,
+  normalizeProfileInput,
 } from "@/lib/alumni/alumniRules";
 import InnerPageHero from "@/components/site/InnerPageHero/InnerPageHero";
 import { PageContainer } from "@/styles/Theme";
 import { isValidEmail } from "@/lib/formValidation";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 import { AlumniStyles, Avatar, Field, Notice } from "./AlumniUi";
 import { alumniFetch, formatDay, postHref, profileHref } from "./alumniClient";
 
@@ -98,6 +101,18 @@ function SignIn({ registrationOpen, onSignedIn }) {
     return () => clearTimeout(timer);
   }, [resendIn]);
 
+  // One field per step: leaving it empty says nothing until the button is pressed.
+  const checkOnLeave = useCheckOnLeave(
+    (name) => {
+      if (name === "email") {
+        if (!email.trim()) return undefined;
+        return isValidEmail(email) ? "" : "Enter a valid email address.";
+      }
+      return code && code.length !== 6 ? "Enter the 6-digit code from the email." : undefined;
+    },
+    (_name, message) => setError(message),
+  );
+
   const requestCode = async (event) => {
     event?.preventDefault();
     if (!isValidEmail(email)) {
@@ -140,7 +155,7 @@ function SignIn({ registrationOpen, onSignedIn }) {
   return (
     <div className="fable-card" style={{ padding: "clamp(22px,3vw,40px)", width: "100%", maxWidth: 520 }}>
       {!challenge ? (
-        <form onSubmit={requestCode} noValidate>
+        <form onSubmit={requestCode} onBlur={checkOnLeave} noValidate>
           <h2 className="al-h2" style={{ marginBottom: 14 }}>Sign in or join</h2>
           <p className="al-hint" style={{ fontSize: 15, marginBottom: 20 }}>
             Enter your email and we&apos;ll send you a 6-digit code. No password needed.
@@ -156,7 +171,10 @@ function SignIn({ registrationOpen, onSignedIn }) {
               inputMode="email"
               required
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (error) setError("");
+              }}
               aria-invalid={error ? "true" : undefined}
               aria-describedby={error ? "al-email-error" : undefined}
             />
@@ -168,7 +186,7 @@ function SignIn({ registrationOpen, onSignedIn }) {
           </div>
         </form>
       ) : (
-        <form onSubmit={verify} noValidate>
+        <form onSubmit={verify} onBlur={checkOnLeave} noValidate>
           <h2 className="al-h2" style={{ marginBottom: 14 }}>Check your email</h2>
           <p className="al-hint" style={{ fontSize: 15, marginBottom: 20 }} aria-live="polite">
             {challenge.message}
@@ -182,7 +200,10 @@ function SignIn({ registrationOpen, onSignedIn }) {
               autoComplete="one-time-code"
               maxLength={6}
               value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(event) => {
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                if (error) setError("");
+              }}
               aria-invalid={error ? "true" : undefined}
               aria-describedby={error ? "al-code-error" : undefined}
               style={{ letterSpacing: "0.4em", fontSize: 20 }}
@@ -237,6 +258,12 @@ function ProfileForm({ initial, settings, isNew, disabled, onSaved }) {
     if (fieldErrors[name]) setFieldErrors((current) => ({ ...current, [name]: "" }));
   };
 
+  // The same rules the server uses.
+  const checkOnLeave = useCheckOnLeave(
+    (name) => normalizeProfileInput(values, settings).errors[name] || "",
+    showIn(setFieldErrors),
+  );
+
   const submit = async (event) => {
     event.preventDefault();
     setBusy(true);
@@ -270,7 +297,7 @@ function ProfileForm({ initial, settings, isNew, disabled, onSaved }) {
   const err = (name) => fieldErrors[name] || "";
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate>
+    <form ref={formRef} onSubmit={submit} onBlur={checkOnLeave} noValidate>
       <div className="al-form">
         <Field label="Full name" htmlFor="al-fullName" error={err("fullName")}>
           <input {...fieldProps("fullName")} autoComplete="name" maxLength={LIMITS.fullName} aria-required="true" />
@@ -367,13 +394,14 @@ function ProfileForm({ initial, settings, isNew, disabled, onSaved }) {
               onChange={set("consent")}
               disabled={disabled || busy}
               aria-invalid={fieldErrors.consent ? "true" : undefined}
+              aria-describedby={fieldErrors.consent ? "al-consent-error" : undefined}
             />
             <span>
               I agree that MESCO Trust may keep these details and show my name, photo, batch, work and city to
               visitors of the alumni network. My phone number is never shown.
             </span>
           </label>
-          {fieldErrors.consent ? <p className="al-error">{fieldErrors.consent}</p> : null}
+          {fieldErrors.consent ? <p id="al-consent-error" className="al-error" role="alert">{fieldErrors.consent}</p> : null}
         </div>
       </div>
       {error ? (
@@ -465,15 +493,31 @@ function ComposePost({ types, initialType, needsApproval, onPosted }) {
   const formRef = useRef(null);
   const imageRef = useRef(null);
 
+  const clearErrors = (...names) => {
+    if (names.some((name) => fieldErrors[name])) {
+      setFieldErrors((current) => ({ ...current, ...Object.fromEntries(names.map((name) => [name, ""])) }));
+    }
+  };
   const setTop = (name) => (event) => {
     setValues((current) => ({ ...current, [name]: event.target.value }));
     setDone("");
+    clearErrors(name);
   };
   const setNested = (group, name) => (event) => {
     const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
     setValues((current) => ({ ...current, [group]: { ...current[group], [name]: value } }));
     setDone("");
+    // A job needs a link or an email, so filling in either settles the other.
+    clearErrors(`${group}.${name}`, ...(name === "applyUrl" || name === "applyEmail" ? ["job.applyUrl"] : []));
   };
+
+  // The same rules the server uses. "Add a link or an email" waits for the
+  // button: whoever leaves the link empty may be about to add the email.
+  const checkOnLeave = useCheckOnLeave((name) => {
+    if (name === "job.applyUrl" && !values.job.applyUrl.trim()) return undefined;
+    return normalizePostInput(values, { allowedTypes: types }).errors[name] || "";
+  }, showIn(setFieldErrors));
+
   const err = (name) => fieldErrors[name] || "";
 
   const submit = async (event) => {
@@ -515,7 +559,7 @@ function ComposePost({ types, initialType, needsApproval, onPosted }) {
   if (!types.length) return <p className="al-hint">Members can't add posts at the moment.</p>;
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate>
+    <form ref={formRef} onSubmit={submit} onBlur={checkOnLeave} noValidate>
       <div className="al-form">
         <Field label="What are you posting?" htmlFor="al-post-type" error={err("type")}>
           <select id="al-post-type" name="type" value={values.type} onChange={setTop("type")} disabled={busy}>

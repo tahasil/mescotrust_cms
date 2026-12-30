@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ searchParams }) {
   const query = searchParams?.q ? String(searchParams.q).trim() : "";
   return {
-    title: query ? `Search: "${query}" | MESCO Trust` : "Site Search | MESCO Trust",
+    title: query ? `Search: "${query}"` : "Site Search",
     description:
       "Search across all MESCO Trust pages, events, blogs, news, and annual reports.",
   };

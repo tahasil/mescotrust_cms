@@ -566,6 +566,7 @@ export default function CommitteeMembers(props) {
                   {meta ? <p className="meta">{meta}</p> : null}
                   <TouchActionBtn
                     type="primary"
+                    aria-label={`View Profile: ${member.name}`}
                     onClick={(e) => {
                       e.currentTarget?.blur();
                       openProfile();
@@ -577,6 +578,7 @@ export default function CommitteeMembers(props) {
                 <ProfileOverlay>
                   <ViewProfileBtn
                     type="primary"
+                    aria-label={`View Profile: ${member.name}`}
                     onClick={(e) => {
                       e.currentTarget?.blur();
                       openProfile();
@@ -595,6 +597,8 @@ export default function CommitteeMembers(props) {
       <ProfileModal
         className="committee-members-modal"
         open={profileModalOpen}
+        // Names the dialog for screen readers; the name is already on the card inside.
+        title={selectedMember?.name || "Profile"}
         onCancel={() => {
           if (typeof document !== "undefined" && document.activeElement) {
             document.activeElement.blur();
@@ -608,6 +612,7 @@ export default function CommitteeMembers(props) {
         destroyOnClose
         data-lenis-prevent
         styles={{
+          header: { position: "absolute", width: 1, height: 1, margin: 0, padding: 0, overflow: "hidden", clipPath: "inset(50%)" },
           content: {
             background: componentColorVars["--committee-modal-bg"],
             ...componentColorVars,

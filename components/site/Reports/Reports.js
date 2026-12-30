@@ -171,7 +171,8 @@ const ProfileOverlay = styled.div`
   @media (hover: hover) and (pointer: fine) {
     display: flex;
 
-    .card-wrapper:hover & {
+    .card-wrapper:hover &,
+    .card-wrapper:focus-within:has(:focus-visible) & {
       transform: scale(1);
       opacity: 1;
       pointer-events: auto;
@@ -199,11 +200,13 @@ const ViewBtn = styled.a`
     background 0.25s ease,
     border-color 0.25s ease,
     color 0.25s ease;
-  .card-wrapper:hover & {
+  .card-wrapper:hover &,
+  .card-wrapper:focus-within:has(:focus-visible) & {
     opacity: 1;
     transform: scale(1);
   }
-  &:hover {
+  &:hover,
+  &:focus-visible {
     border-color: var(--reports-button-hover-border);
     background: var(--reports-button-hover-bg);
     color: var(--reports-button-hover-text);
@@ -539,6 +542,7 @@ export default function Reports(props) {
             const imageMobile = (item?.imageMobile ?? "").toString().trim();
             const image = imageDesktop || imageMobile;
             const pdfUrl = (item?.pdfUrl ?? "").toString().trim();
+            const viewLabel = ["View", name, tag && `(${tag})`].filter(Boolean).join(" ");
             const configuredTarget = normalizePdfTarget(item?.target, "_blank");
             const opensPdfModal =
               configuredTarget === "modal" && isPdfDocumentUrl(pdfUrl);
@@ -582,6 +586,7 @@ export default function Reports(props) {
                         <CardViewBtn
                           as="button"
                           type="button"
+                          aria-label={viewLabel}
                           aria-haspopup="dialog"
                           onClick={(event) =>
                             openPdf({
@@ -596,6 +601,7 @@ export default function Reports(props) {
                       ) : (
                         <CardViewBtn
                           href={pdfUrl}
+                          aria-label={viewLabel}
                           target={target}
                           rel={target === "_blank" ? "noopener noreferrer" : undefined}
                         >
@@ -610,6 +616,7 @@ export default function Reports(props) {
                       <ViewBtn
                         as="button"
                         type="button"
+                        aria-label={viewLabel}
                         aria-haspopup="dialog"
                         onClick={(event) =>
                           openPdf({
@@ -624,6 +631,7 @@ export default function Reports(props) {
                     ) : (
                       <ViewBtn
                         href={pdfUrl}
+                        aria-label={viewLabel}
                         target={target}
                         rel={target === "_blank" ? "noopener noreferrer" : undefined}
                       >

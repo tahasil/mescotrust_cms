@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Form, Input, Modal, message } from "antd";
+import { antdCheckOnLeave } from "@/components/common/useCheckOnLeave";
 import styled from "styled-components";
 import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -190,6 +191,7 @@ export default function LeaveusamessageModal(props = {}) {
                 </h3>
               </div>
             }
+            className="leave-message-modal"
             open={isModalOpen}
             onCancel={() => setIsModalOpen(false)}
             footer={null}
@@ -197,6 +199,7 @@ export default function LeaveusamessageModal(props = {}) {
           >
             <Form
               form={form}
+              {...antdCheckOnLeave(form)}
               layout="vertical"
               onFinish={handleSubmit}
               style={{ marginTop: 20 }}

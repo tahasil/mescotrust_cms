@@ -10,7 +10,7 @@ import {
 } from "@/helpers/socialShare";
 import Blog from "@/models/Blog";
 import ThemeConfig from "@/models/ThemeConfig";
-import { extractGlobalSeoFromTheme, parseMetaKeywords } from "@/lib/seo";
+import { browserTitle, extractGlobalSeoFromTheme, parseMetaKeywords } from "@/lib/seo";
 import { getBlogImageSources } from "@/components/blog/blogDisplay";
 import PageBuilderPage from "@/components/cms/PageBuilderPage";
 import { serializeJsonLd } from "@/lib/security/jsonLd";
@@ -79,14 +79,14 @@ export async function generateMetadata({ params }) {
     ]);
     if (!post) {
       return {
-        title: "Blog Post Not Found | MESCO Trust",
+        title: "Blog Post Not Found",
         description: "The requested blog post could not be found.",
         robots: { index: false, follow: false, nocache: true },
       };
     }
     const share = getBlogShareMeta(post, themeDoc, params.slug);
     return {
-      title: share.title,
+      title: browserTitle(share.title),
       description: share.description,
       ...(share.keywords?.length ? { keywords: share.keywords } : {}),
       alternates: { canonical: `/blog/${params.slug}` },
@@ -108,7 +108,7 @@ export async function generateMetadata({ params }) {
     };
   } catch {
     return {
-      title: "Blog Post Not Found | MESCO Trust",
+      title: "Blog Post Not Found",
       robots: { index: false, follow: false, nocache: true },
     };
   }

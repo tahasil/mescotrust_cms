@@ -8,7 +8,8 @@ import {
   ClockCircleOutlined,
 } from "@ant-design/icons";
 import styled from "styled-components";
-import { isValidPersonName } from "@/lib/formValidation";
+import { isValidEmail, isValidPersonName } from "@/lib/formValidation";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 const CommentsSection = styled.div`
   margin-top: 48px;
@@ -117,7 +118,7 @@ const CommentForm = styled.div`
     margin-top: 6px;
     font-size: 12px;
     line-height: 1.4;
-    color: #E03C33;
+    color: var(--primary-text-color, #C0322A);
   }
 `;
 
@@ -174,14 +175,21 @@ export default function BlogComments({ slug }) {
       .finally(() => setLoading(false));
   }, [slug]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const getErrors = () => {
     const nextErrors = {};
     if (!name.trim()) nextErrors.name = "Name is required";
     else if (!isValidPersonName(name)) nextErrors.name = "Please enter your name without numbers or symbols";
     if (!email.trim()) nextErrors.email = "Email is required";
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = "Please enter a valid email address";
+    if (email.trim() && !isValidEmail(email)) nextErrors.email = "Please enter a valid email address";
     if (!comment.trim()) nextErrors.comment = "Comment is required";
+    return nextErrors;
+  };
+
+  const checkOnLeave = useCheckOnLeave((field) => getErrors()[field] || "", showIn(setErrors));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const nextErrors = getErrors();
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
@@ -255,7 +263,7 @@ export default function BlogComments({ slug }) {
         <p className="form-desc">
           Your email address will not be published. Required fields are marked *
         </p>
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} onBlur={checkOnLeave} noValidate>
           <Row gutter={[16, 0]}>
             <Col xs={24} sm={12}>
               <div className="form-group">
@@ -264,6 +272,7 @@ export default function BlogComments({ slug }) {
                 </label>
                 <input
                   id="blog-comment-name"
+                  name="name"
                   aria-invalid={Boolean(errors.name)}
                   aria-describedby={errors.name ? "blog-comment-name-error" : undefined}
                   className="form-field"
@@ -286,6 +295,7 @@ export default function BlogComments({ slug }) {
                 </label>
                 <input
                   id="blog-comment-email"
+                  name="email"
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "blog-comment-email-error" : undefined}
                   className="form-field"
@@ -309,6 +319,7 @@ export default function BlogComments({ slug }) {
             </label>
             <textarea
               id="blog-comment-comment"
+              name="comment"
               aria-invalid={Boolean(errors.comment)}
               aria-describedby={errors.comment ? "blog-comment-comment-error" : undefined}
               className="form-field"

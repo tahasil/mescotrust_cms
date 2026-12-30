@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import DonorDetailsForm from "./DonorDetailsForm";
 import { saveResponseAsFile } from "./saveResponseAsFile";
+import { isValidEmail, toDigits } from "@/lib/formValidation";
+import useCheckOnLeave from "@/components/common/useCheckOnLeave";
 
 /**
  * Public donation history (UAT DON-05).
@@ -142,10 +144,34 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
     }
   };
 
+  // The server reads it the same way (parseIdentifier in lib/donations/donorHistoryAuth.js).
+  const identifierError = () => {
+    const value = identifier.trim();
+    if (value.includes("@")) return isValidEmail(value) ? "" : "Please enter a valid email address.";
+    const digits = toDigits(value).length;
+    return /^[+\d\s()-]+$/.test(value) && digits >= 10 && digits <= 15
+      ? ""
+      : "Please enter a valid email address or mobile number.";
+  };
+
+  // One field per step: leaving it empty says nothing until the button is pressed.
+  const checkOnLeave = useCheckOnLeave(
+    (name) => {
+      if (name === "identifier") return identifier.trim() ? identifierError() : undefined;
+      if (name === "code") return code && code.length !== 6 ? "Enter the 6-digit code from the email." : undefined;
+      return undefined;
+    },
+    (_name, message) => setError(message),
+  );
+
   const handleIdentify = (event) => {
     event.preventDefault();
     if (!identifier.trim()) {
       setError("Enter the email address or mobile number you used when donating.");
+      return;
+    }
+    if (identifierError()) {
+      setError(identifierError());
       return;
     }
     requestCode();
@@ -304,7 +330,7 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
         ) : null}
 
         {step === "identify" ? (
-          <form className="dh-card" onSubmit={handleIdentify} noValidate>
+          <form className="dh-card" onSubmit={handleIdentify} onBlur={checkOnLeave} noValidate>
             {notice ? (
               <p className="dh-notice" aria-live="polite">
                 {notice}
@@ -315,13 +341,19 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
             </label>
             <input
               id="dh-identifier"
+              name="identifier"
+              aria-invalid={error ? "true" : undefined}
+              aria-describedby={error ? "dh-identifier-error" : undefined}
               className="dh-input"
               type="text"
               inputMode="email"
               autoComplete="email"
               placeholder="e.g. you@example.com"
               value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
+              onChange={(event) => {
+                setIdentifier(event.target.value);
+                if (error) setError("");
+              }}
               disabled={busy}
             />
             <p className="dh-hint">
@@ -329,7 +361,7 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
               email address on your donation.
             </p>
             {error ? (
-              <p className="dh-error" role="alert">
+              <p id="dh-identifier-error" className="dh-error" role="alert">
                 {error}
               </p>
             ) : null}
@@ -343,7 +375,7 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
         ) : null}
 
         {step === "code" ? (
-          <form className="dh-card" onSubmit={handleVerify} noValidate>
+          <form className="dh-card" onSubmit={handleVerify} onBlur={checkOnLeave} noValidate>
             <p className="dh-notice" aria-live="polite">
               {notice}
             </p>
@@ -352,6 +384,9 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
             </label>
             <input
               id="dh-code"
+              name="code"
+              aria-invalid={error ? "true" : undefined}
+              aria-describedby={error ? "dh-code-error" : undefined}
               ref={codeInputRef}
               className="dh-input dh-code-input"
               type="text"
@@ -360,11 +395,14 @@ export default function DonationHistoryClient({ donateHref = "/donate-now" }) {
               maxLength={6}
               placeholder="000000"
               value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              onChange={(event) => {
+                setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
+                if (error) setError("");
+              }}
               disabled={busy}
             />
             {error ? (
-              <p className="dh-error" role="alert">
+              <p id="dh-code-error" className="dh-error" role="alert">
                 {error}
               </p>
             ) : null}

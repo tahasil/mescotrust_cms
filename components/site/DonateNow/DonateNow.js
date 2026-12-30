@@ -64,6 +64,7 @@ import {
   sameCart,
 } from "@/lib/donations/donationCart";
 import DonationSuccessPanel from "@/components/donations/DonationSuccessPanel";
+import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 function resolveColor(key, fallback) {
   const colorKey = String(key ?? "").trim();
@@ -118,7 +119,8 @@ function asNumber(value) {
 function formatInr(value) {
   const num = asNumber(value);
   if (!num) return "";
-  return `₹${num.toLocaleString("en-IN")}`;
+  // Whole rupees as they are, paise with both digits: ₹500, ₹60,052.50.
+  return `₹${num.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(num) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
 // A domed building for Zakat, as in the approved mockup. antd has no such icon.
@@ -312,7 +314,7 @@ function getInitialLookupState() {
     verified: false,
     verificationToken: "",
     verificationProof: "",
-    requiresPanLast4: false,
+    hasPan: false,
     masked: null,
     // Which lookup this is, so a late answer for an earlier one is ignored.
     lookupSeq: 0,
@@ -586,6 +588,7 @@ export default function DonateNow(props = {}) {
   const fieldDomId = (key) => `${fieldIdPrefix}-${String(key).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const fieldA11y = (key, error) => ({
     id: fieldDomId(key),
+    "data-check": key,
     "aria-invalid": error ? "true" : undefined,
     "aria-describedby": error ? `${fieldDomId(key)}-error` : undefined,
   });
@@ -717,7 +720,8 @@ export default function DonateNow(props = {}) {
   }, [selectedSchemeEntries]);
 
   const totalCalculatedQuantity = useMemo(() => {
-    return selectedSchemeEntries.reduce((sum, entry) => sum + entry.quantity, 0);
+    // An Other Amount is money, not a number of anything.
+    return selectedSchemeEntries.reduce((sum, entry) => sum + (entry.isOther ? 0 : entry.quantity), 0);
   }, [selectedSchemeEntries]);
 
   const [mobileCartDrawerOpen, setMobileCartDrawerOpen] = useState(false);
@@ -1117,10 +1121,7 @@ export default function DonateNow(props = {}) {
     props?.donateNowCardHoverTextColorKey,
     "",
   );
-  const cardHoverAmount = resolveColor(
-    props?.donateNowCardHoverAmountColorKey,
-    "",
-  );
+  const cardHoverAmount = getTextColor(props?.donateNowCardHoverAmountColorKey) || "";
   const cardActiveBg = resolveColor(
     props?.donateNowCardActiveBgColorKey || props?.donateNowPkgActiveColorKey,
     "#fbebeb",
@@ -1488,7 +1489,7 @@ export default function DonateNow(props = {}) {
         verified: false,
         verificationToken: String(data.verificationToken || ""),
         verificationProof: "",
-        requiresPanLast4: Boolean(data.requiresPanLast4),
+        hasPan: Boolean(data.hasPan),
         masked: data.masked || null,
         lookupSeq: (lookupSeqRef.current += 1),
         lastDonation: null,
@@ -1560,11 +1561,7 @@ export default function DonateNow(props = {}) {
   const setVerificationError = (message) =>
     setErrors((previous) => ({ ...previous, donorVerification: message }));
 
-  // Step 1: the email and mobile must match the donor's record before a code
-  // is emailed. Also used by "Resend code".
-  const sendVerificationCode = async () => {
-    if (!lookupState.found || lookupState.verified || verifyingDonor) return;
-
+  const getVerificationErrors = () => {
     const nextErrors = {};
     if (!isValidEmail(normalizeText(verificationValues.email).toLowerCase())) {
       nextErrors.verifyEmail = "Please enter a valid email";
@@ -1572,6 +1569,18 @@ export default function DonateNow(props = {}) {
     if (!isValidPhone(normalizeText(verificationValues.mobile), 10, 10)) {
       nextErrors.verifyMobile = "Please enter a valid 10-digit mobile number";
     }
+    if (normalizeText(verificationValues.code).length !== VERIFICATION_CODE_LENGTH) {
+      nextErrors.verifyCode = `Enter the ${VERIFICATION_CODE_LENGTH}-digit code from the email`;
+    }
+    return nextErrors;
+  };
+
+  // Step 1: the email and mobile must match the donor's record before a code
+  // is emailed. Also used by "Resend code".
+  const sendVerificationCode = async () => {
+    if (!lookupState.found || lookupState.verified || verifyingDonor) return;
+
+    const { verifyCode: _code, ...nextErrors } = getVerificationErrors();
     if (Object.keys(nextErrors).length > 0) {
       setErrors((previous) => ({ ...previous, ...nextErrors }));
       return;
@@ -1739,7 +1748,7 @@ export default function DonateNow(props = {}) {
     };
   }, []);
 
-  const validateBeforeSubmit = () => {
+  const getFormErrors = () => {
     const nextErrors = {};
 
     if (!isDonorTypeSelected) {
@@ -1758,10 +1767,7 @@ export default function DonateNow(props = {}) {
       }
     }
 
-    if (isExistingDonor && !lookupState.found) {
-      setErrors(nextErrors);
-      return false;
-    }
+    if (isExistingDonor && !lookupState.found) return nextErrors;
 
     DONATE_NOW_BASE_FIELDS.forEach((baseField) => {
       const key = baseField.key;
@@ -1797,7 +1803,7 @@ export default function DonateNow(props = {}) {
       isPanMandatory &&
       isExistingDonor &&
       !lookupState.verified &&
-      !lookupState.requiresPanLast4
+      !lookupState.hasPan
     ) {
       nextErrors.donorVerification = PAN_REQUIRED_VERIFY_MESSAGE;
     }
@@ -1839,9 +1845,41 @@ export default function DonateNow(props = {}) {
       });
     }
 
+    return nextErrors;
+  };
+
+  const validateBeforeSubmit = () => {
+    const nextErrors = getFormErrors();
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
+
+  // Checks a field when the donor leaves it, with the same rules the buttons
+  // use. Purpose waits for the Donate button (schemes are picked on the cards),
+  // and the lookup field runs its own check when it's left.
+  const checkOnLeave = useCheckOnLeave((key) => {
+    if (key === "purpose" || key === "lookup") return undefined;
+    if (key === "verifyEmail" || key === "verifyMobile" || key === "verifyCode") {
+      // Verifying is optional, so only a mistyped value is worth a message.
+      const typed = { verifyEmail: "email", verifyMobile: "mobile", verifyCode: "code" }[key];
+      return normalizeText(verificationValues[typed]) ? getVerificationErrors()[key] || "" : undefined;
+    }
+    return getFormErrors()[key] || "";
+  }, showIn(setErrors));
+
+  // The part of a scheme card that acts as the button. The quantity and amount
+  // sit beside it, not inside: a key pressed on "+" used to remove the scheme.
+  // A click anywhere on the card still counts, through the card itself.
+  const cardChoiceProps = (purposeId, isSelected) => ({
+    role: "button",
+    tabIndex: 0,
+    "aria-pressed": isSelected,
+    onKeyDown: (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      handleToggleScheme(purposeId);
+    },
+  });
 
   const showDonorDetails = () => {
     const panel = detailsPanelRef.current;
@@ -2506,9 +2544,7 @@ export default function DonateNow(props = {}) {
                     return (
                       <PurposeCard
                         key={purpose.id}
-                        role="button"
-                        tabIndex={0}
-                        aria-pressed={isSelected}
+                        data-scheme-card=""
                         $active={isSelected}
                         $cardBg={cardBg}
                         $cardBorder={cardBorder}
@@ -2525,13 +2561,8 @@ export default function DonateNow(props = {}) {
                         $cardActiveAmount={cardActiveAmount}
                         $pkgActiveColor={pkgActiveColor}
                         onClick={() => handleToggleScheme(purpose.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleToggleScheme(purpose.id);
-                          }
-                        }}
                       >
+                        <CardChoice {...cardChoiceProps(purpose.id, isSelected)}>
                         {purpose.cardIcon ? (
                           <CardIconWrap
                             $active={isSelected}
@@ -2567,6 +2598,7 @@ export default function DonateNow(props = {}) {
                         {purpose.cardDescription ? (
                           <p>{purpose.cardDescription}</p>
                         ) : null}
+                        </CardChoice>
                         {isSelected && canChangeQuantity(purpose) ? (
                           <CardQuantityWrap
                             onClick={(e) => e.stopPropagation()}
@@ -2610,9 +2642,7 @@ export default function DonateNow(props = {}) {
                     return (
                       <PurposeCard
                         key="other-amount"
-                        role="button"
-                        tabIndex={0}
-                        aria-pressed={isSelected}
+                        data-scheme-card=""
                         data-other-amount=""
                         $active={isSelected}
                         $cardBg={cardBg}
@@ -2630,14 +2660,8 @@ export default function DonateNow(props = {}) {
                         $cardActiveAmount={cardActiveAmount}
                         $pkgActiveColor={pkgActiveColor}
                         onClick={() => handleToggleScheme(otherAmountPurpose.id)}
-                        onKeyDown={(e) => {
-                          if (e.target !== e.currentTarget) return;
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleToggleScheme(otherAmountPurpose.id);
-                          }
-                        }}
                       >
+                        <CardChoice {...cardChoiceProps(otherAmountPurpose.id, isSelected)}>
                         <CardIconWrap
                           $active={isSelected}
                           $pkgActiveColor={cardActiveBg}
@@ -2648,6 +2672,7 @@ export default function DonateNow(props = {}) {
                         <h4>{OTHER_AMOUNT_LABEL}</h4>
                         <div className="amount">Any amount</div>
                         <p>Give an amount of your choice{typeText ? ` as ${donationCategory}` : ""}.</p>
+                        </CardChoice>
                         {isSelected ? (
                           <CardQuantityWrap
                             onClick={(e) => e.stopPropagation()}
@@ -2662,7 +2687,6 @@ export default function DonateNow(props = {}) {
                               onChange={(event) =>
                                 handleOtherAmount(cartCategory, event.target.value)
                               }
-                              onKeyDown={(event) => event.stopPropagation()}
                             />
                           </CardQuantityWrap>
                         ) : null}
@@ -2686,6 +2710,7 @@ export default function DonateNow(props = {}) {
                 id="donate-now-details-section"
                 ref={detailsPanelRef}
                 tabIndex={-1}
+                onBlur={checkOnLeave}
               >
                 <PanelTitle style={{ color: formHeadingColor }}>
                   {copy.formTitle || "Details"}
@@ -3128,7 +3153,9 @@ export default function DonateNow(props = {}) {
                   <HeartFilled className="cart-icon" aria-hidden="true" />
                   <span className="cart-count">
                     {selectedCount} {selectedCount === 1 ? "Scheme" : "Schemes"}
-                    <span className="cart-qty"> • Qty: {totalCalculatedQuantity}</span>
+                    {totalCalculatedQuantity > 0 ? (
+                      <span className="cart-qty"> • Qty: {totalCalculatedQuantity}</span>
+                    ) : null}
                   </span>
                 </div>
                 <div className="cart-amount-row">
@@ -3201,12 +3228,14 @@ export default function DonateNow(props = {}) {
                         {summaryCategoryText}
                       </span>
                     </div>
-                    <div className="summary-row">
-                      <span className="summary-label">Total Quantity:</span>
-                      <span className="summary-val">
-                        {totalCalculatedQuantity} {totalCalculatedQuantity === 1 ? "unit" : "units"}
-                      </span>
-                    </div>
+                    {totalCalculatedQuantity > 0 ? (
+                      <div className="summary-row">
+                        <span className="summary-label">Total Quantity:</span>
+                        <span className="summary-val">
+                          {totalCalculatedQuantity} {totalCalculatedQuantity === 1 ? "unit" : "units"}
+                        </span>
+                      </div>
+                    ) : null}
                     <div className="summary-row total-row">
                       <span className="total-label">Total Amount:</span>
                       <span className="total-value">
@@ -3558,7 +3587,7 @@ const FieldError = styled.div.attrs({
   "data-donate-error": "true",
 })`
   margin-top: 6px;
-  color: #E03C33;
+  color: ${getTextColor("primary")};
   font-size: 12px;
 `;
 
@@ -3765,6 +3794,17 @@ const CardQuantityWrap = styled.div`
   }
 `;
 
+const CardChoice = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  &:focus {
+    outline: none;
+  }
+`;
+
 const PurposeCard = styled.div`
   border: 1px solid
     ${(props) =>
@@ -3817,10 +3857,8 @@ const PurposeCard = styled.div`
     height: 2px;
     background: #E03C33;
   }
-  &:focus {
-    outline: none;
-  }
-  &:focus-visible {
+  /* The ring goes round the whole card: inside it, overflow would cut it off. */
+  &:has(> [role="button"]:focus-visible) {
     outline: 2px solid ${getColor("primary")};
     outline-offset: 2px;
   }

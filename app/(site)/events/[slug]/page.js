@@ -10,6 +10,7 @@ import {
 } from "@/helpers/socialShare";
 import ThemeConfig from "@/models/ThemeConfig";
 import {
+  browserTitle,
   extractGlobalSeoFromTheme,
   parseMetaKeywords,
 } from "@/lib/seo";
@@ -99,14 +100,14 @@ export async function generateMetadata({ params }) {
     ]);
     if (!event) {
       return {
-        title: "Event Not Found | MESCO Trust",
+        title: "Event Not Found",
         description: "The requested event could not be found.",
         robots: { index: false, follow: false, nocache: true },
       };
     }
     const share = getEventShareMeta(event, themeDoc, params.slug);
     return {
-      title: share.title,
+      title: browserTitle(share.title),
       description: share.description,
       ...(share.keywords?.length ? { keywords: share.keywords } : {}),
       alternates: { canonical: `/events/${params.slug}` },
@@ -126,7 +127,7 @@ export async function generateMetadata({ params }) {
     };
   } catch {
     return {
-      title: "Event Not Found | MESCO Trust",
+      title: "Event Not Found",
       robots: { index: false, follow: false, nocache: true },
     };
   }
