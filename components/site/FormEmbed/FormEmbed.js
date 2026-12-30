@@ -22,6 +22,7 @@ import {
 } from "antd";
 import { ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { FORM_DEFAULTS } from "@/lib/forms/constants";
+import { isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
 import { getColor } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
@@ -321,10 +322,9 @@ function getRulesForQuestion(question) {
       validator: (_, value) => {
         const text = normalizeText(value);
         if (!text) return Promise.resolve();
-        const digits = text.replace(/\D/g, "");
-        return digits.length >= 7 && digits.length <= 15
+        return isValidPhoneNumber(text)
           ? Promise.resolve()
-          : Promise.reject(new Error("Please enter a valid mobile number"));
+          : Promise.reject(new Error(PHONE_ERROR));
       },
     });
   }

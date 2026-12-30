@@ -740,6 +740,17 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     await donateButton(page).click();
     await expect(mobile).not.toHaveAttribute("aria-invalid", "true");
     await expect(city).not.toHaveAttribute("aria-invalid", "true");
+
+    // Phones fill the mobile in with +91; it has to end up as the same number.
+    await mobile.fill("");
+    await mobile.pressSequentially("+91 98765 43210", { delay: 20 });
+    await expect(mobile).toHaveValue("9876543210");
+    // A longer number is refused, not cut to 10 digits that look real.
+    await mobile.fill("");
+    await mobile.pressSequentially("+971 50 123 4567", { delay: 20 });
+    await expect(mobile).toHaveValue("971501234567");
+    await donateButton(page).click();
+    await expect(mobile).toHaveAttribute("aria-invalid", "true");
   });
 
   test("Amount limit: shown while typing, before Donate is clicked", async ({ page }) => {

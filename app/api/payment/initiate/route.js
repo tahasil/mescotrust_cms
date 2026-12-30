@@ -5,10 +5,16 @@ import DonateNowSubmission from "@/models/DonateNowSubmission";
 import ThemeConfig from "@/models/ThemeConfig";
 import { encrypt } from "@/lib/ccavenue";
 import * as razorpay from "@/lib/razorpay";
-import { isValidCity, isValidIndianMobile, isValidPan, isValidPincode } from "@/lib/formValidation";
+import {
+  isValidCity,
+  isValidIndianMobile,
+  isValidPan,
+  isValidPincode,
+  isValidRegion,
+} from "@/lib/formValidation";
 import { PAYMENT_TTL_MS, readLookupRef, readVerificationProof } from "@/lib/donations/donorLookupRef";
 import DonorProfile from "@/models/DonorProfile";
-import { mobileStillValid, overlayProfile } from "@/lib/donations/donorProfile";
+import { mobileStillValid, normalizeProfileMobile, overlayProfile } from "@/lib/donations/donorProfile";
 import {
   CCAVENUE,
   RAZORPAY,
@@ -62,10 +68,20 @@ function sanitizePurposeRuleSnapshot(snapshot) {
   return { ...rest, purpose: purposeWithoutId };
 }
 
-// City is optional; when given it can't contain digits.
-function donorCityError(value) {
-  const city = toSafeString(value);
-  return city && !isValidCity(city) ? "Please enter a city name without numbers" : "";
+// Phones type a curly apostrophe (D’Souza); the payment page gets a plain one.
+function donorName(donor) {
+  return toSafeString(donor?.name).replace(/\u2019/g, "'");
+}
+
+// City, state and country are optional; when given they can't contain digits.
+function donorPlaceError(donor) {
+  const city = toSafeString(donor?.city);
+  if (city && !isValidCity(city)) return "Please enter a city name without numbers";
+  for (const field of ["state", "country"]) {
+    const value = toSafeString(donor?.[field]);
+    if (value && !isValidRegion(value)) return `Please enter a ${field} name without numbers`;
+  }
+  return "";
 }
 
 export async function POST(req) {
@@ -230,8 +246,8 @@ export async function POST(req) {
 
       if (isVerified) {
         const normEmail = toSafeString(donor?.email, 254).toLowerCase();
-        const normMobile = toDigits(donor?.mobile);
-        const normName = toSafeString(donor?.name);
+        const normMobile = normalizeProfileMobile(donor?.mobile);
+        const normName = donorName(donor);
 
         if (!normName || !normEmail || !normMobile) {
           return NextResponse.json(
@@ -257,8 +273,8 @@ export async function POST(req) {
             { status: 400 },
           );
         }
-        const cityError = donorCityError(donor?.city);
-        if (cityError) return NextResponse.json({ error: cityError }, { status: 400 });
+        const placeError = donorPlaceError(donor);
+        if (placeError) return NextResponse.json({ error: placeError }, { status: 400 });
         const typedPincode = toDigits(donor?.pincode);
         if (typedPincode && !isValidPincode(typedPincode)) {
           return NextResponse.json(
@@ -307,8 +323,8 @@ export async function POST(req) {
       }
     } else {
       const normEmail = toSafeString(donor?.email, 254).toLowerCase();
-      const normMobile = toDigits(donor?.mobile);
-      const normName = toSafeString(donor?.name);
+      const normMobile = normalizeProfileMobile(donor?.mobile);
+      const normName = donorName(donor);
 
       if (!normName || !normEmail || !normMobile) {
         return NextResponse.json(
@@ -328,8 +344,8 @@ export async function POST(req) {
           { status: 400 },
         );
       }
-      const cityError = donorCityError(donor?.city);
-      if (cityError) return NextResponse.json({ error: cityError }, { status: 400 });
+      const placeError = donorPlaceError(donor);
+      if (placeError) return NextResponse.json({ error: placeError }, { status: 400 });
 
       // Enforced server-side too: the client checks are bypassable, and a PAN
       // drives 80G tax exemption, so a malformed one must never be stored.

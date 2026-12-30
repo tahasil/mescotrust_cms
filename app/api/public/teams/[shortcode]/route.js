@@ -30,9 +30,11 @@ export async function GET(req, { params }) {
       ? [...doc.members].sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
       : [];
 
+    // Who created or edited the team is admin information, not public.
+    const { createdBy: _createdBy, updatedBy: _updatedBy, ...publicTeam } = doc;
     return NextResponse.json(
       {
-        ...doc,
+        ...publicTeam,
         members,
       },
       {

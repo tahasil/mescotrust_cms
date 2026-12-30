@@ -6,6 +6,7 @@ import { applicationsClosed } from "@/lib/events/applications";
 import ThemeConfig from "@/models/ThemeConfig";
 import { sendEventRegistrationAck } from "@/lib/email";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
+import { isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
 
 // Per-IP rate limit so the public endpoint can't be flooded
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 5 });
@@ -47,6 +48,9 @@ export async function POST(req) {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "Invalid email" }, { status: 400 });
+    }
+    if (phone && !isValidPhoneNumber(phone)) {
+      return NextResponse.json({ error: PHONE_ERROR }, { status: 400 });
     }
 
     await connectDB();

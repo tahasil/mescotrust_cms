@@ -357,16 +357,11 @@ export default function VideoPlaying(props) {
                 }}
               >
                 <img src={coverImageDesktop} alt={coverAlt} loading="lazy" decoding="async" />
-                <button
-                  type="button"
-                  className="chapterPlay"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                >
+                <span className="chapterPlay" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="currentColor">
                     <path d="M8 5v14l11-7L8 5z" />
                   </svg>
-                </button>
+                </span>
               </div>
             )}
           </div>

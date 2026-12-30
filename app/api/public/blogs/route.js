@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Blog from "@/models/Blog";
+import { PUBLIC_BLOG_SELECT } from "@/lib/blogs/publicBlogFields";
 
 function withCache(body, maxAge = 60) {
   return NextResponse.json(body, {
@@ -47,8 +48,8 @@ export async function GET(req) {
       .sort({ publishedAt: -1, updatedAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit);
-    if (select) findQuery.select(select);
-    if (!select || fieldsMode === "full") findQuery.populate("category");
+    findQuery.select(select || PUBLIC_BLOG_SELECT);
+    if (!select) findQuery.populate("category");
 
     const blogsPromise = findQuery.lean();
     const totalPromise = includeTotal ? Blog.countDocuments(filter) : Promise.resolve(null);

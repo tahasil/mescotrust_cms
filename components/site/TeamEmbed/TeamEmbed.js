@@ -6,6 +6,8 @@ import styled from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
+  getTextColor,
   PageContainer,
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -398,13 +400,13 @@ export default function TeamEmbed(props) {
   const titleColor = titleColorKey ? getColor(titleColorKey) : undefined;
   const titleAlign = getTitleAlign(effectiveData, "left", "teamEmbed");
 
-  const componentColor = (keys, fallback) => {
+  const componentColor = (keys, fallback, resolve = getColor) => {
     const list = Array.isArray(keys) ? keys : [keys];
     for (const key of list) {
       const val = String(effectiveData?.[key] ?? "").trim();
-      if (val) return getColor(val);
+      if (val) return resolve(val);
     }
-    return getColor(fallback);
+    return resolve(fallback);
   };
 
   const componentColorVars = {
@@ -419,6 +421,7 @@ export default function TeamEmbed(props) {
     "--committee-button-bg": componentColor(
       ["buttonBgColorKey", "committeeMembersButtonBgColorKey"],
       "primary",
+      getSmallButtonFill,
     ),
     "--committee-button-text": componentColor(
       ["buttonTextColorKey", "committeeMembersButtonTextColorKey"],
@@ -427,6 +430,7 @@ export default function TeamEmbed(props) {
     "--committee-button-border": componentColor(
       ["buttonBorderColorKey", "committeeMembersButtonBorderColorKey"],
       "primary",
+      getSmallButtonFill,
     ),
     "--committee-button-hover-bg": componentColor(
       ["buttonHoverBgColorKey", "committeeMembersButtonHoverBgColorKey"],
@@ -435,6 +439,7 @@ export default function TeamEmbed(props) {
     "--committee-button-hover-text": componentColor(
       ["buttonHoverTextColorKey", "committeeMembersButtonHoverTextColorKey"],
       "primary",
+      getTextColor,
     ),
     "--committee-button-hover-border": componentColor(
       ["buttonHoverBorderColorKey", "committeeMembersButtonHoverBorderColorKey"],
@@ -455,6 +460,7 @@ export default function TeamEmbed(props) {
     "--committee-modal-role": componentColor(
       ["modalRoleColorKey", "committeeMembersModalRoleColorKey"],
       "primary",
+      getTextColor,
     ),
     "--committee-modal-bio": componentColor(
       ["modalBioColorKey", "committeeMembersModalBioColorKey"],

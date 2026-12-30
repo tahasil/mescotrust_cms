@@ -6,7 +6,6 @@ import {
   Col,
   Form,
   Input,
-  Select,
   Upload,
   Checkbox,
   Button,
@@ -25,7 +24,15 @@ import {
   getTitleAlignStyles,
   getSubtitleAlignStyles,
 } from "@/components/site/titleUtils";
-import { isValidEmail, isValidPhone, normalizeText } from "@/lib/formValidation";
+import {
+  isValidEmail,
+  isValidLocation,
+  isValidPersonName,
+  isValidPhoneNumber,
+  normalizeText,
+  PHONE_ERROR,
+} from "@/lib/formValidation";
+import FormSelect from "@/components/common/FormSelect";
 import { resolveFormRoles } from "@/lib/careers/openings";
 
 const InternshipSelectDropdownStyles = createGlobalStyle`
@@ -824,6 +831,11 @@ export default function InternshipUpload(props = {}) {
                                     if (val && !normalizeText(val)) {
                                       return Promise.reject(new Error("Full name cannot be empty"));
                                     }
+                                    if (val && !isValidPersonName(val)) {
+                                      return Promise.reject(
+                                        new Error("Please enter your name without numbers or symbols"),
+                                      );
+                                    }
                                     return Promise.resolve();
                                   },
                                 },
@@ -864,17 +876,15 @@ export default function InternshipUpload(props = {}) {
                                 { required: true, message: "Phone number is required" },
                                 {
                                   validator: (_, val) => {
-                                    if (val && !isValidPhone(val)) {
-                                      return Promise.reject(
-                                        new Error("Please enter a valid 10-digit mobile number"),
-                                      );
+                                    if (val && !isValidPhoneNumber(val)) {
+                                      return Promise.reject(new Error(PHONE_ERROR));
                                     }
                                     return Promise.resolve();
                                   },
                                 },
                               ]}
                             >
-                              <Input size="large" placeholder="Enter phone number..." />
+                              <Input size="large" type="tel" placeholder="Enter phone number..." />
                             </Form.Item>
                           </Col>
 
@@ -884,7 +894,7 @@ export default function InternshipUpload(props = {}) {
                               label="Role Title / Department"
                               rules={[{ required: true, message: "Please select internship role / department" }]}
                             >
-                              <Select
+                              <FormSelect
                                 size="large"
                                 placeholder="Select role / department..."
                                 allowClear
@@ -952,7 +962,7 @@ export default function InternshipUpload(props = {}) {
                             {showWorkMode && (
                               <Col xs={24} sm={showCity ? 12 : 24}>
                                 <Form.Item name="workMode" label="Location & Work Mode">
-                                  <Select
+                                  <FormSelect
                                     size="large"
                                     placeholder="Select work mode..."
                                     popupClassName="internship-upload-dropdown"
@@ -964,7 +974,18 @@ export default function InternshipUpload(props = {}) {
 
                             {showCity && (
                               <Col xs={24} sm={showWorkMode ? 12 : 24}>
-                                <Form.Item name="currentCity" label="Current City / Location">
+                                <Form.Item
+                                  name="currentCity"
+                                  label="Current City / Location"
+                                  rules={[
+                                    {
+                                      validator: (_, val) =>
+                                        !normalizeText(val) || isValidLocation(val)
+                                          ? Promise.resolve()
+                                          : Promise.reject(new Error("Please enter the name of your city or area")),
+                                    },
+                                  ]}
+                                >
                                   <Input size="large" placeholder="e.g. Mumbai, Navi Mumbai..." />
                                 </Form.Item>
                               </Col>
@@ -982,7 +1003,7 @@ export default function InternshipUpload(props = {}) {
                                   label="Duration"
                                   extra="Stipend, if any, is as per MESCO Trust policy."
                                 >
-                                  <Select
+                                  <FormSelect
                                     size="large"
                                     placeholder="Select duration..."
                                     popupClassName="internship-upload-dropdown"

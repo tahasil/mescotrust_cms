@@ -6,7 +6,6 @@ import {
   Col,
   Form,
   Input,
-  Select,
   Upload,
   Checkbox,
   Button,
@@ -24,7 +23,15 @@ import {
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
-import { isValidEmail, isValidPhone, normalizeText } from "@/lib/formValidation";
+import {
+  isValidEmail,
+  isValidLocation,
+  isValidPersonName,
+  isValidPhoneNumber,
+  normalizeText,
+  PHONE_ERROR,
+} from "@/lib/formValidation";
+import FormSelect from "@/components/common/FormSelect";
 import { resolveFormRoles } from "@/lib/careers/openings";
 
 const CareersSelectDropdownStyles = createGlobalStyle`
@@ -864,6 +871,11 @@ export default function CareersUpload(props = {}) {
                                     if (val && !normalizeText(val)) {
                                       return Promise.reject(new Error("Full name cannot be empty"));
                                     }
+                                    if (val && !isValidPersonName(val)) {
+                                      return Promise.reject(
+                                        new Error("Please enter your name without numbers or symbols"),
+                                      );
+                                    }
                                     return Promise.resolve();
                                   },
                                 },
@@ -903,17 +915,15 @@ export default function CareersUpload(props = {}) {
                                 { required: true, message: "Phone number is required" },
                                 {
                                   validator: (_, val) => {
-                                    if (val && !isValidPhone(val)) {
-                                      return Promise.reject(
-                                        new Error("Please enter a valid 10-digit mobile number"),
-                                      );
+                                    if (val && !isValidPhoneNumber(val)) {
+                                      return Promise.reject(new Error(PHONE_ERROR));
                                     }
                                     return Promise.resolve();
                                   },
                                 },
                               ]}
                             >
-                              <Input size="large" placeholder="Enter phone number..." />
+                              <Input size="large" type="tel" placeholder="Enter phone number..." />
                             </Form.Item>
                           </Col>
 
@@ -923,7 +933,7 @@ export default function CareersUpload(props = {}) {
                               label="Position / Role of Interest"
                               rules={[{ required: true, message: "Please select position / role" }]}
                             >
-                              <Select
+                              <FormSelect
                                 size="large"
                                 placeholder="Select position / role..."
                                 allowClear
@@ -980,7 +990,7 @@ export default function CareersUpload(props = {}) {
                             {showExperience && (
                               <Col xs={24} sm={showQualification ? 12 : 24}>
                                 <Form.Item name="experience" label="Total Experience">
-                                  <Select
+                                  <FormSelect
                                     size="large"
                                     placeholder="Select total experience..."
                                     allowClear
@@ -996,7 +1006,18 @@ export default function CareersUpload(props = {}) {
                         {showCity && (
                           <Row gutter={[16, 0]}>
                             <Col span={24}>
-                              <Form.Item name="currentCity" label="Current City / Location">
+                              <Form.Item
+                                name="currentCity"
+                                label="Current City / Location"
+                                rules={[
+                                  {
+                                    validator: (_, val) =>
+                                      !normalizeText(val) || isValidLocation(val)
+                                        ? Promise.resolve()
+                                        : Promise.reject(new Error("Please enter the name of your city or area")),
+                                  },
+                                ]}
+                              >
                                 <Input size="large" placeholder="Enter current city / location..." />
                               </Form.Item>
                             </Col>

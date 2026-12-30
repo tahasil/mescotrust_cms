@@ -10,7 +10,8 @@ import {
   hasMinText,
   isValidEmail,
   isValidName,
-  isValidPhone,
+  isValidPhoneNumber,
+  PHONE_ERROR,
   normalizeText,
 } from "@/lib/formValidation";
 
@@ -709,7 +710,7 @@ export default function ContactForm({
     if (!email) nextErrors.email = "Email is required";
     if (email && !isValidEmail(email)) nextErrors.email = "Please enter a valid email address";
     if (!phone) nextErrors.phone = "Phone is required";
-    if (phone && !isValidPhone(phone)) nextErrors.phone = "Please enter a valid mobile number";
+    if (phone && !isValidPhoneNumber(phone)) nextErrors.phone = PHONE_ERROR;
     if (!subject) nextErrors.subject = "Subject is required";
     if (subject && !hasMinText(subject, 3)) nextErrors.subject = "Subject must be at least 3 characters";
     if (!msg) nextErrors.message = "Message is required";

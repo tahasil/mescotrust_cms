@@ -7,7 +7,7 @@ import {
   hasMinText,
   isValidEmail,
   isValidName,
-  isValidPhone,
+  isValidPhoneNumber,
   normalizeText,
 } from "@/lib/formValidation";
 import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
@@ -641,7 +641,7 @@ export default function VolunteersFeedback(props = {}) {
     if (!payload.email) nextErrors.email = errorEmailRequired;
     else if (!isValidEmail(payload.email)) nextErrors.email = errorEmailInvalid;
     if (!payload.phone) nextErrors.phone = errorPhoneRequired;
-    else if (!isValidPhone(payload.phone)) nextErrors.phone = errorPhoneInvalid;
+    else if (!isValidPhoneNumber(payload.phone)) nextErrors.phone = errorPhoneInvalid;
     if (!payload.message) nextErrors.message = errorMessageRequired;
     else if (!hasMinText(payload.message, messageMinLength)) {
       nextErrors.message = errorMessageMin;
@@ -724,13 +724,15 @@ export default function VolunteersFeedback(props = {}) {
                       type="text"
                       value={formData.name}
                       placeholder={namePlaceholder}
+                      aria-invalid={Boolean(errors.name)}
+                      aria-describedby={errors.name ? `${fieldId}-name-error` : undefined}
                       onChange={(e) =>
                         handleInputChange("name", e.target.value)
                       }
                       $hasError={Boolean(errors.name)}
                     />
                     {errors.name ? (
-                      <FieldError>{errors.name}</FieldError>
+                      <FieldError id={`${fieldId}-name-error`} role="alert">{errors.name}</FieldError>
                     ) : null}
                   </FieldWrap>
                 </Col>
@@ -744,13 +746,15 @@ export default function VolunteersFeedback(props = {}) {
                       type="email"
                       value={formData.email}
                       placeholder={emailPlaceholder}
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? `${fieldId}-email-error` : undefined}
                       onChange={(e) =>
                         handleInputChange("email", e.target.value)
                       }
                       $hasError={Boolean(errors.email)}
                     />
                     {errors.email ? (
-                      <FieldError>{errors.email}</FieldError>
+                      <FieldError id={`${fieldId}-email-error`} role="alert">{errors.email}</FieldError>
                     ) : null}
                   </FieldWrap>
                 </Col>
@@ -764,13 +768,15 @@ export default function VolunteersFeedback(props = {}) {
                       type="tel"
                       value={formData.phone}
                       placeholder={phonePlaceholder}
+                      aria-invalid={Boolean(errors.phone)}
+                      aria-describedby={errors.phone ? `${fieldId}-phone-error` : undefined}
                       onChange={(e) =>
                         handleInputChange("phone", e.target.value)
                       }
                       $hasError={Boolean(errors.phone)}
                     />
                     {errors.phone ? (
-                      <FieldError>{errors.phone}</FieldError>
+                      <FieldError id={`${fieldId}-phone-error`} role="alert">{errors.phone}</FieldError>
                     ) : null}
                   </FieldWrap>
                 </Col>
@@ -784,13 +790,15 @@ export default function VolunteersFeedback(props = {}) {
                       id={`${fieldId}-message`}
                       value={formData.message}
                       placeholder={messagePlaceholder}
+                      aria-invalid={Boolean(errors.message)}
+                      aria-describedby={errors.message ? `${fieldId}-message-error` : undefined}
                       onChange={(e) =>
                         handleInputChange("message", e.target.value)
                       }
                       $hasError={Boolean(errors.message)}
                     />
                     {errors.message ? (
-                      <FieldError>{errors.message}</FieldError>
+                      <FieldError id={`${fieldId}-message-error`} role="alert">{errors.message}</FieldError>
                     ) : null}
                   </FieldWrap>
                 </Col>

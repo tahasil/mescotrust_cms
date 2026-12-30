@@ -176,12 +176,15 @@ test("3, 4 and 9. the page checks them by field, whatever the saved validation",
   assert.ok(rules.includes('if (fieldKey === "mobile")') && rules.includes("isValidIndianMobile(normalized)"));
   assert.ok(rules.includes('if (fieldKey === "pincode")') && rules.includes("isValidPincode(normalized)"));
   assert.ok(rules.includes('if (fieldKey === "city")') && rules.includes("isValidCity(normalized)"));
+  assert.ok(rules.includes('if (fieldKey === "state" || fieldKey === "country")') && rules.includes("isValidRegion(normalized)"));
 });
 
 test("3, 4 and 9. the payment route and My details check them too", () => {
   assert.ok(initiateRoute.includes("if (!isValidIndianMobile(normMobile))"), "new donor mobile");
   assert.ok(initiateRoute.includes("(normMobile.length === 10 && !isValidIndianMobile(normMobile))"), "verified donor");
-  assert.equal((initiateRoute.match(/donorCityError\(donor\?\.city\)/g) || []).length, 2, "city on both typed paths");
+  assert.equal((initiateRoute.match(/= donorPlaceError\(donor\);/g) || []).length, 2, "city, state and country on both typed paths");
+  const places = between(initiateRoute, "function donorPlaceError(", "export async function POST");
+  assert.ok(places.includes("isValidCity(city)") && places.includes('["state", "country"]') && places.includes("isValidRegion(value)"));
   assert.ok(initiateRoute.includes("if (normPincode && !isValidPincode(normPincode))"), "new donor pincode");
   assert.ok(initiateRoute.includes("if (typedPincode && !isValidPincode(typedPincode))"), "verified pincode, same as the page");
   assert.ok(!initiateRoute.includes("isIndianAddress"));
@@ -193,6 +196,9 @@ test("3, 4 and 9. the payment route and My details check them too", () => {
   assert.ok(normalizeProfileInput({ ...base, mobile: "9876543210", city: "123" }).errors.city);
   assert.ok(!normalizeProfileInput({ ...base, mobile: "9876543210", city: "Mumbai" }).errors.city);
   assert.ok(normalizeProfileInput({ ...base, mobile: "9876543210", pincode: "00000" }).errors.pincode);
+  assert.ok(normalizeProfileInput({ ...base, mobile: "9876543210", state: "123" }).errors.state);
+  assert.ok(!normalizeProfileInput({ ...base, mobile: "9876543210", state: "Jammu & Kashmir" }).errors.state);
+  assert.ok(normalizeProfileInput({ name: "Asha Khan", mobile: "9876543210", country: "123" }).errors.country);
 });
 
 test("5. the amount limit shows while typing, in one wording, once", () => {

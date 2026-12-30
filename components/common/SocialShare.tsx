@@ -91,6 +91,8 @@ export default function SocialShare({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsOpen(false);
+        // The list is hidden once closed, so focus can't stay in it.
+        rootRef.current?.querySelector<HTMLButtonElement>("button[aria-expanded]")?.focus();
       }
     };
 
@@ -132,7 +134,6 @@ export default function SocialShare({
         type="button"
         className="social-share-trigger"
         aria-label="Share this page"
-        aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
       >
@@ -142,7 +143,7 @@ export default function SocialShare({
 
       <div className="social-share-overlay" onClick={() => setIsOpen(false)} aria-hidden />
 
-      <div className="social-share-menu" role="menu" aria-label="Share options">
+      <div className="social-share-menu" role="group" aria-label="Share options">
         <ul>
           {SHARE_OPTIONS.map((option, idx) => {
             const href = generateShareUrl(option.platform, shareData);
@@ -153,7 +154,6 @@ export default function SocialShare({
                 <li key={key}>
                   <button
                     type="button"
-                    role="menuitem"
                     className="social-share-action"
                     aria-label={`Copy link for ${title || "this page"}`}
                     onClick={handleCopy}
@@ -171,7 +171,6 @@ export default function SocialShare({
               <li key={key}>
                 <a
                   ref={idx === 0 ? firstActionRef : null}
-                  role="menuitem"
                   className="social-share-action"
                   href={href}
                   aria-label={`Share on ${option.label}`}
@@ -251,7 +250,8 @@ export default function SocialShare({
           opacity: 0;
           transform: translateY(-6px) scale(0.98);
           transform-origin: top right;
-          transition: opacity 0.2s ease, transform 0.24s ease;
+          visibility: hidden;
+          transition: opacity 0.2s ease, transform 0.24s ease, visibility 0s linear 0.24s;
           pointer-events: none;
           z-index: 1200;
         }
@@ -259,6 +259,8 @@ export default function SocialShare({
         .social-share.is-open .social-share-menu {
           opacity: 1;
           transform: translateY(0) scale(1);
+          visibility: visible;
+          transition: opacity 0.2s ease, transform 0.24s ease, visibility 0s;
           pointer-events: auto;
         }
 

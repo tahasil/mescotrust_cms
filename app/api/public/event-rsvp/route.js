@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import { sendEventRsvpEmail } from "@/lib/email";
 import { getSiteUrl } from "@/lib/env";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
+import { isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
 import { sanitizePlainText } from "@/lib/security/sanitize";
 import {
   formatEventDateRange,
@@ -34,7 +35,6 @@ const CHANGE_LINK_COOLDOWN_MS = 10 * 60 * 1000;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_PATTERN = /^[+\d][\d\s()-]{6,19}$/;
 
 function reply(body, status = 200) {
   return NextResponse.json(body, { status, headers: NO_STORE });
@@ -178,8 +178,9 @@ export async function POST(req) {
         return reply({ error: "Please enter a valid email address" }, 400);
       }
     }
-    if (phone && !PHONE_PATTERN.test(phone)) {
-      return reply({ error: "Please enter a valid phone number" }, 400);
+    // A number saved before this rule doesn't stop someone changing their reply.
+    if (phone && phone !== tokenReply?.payload?.phone && !isValidPhoneNumber(phone)) {
+      return reply({ error: PHONE_ERROR }, 400);
     }
 
     const eventId = String(event._id);

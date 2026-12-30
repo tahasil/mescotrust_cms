@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import VolunteersFeedbackSubmission from "@/models/VolunteersFeedbackSubmission";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
+import { isValidName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
 
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 5 });
 export const dynamic = "force-dynamic";
@@ -12,15 +13,6 @@ function normalizeText(value) {
 
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
-function validPhone(value) {
-  const digits = String(value ?? "").replace(/\D/g, "");
-  return digits.length >= 10 && digits.length <= 15;
-}
-
-function validName(value) {
-  return /^[A-Za-z]+(?:[A-Za-z .'-]*[A-Za-z])?$/.test(value);
 }
 
 export async function POST(req) {
@@ -55,14 +47,14 @@ export async function POST(req) {
         { status: 400 },
       );
     }
-    if (!validName(name)) {
+    if (!isValidName(name)) {
       return NextResponse.json({ error: "Invalid name" }, { status: 400 });
     }
     if (!validEmail(email)) {
       return NextResponse.json({ error: "Invalid email" }, { status: 400 });
     }
-    if (!validPhone(phone)) {
-      return NextResponse.json({ error: "Invalid phone number" }, { status: 400 });
+    if (!isValidPhoneNumber(phone)) {
+      return NextResponse.json({ error: PHONE_ERROR }, { status: 400 });
     }
 
     await connectDB();

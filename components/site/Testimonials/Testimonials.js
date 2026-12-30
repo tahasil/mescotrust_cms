@@ -616,7 +616,8 @@ export default function Testimonials(props) {
                         <span
                           className={`qQuoteWrap${isClamped ? " is-clamped" : ""}`}
                           data-quote-index={index}
-                          tabIndex={isClamped ? 0 : -1}
+                          role={isClamped ? "button" : undefined}
+                          tabIndex={isClamped && isActive ? 0 : -1}
                           aria-haspopup={isClamped ? "dialog" : undefined}
                           aria-expanded={isClamped ? tipIndex === index : undefined}
                           onClick={() => isClamped && setTipIndex(index)}

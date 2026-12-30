@@ -1606,6 +1606,22 @@ div:has(> .fable-section.fable-scheme) {
   opacity: 0.8;
 }
 
+.fable-page-hero .fable-page-hero__crumb ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The current page stays inline so a long title wraps as text. */
+.fable-page-hero .fable-page-hero__crumb li {
+  display: inline-block;
+  white-space: pre-wrap;
+}
+
+.fable-page-hero .fable-page-hero__crumb li:last-child {
+  display: inline;
+}
+
 .fable-page-hero .fable-page-hero__crumb a:hover {
   color: var(--theme-primary-soft, #f2867f);
 }

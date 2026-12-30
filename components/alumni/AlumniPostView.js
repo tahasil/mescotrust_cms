@@ -135,6 +135,10 @@ function ReplyForm({ postId, repliesNeedApproval, onReplied }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (body.trim().length < 2) {
+      setError("Write your reply first.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNote("");
@@ -161,13 +165,14 @@ function ReplyForm({ postId, repliesNeedApproval, onReplied }) {
           onChange={(event) => setBody(event.target.value)}
           disabled={busy}
           aria-invalid={error ? "true" : undefined}
+          aria-describedby={error ? "al-reply-error" : undefined}
           style={{ minHeight: 96 }}
         />
-        {error ? <p className="al-error" role="alert">{error}</p> : null}
+        {error ? <p id="al-reply-error" className="al-error" role="alert">{error}</p> : null}
         {note ? <p className="al-hint" role="status">{note}</p> : null}
       </div>
       <div className="al-actions">
-        <button type="submit" className="fable-button" disabled={busy || body.trim().length < 2}>
+        <button type="submit" className="fable-button" disabled={busy}>
           {busy ? "Sending…" : "Post reply"}
         </button>
         {repliesNeedApproval ? <span className="al-hint">Replies appear once MESCO has checked them.</span> : null}

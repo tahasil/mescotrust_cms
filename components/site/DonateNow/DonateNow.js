@@ -29,6 +29,8 @@ import {
   isValidPan,
   isValidPhone,
   isValidPincode,
+  isValidRegion,
+  cleanMobileInput,
   normalizeText,
   toDigits,
 } from "@/lib/formValidation";
@@ -74,16 +76,15 @@ function resolveColor(key, fallback) {
  * A PAN accepts letters and digits only and is upper-cased, because the PAN
  * format check is case-sensitive and a donor typing lowercase would otherwise
  * see "valid PAN" while their own eyes read something else. Mobile and pincode
- * keep digits only.
+ * keep digits only, and a mobile loses its +91 or 0.
  */
 function sanitizeFieldInput(key, rawValue) {
   const value = String(rawValue ?? "");
   if (key === "pan") {
     return value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 10);
   }
-  if (key === "mobile" || key === "pincode") {
-    return value.replace(/\D/g, "").slice(0, key === "pincode" ? 6 : 10);
-  }
+  if (key === "mobile") return cleanMobileInput(value);
+  if (key === "pincode") return value.replace(/\D/g, "").slice(0, 6);
   return value;
 }
 
@@ -162,6 +163,9 @@ const DONATION_TYPE_ICONS = {
   Other: AppstoreOutlined,
 };
 
+// Characters a mobile field takes before cleaning: "(+91) 98765 43210".
+const MOBILE_TYPED_LENGTH = 20;
+
 function isSelectField(fieldConfig) {
   return (
     fieldConfig?.inputType === "select" && Array.isArray(fieldConfig?.options)
@@ -181,7 +185,7 @@ function getFieldValidationError(fieldKey, value, fieldConfig, required, selecte
   }
   if (!normalized) return "";
 
-  // These three are checked by field, whatever validation the page was saved
+  // These are checked by field, whatever validation the page was saved
   // with: older saves have "none" for city and "number" for pincode. The
   // payment route applies the same rules.
   if (fieldKey === "mobile") {
@@ -194,6 +198,9 @@ function getFieldValidationError(fieldKey, value, fieldConfig, required, selecte
   }
   if (fieldKey === "city") {
     return isValidCity(normalized) ? "" : "Please enter a city name without numbers";
+  }
+  if (fieldKey === "state" || fieldKey === "country") {
+    return isValidRegion(normalized) ? "" : `Please enter a ${fieldKey} name without numbers`;
   }
 
   const validation = String(fieldConfig?.validation || "").toLowerCase();
@@ -2054,7 +2061,12 @@ export default function DonateNow(props = {}) {
         : isProfileKey
           ? disabledFields.has(key) || !canEditProfileFields
           : disabledFields.has(key) || !canUseDonationFields;
-    const value = fieldValues[key] ?? "";
+    // A typed Other Amount is shown from where it's kept. fieldValues gets it one
+    // step later, which dropped digits and moved the cursor while typing.
+    const value =
+      key === "amount" && isCustomSingleAmount
+        ? otherAmounts[singleSchemeEntry.category] || ""
+        : (fieldValues[key] ?? "");
     const placeholder = config.placeholder || "";
     const error = errors[key];
     const isFullWidth = key === "lookup" ? false : config.width === "full";
@@ -2218,7 +2230,8 @@ export default function DonateNow(props = {}) {
             // Characters a mobile / pincode can never contain are dropped as
             // they are typed, so a "phone" keypad plus this filter makes an
             // invalid value unrepresentable rather than merely rejected.
-            maxLength={config.maxLength || undefined}
+            // Room for "+91" and spaces; saved pages hold 10, which cuts them.
+            maxLength={key === "mobile" ? MOBILE_TYPED_LENGTH : config.maxLength || undefined}
             value={value}
             placeholder={placeholder}
             disabled={key === "lookup" ? lookupState.loading : disabled}
@@ -2658,12 +2671,12 @@ export default function DonateNow(props = {}) {
                   })() : null}
                 </PurposeGrid>
                 {!errors.purpose && !errors.amount && amountLimitMessage ? (
-                  <FieldError style={{ textAlign: "center", marginTop: 8 }}>
+                  <FieldError role="alert" style={{ textAlign: "center", marginTop: 8 }}>
                     {amountLimitMessage}
                   </FieldError>
                 ) : null}
                 {errors.purpose ? (
-                  <FieldError style={{ textAlign: "center", marginTop: 8 }}>
+                  <FieldError role="alert" style={{ textAlign: "center", marginTop: 8 }}>
                     {errors.purpose}
                   </FieldError>
                 ) : null}
@@ -2821,7 +2834,7 @@ export default function DonateNow(props = {}) {
                               {...fieldA11y("verifyMobile", errors.verifyMobile)}
                               type="text"
                               inputMode="numeric"
-                              maxLength={10}
+                              maxLength={MOBILE_TYPED_LENGTH}
                               value={verificationValues.mobile}
                               disabled={verifyingDonor || codeStep}
                               onKeyDown={(event) => onVerifyEnter(event, sendVerificationCode)}
@@ -2829,7 +2842,7 @@ export default function DonateNow(props = {}) {
                               onChange={(event) =>
                                 handleVerificationValue(
                                    "mobile",
-                                   event.target.value,
+                                   cleanMobileInput(event.target.value),
                                 )
                               }
                             />
@@ -3954,7 +3967,7 @@ const FooterBanner = styled.div`
     font-size: 20px;
   }
   @media (max-width: 640px) {
-    font-size: 18px;
+    font-size: 19px; /* below 18.66px the red line is too faint on the dark banner */
     padding: 14px;
     min-height: 92px;
   }
@@ -4728,9 +4741,9 @@ const DonatePageMobileOverrides = createGlobalStyle`
         z-index: 10003 !important;
       }
 
-      /* 3c'. Notifications popup - above the bar and over the chat and
-         scroll-to-top buttons, so Not Now, Enable Alerts and its close
-         button can all be tapped */
+      /* 3c'. Notifications popup - above the bar, so Not Now, Enable Alerts
+         and its close button can all be tapped (the widget itself keeps
+         clear of the chat and scroll-to-top buttons) */
       .mesco-push-root {
         bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
         z-index: 10003 !important;

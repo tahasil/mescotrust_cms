@@ -10,7 +10,13 @@ import {
   PageContainer,
   SubTitle,
 } from "@/styles/Theme";
-import { isValidEmail, isValidName, isValidPhone, normalizeText } from "@/lib/formValidation";
+import {
+  isValidEmail,
+  isValidName,
+  isValidPhoneNumber,
+  normalizeText,
+  PHONE_ERROR,
+} from "@/lib/formValidation";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 
@@ -263,7 +269,7 @@ export default function EventRegistrationForm(props = {}) {
     if (payload.email && !isValidEmail(payload.email)) {
       nextErrors.email = "Please enter a valid email address";
     }
-    if (payload.phone && !isValidPhone(payload.phone)) nextErrors.phone = "Please enter a valid mobile number";
+    if (payload.phone && !isValidPhoneNumber(payload.phone)) nextErrors.phone = PHONE_ERROR;
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
       return;
@@ -359,6 +365,8 @@ export default function EventRegistrationForm(props = {}) {
                               placeholder="e.g. Eid Drive 2025"
                               required
                               $borderColor={inputBorderColor}
+                              aria-invalid={Boolean(errors.eventTitleFallback)}
+                              aria-describedby={errors.eventTitleFallback ? `${fieldId}-eventTitleFallback-error` : undefined}
                               onChange={() => {
                                 if (errors.eventTitleFallback) {
                                   setErrors((prev) => ({ ...prev, eventTitleFallback: "" }));
@@ -366,7 +374,7 @@ export default function EventRegistrationForm(props = {}) {
                               }}
                             />
                             {errors.eventTitleFallback ? (
-                              <ErrorText>{errors.eventTitleFallback}</ErrorText>
+                              <ErrorText id={`${fieldId}-eventTitleFallback-error`} role="alert">{errors.eventTitleFallback}</ErrorText>
                             ) : null}
                           </Field>
                         </Col>
@@ -385,13 +393,15 @@ export default function EventRegistrationForm(props = {}) {
                             required
                             placeholder="Your name"
                             $borderColor={errors.name ? "#E03C33" : inputBorderColor}
+                            aria-invalid={Boolean(errors.name)}
+                            aria-describedby={errors.name ? `${fieldId}-name-error` : undefined}
                             onChange={() => {
                               if (errors.name) {
                                 setErrors((prev) => ({ ...prev, name: "" }));
                               }
                             }}
                           />
-                          {errors.name ? <ErrorText>{errors.name}</ErrorText> : null}
+                          {errors.name ? <ErrorText id={`${fieldId}-name-error`} role="alert">{errors.name}</ErrorText> : null}
                         </Field>
                       </Col>
                       <Col xs={24} sm={12}>
@@ -406,13 +416,15 @@ export default function EventRegistrationForm(props = {}) {
                             required
                             placeholder="you@example.com"
                             $borderColor={errors.email ? "#E03C33" : inputBorderColor}
+                            aria-invalid={Boolean(errors.email)}
+                            aria-describedby={errors.email ? `${fieldId}-email-error` : undefined}
                             onChange={() => {
                               if (errors.email) {
                                 setErrors((prev) => ({ ...prev, email: "" }));
                               }
                             }}
                           />
-                          {errors.email ? <ErrorText>{errors.email}</ErrorText> : null}
+                          {errors.email ? <ErrorText id={`${fieldId}-email-error`} role="alert">{errors.email}</ErrorText> : null}
                         </Field>
                       </Col>
                     </Row>
@@ -424,15 +436,18 @@ export default function EventRegistrationForm(props = {}) {
                           <Input
                             id={`${fieldId}-phone`}
                             name="phone"
+                            type="tel"
                             placeholder="+91 ..."
                             $borderColor={errors.phone ? "#E03C33" : inputBorderColor}
+                            aria-invalid={Boolean(errors.phone)}
+                            aria-describedby={errors.phone ? `${fieldId}-phone-error` : undefined}
                             onChange={() => {
                               if (errors.phone) {
                                 setErrors((prev) => ({ ...prev, phone: "" }));
                               }
                             }}
                           />
-                          {errors.phone ? <ErrorText>{errors.phone}</ErrorText> : null}
+                          {errors.phone ? <ErrorText id={`${fieldId}-phone-error`} role="alert">{errors.phone}</ErrorText> : null}
                         </Field>
                       </Col>
                     </Row>

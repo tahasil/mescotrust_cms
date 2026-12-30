@@ -771,7 +771,7 @@ export function Field({ label, htmlFor, error, hint, wide, children }) {
       <label htmlFor={htmlFor}>{label}</label>
       {children}
       {error ? (
-        <p className="al-error" id={`${htmlFor}-error`}>
+        <p className="al-error" id={`${htmlFor}-error`} role="alert">
           {error}
         </p>
       ) : hint ? (

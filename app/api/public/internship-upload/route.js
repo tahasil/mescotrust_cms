@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import InternshipSubmission from "@/models/InternshipSubmission";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
+import { isValidLocation, isValidPersonName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
 
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 8 });
 export const dynamic = "force-dynamic";
@@ -27,11 +28,6 @@ function normalizeText(value, fallback = "") {
 
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-function isValidPhone(phone) {
-  const digits = String(phone ?? "").replace(/\D/g, "");
-  return digits.length >= 10 && digits.length <= 15;
 }
 
 function sanitizeBaseFilename(name) {
@@ -173,14 +169,20 @@ export async function POST(req) {
     if (!fullName) {
       return NextResponse.json({ error: "Full name is required." }, { status: 400 });
     }
+    if (!isValidPersonName(fullName)) {
+      return NextResponse.json(
+        { error: "Please enter your name without numbers or symbols" },
+        { status: 400 },
+      );
+    }
     if (!email || !isValidEmail(email)) {
       return NextResponse.json({ error: "A valid email address is required." }, { status: 400 });
     }
-    if (!phone || !isValidPhone(phone)) {
-      return NextResponse.json(
-        { error: "A valid 10-digit mobile number is required." },
-        { status: 400 },
-      );
+    if (!phone || !isValidPhoneNumber(phone)) {
+      return NextResponse.json({ error: PHONE_ERROR }, { status: 400 });
+    }
+    if (currentCity && !isValidLocation(currentCity)) {
+      return NextResponse.json({ error: "Please enter the name of your city or area" }, { status: 400 });
     }
     if (!roleTitle) {
       return NextResponse.json(

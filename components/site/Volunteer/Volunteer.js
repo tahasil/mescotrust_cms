@@ -11,7 +11,7 @@ import {
   isValidAge,
   isValidEmail,
   isValidName,
-  isValidPhone,
+  isValidPhoneNumber,
   normalizeText,
 } from "@/lib/formValidation";
 
@@ -543,7 +543,7 @@ export default function Volunteer(props = {}) {
     if (!email) nextErrors.email = errorEmailRequired;
     if (email && !isValidEmail(email)) nextErrors.email = errorEmailInvalid;
     if (!phone) nextErrors.phone = errorPhoneRequired;
-    if (phone && !isValidPhone(phone)) nextErrors.phone = errorPhoneInvalid;
+    if (phone && !isValidPhoneNumber(phone)) nextErrors.phone = errorPhoneInvalid;
     if (!ageVal) nextErrors.age = errorAgeRequired;
     if (ageVal && !isValidAge(ageVal)) nextErrors.age = errorAgeInvalid;
     if (!availabilityVal) nextErrors.availability = errorAvailabilityRequired;
@@ -920,6 +920,8 @@ export default function Volunteer(props = {}) {
                           name="name"
                           required
                           placeholder={fullNamePlaceholder}
+                          aria-invalid={Boolean(validationErrors.name)}
+                          aria-describedby={validationErrors.name ? `${fieldId}-name-error` : undefined}
                           onChange={() => {
                             if (validationErrors.name) {
                               setValidationErrors((prev) => ({
@@ -930,7 +932,7 @@ export default function Volunteer(props = {}) {
                           }}
                         />
                         {validationErrors.name ? (
-                          <div className="volunteer-error">
+                          <div className="volunteer-error" id={`${fieldId}-name-error`} role="alert">
                             {validationErrors.name}
                           </div>
                         ) : null}
@@ -957,6 +959,8 @@ export default function Volunteer(props = {}) {
                           type="email"
                           required
                           placeholder={emailPlaceholder}
+                          aria-invalid={Boolean(validationErrors.email)}
+                          aria-describedby={validationErrors.email ? `${fieldId}-email-error` : undefined}
                           onChange={() => {
                             if (validationErrors.email) {
                               setValidationErrors((prev) => ({
@@ -967,7 +971,7 @@ export default function Volunteer(props = {}) {
                           }}
                         />
                         {validationErrors.email ? (
-                          <div className="volunteer-error">
+                          <div className="volunteer-error" id={`${fieldId}-email-error`} role="alert">
                             {validationErrors.email}
                           </div>
                         ) : null}
@@ -991,9 +995,11 @@ export default function Volunteer(props = {}) {
                           className="volunteer-input"
                           style={sharedInputStyle}
                           name="phone"
-                          inputMode="numeric"
+                          type="tel"
                           required
                           placeholder={phonePlaceholder}
+                          aria-invalid={Boolean(validationErrors.phone)}
+                          aria-describedby={validationErrors.phone ? `${fieldId}-phone-error` : undefined}
                           onChange={() => {
                             if (validationErrors.phone) {
                               setValidationErrors((prev) => ({
@@ -1004,7 +1010,7 @@ export default function Volunteer(props = {}) {
                           }}
                         />
                         {validationErrors.phone ? (
-                          <div className="volunteer-error">
+                          <div className="volunteer-error" id={`${fieldId}-phone-error`} role="alert">
                             {validationErrors.phone}
                           </div>
                         ) : null}
@@ -1031,6 +1037,8 @@ export default function Volunteer(props = {}) {
                           inputMode="numeric"
                           required
                           placeholder={agePlaceholder}
+                          aria-invalid={Boolean(validationErrors.age)}
+                          aria-describedby={validationErrors.age ? `${fieldId}-age-error` : undefined}
                           onChange={() => {
                             if (validationErrors.age) {
                               setValidationErrors((prev) => ({
@@ -1041,7 +1049,7 @@ export default function Volunteer(props = {}) {
                           }}
                         />
                         {validationErrors.age ? (
-                          <div className="volunteer-error">
+                          <div className="volunteer-error" id={`${fieldId}-age-error`} role="alert">
                             {validationErrors.age}
                           </div>
                         ) : null}
@@ -1106,6 +1114,8 @@ export default function Volunteer(props = {}) {
                           inputMode="numeric"
                           required
                           placeholder={availabilityPlaceholder}
+                          aria-invalid={Boolean(validationErrors.availability)}
+                          aria-describedby={validationErrors.availability ? `${fieldId}-availability-error` : undefined}
                           onChange={() => {
                             if (validationErrors.availability) {
                               setValidationErrors((prev) => ({
@@ -1116,7 +1126,7 @@ export default function Volunteer(props = {}) {
                           }}
                         />
                         {validationErrors.availability ? (
-                          <div className="volunteer-error">
+                          <div className="volunteer-error" id={`${fieldId}-availability-error`} role="alert">
                             {validationErrors.availability}
                           </div>
                         ) : null}
@@ -1196,6 +1206,8 @@ export default function Volunteer(props = {}) {
                           required
                           rows={motivationRows}
                           placeholder={motivationPlaceholder}
+                          aria-invalid={Boolean(validationErrors.motivation)}
+                          aria-describedby={validationErrors.motivation ? `${fieldId}-motivation-error` : undefined}
                           onChange={() => {
                             if (validationErrors.motivation) {
                               setValidationErrors((prev) => ({
@@ -1206,7 +1218,7 @@ export default function Volunteer(props = {}) {
                           }}
                         />
                         {validationErrors.motivation ? (
-                          <div className="volunteer-error">
+                          <div className="volunteer-error" id={`${fieldId}-motivation-error`} role="alert">
                             {validationErrors.motivation}
                           </div>
                         ) : null}

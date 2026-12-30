@@ -6,6 +6,8 @@ import styled from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
+  getTextColor,
   PageContainer,
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -342,23 +344,23 @@ export default function CommitteeMembers(props) {
     .toString()
     .trim();
   const titleColor = titleColorKey ? getColor(titleColorKey) : undefined;
-  const componentColor = (key, fallback) => {
+  const componentColor = (key, fallback, resolve = getColor) => {
     const value = String(props?.[key] ?? "").trim();
-    return value ? getColor(value) : getColor(fallback);
+    return resolve(value || fallback);
   };
   const componentColorVars = {
     "--committee-card-title": componentColor("committeeMembersCardTitleColorKey", "black"),
     "--committee-card-description": componentColor("committeeMembersCardDescriptionColorKey", "blackMuted"),
-    "--committee-button-bg": componentColor("committeeMembersButtonBgColorKey", "primary"),
+    "--committee-button-bg": componentColor("committeeMembersButtonBgColorKey", "primary", getSmallButtonFill),
     "--committee-button-text": componentColor("committeeMembersButtonTextColorKey", "white"),
-    "--committee-button-border": componentColor("committeeMembersButtonBorderColorKey", "primary"),
+    "--committee-button-border": componentColor("committeeMembersButtonBorderColorKey", "primary", getSmallButtonFill),
     "--committee-button-hover-bg": componentColor("committeeMembersButtonHoverBgColorKey", "white"),
-    "--committee-button-hover-text": componentColor("committeeMembersButtonHoverTextColorKey", "primary"),
+    "--committee-button-hover-text": componentColor("committeeMembersButtonHoverTextColorKey", "primary", getTextColor),
     "--committee-button-hover-border": componentColor("committeeMembersButtonHoverBorderColorKey", "primary"),
     "--committee-modal-bg": componentColor("committeeMembersModalBgColorKey", "white"),
     "--committee-modal-name": componentColor("committeeMembersModalNameColorKey", "black"),
     "--committee-modal-qualification": componentColor("committeeMembersModalQualificationColorKey", "blackMuted"),
-    "--committee-modal-role": componentColor("committeeMembersModalRoleColorKey", "primary"),
+    "--committee-modal-role": componentColor("committeeMembersModalRoleColorKey", "primary", getTextColor),
     "--committee-modal-bio": componentColor("committeeMembersModalBioColorKey", "black"),
     "--committee-modal-divider": componentColor("committeeMembersModalDividerColorKey", "border"),
     "--committee-modal-image-border": componentColor("committeeMembersModalImageBorderColorKey", "border"),

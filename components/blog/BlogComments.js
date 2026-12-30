@@ -8,6 +8,7 @@ import {
   ClockCircleOutlined,
 } from "@ant-design/icons";
 import styled from "styled-components";
+import { isValidPersonName } from "@/lib/formValidation";
 
 const CommentsSection = styled.div`
   margin-top: 48px;
@@ -177,6 +178,7 @@ export default function BlogComments({ slug }) {
     e.preventDefault();
     const nextErrors = {};
     if (!name.trim()) nextErrors.name = "Name is required";
+    else if (!isValidPersonName(name)) nextErrors.name = "Please enter your name without numbers or symbols";
     if (!email.trim()) nextErrors.email = "Email is required";
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = "Please enter a valid email address";
     if (!comment.trim()) nextErrors.comment = "Comment is required";
@@ -257,10 +259,13 @@ export default function BlogComments({ slug }) {
           <Row gutter={[16, 0]}>
             <Col xs={24} sm={12}>
               <div className="form-group">
-                <label className="form-label">
+                <label className="form-label" htmlFor="blog-comment-name">
                   Name <span className="req">*</span>
                 </label>
                 <input
+                  id="blog-comment-name"
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? "blog-comment-name-error" : undefined}
                   className="form-field"
                   placeholder="Your name"
                   value={name}
@@ -271,15 +276,18 @@ export default function BlogComments({ slug }) {
                   required
                   style={errors.name ? { borderColor: "#E03C33" } : undefined}
                 />
-                {errors.name ? <div className="error-text">{errors.name}</div> : null}
+                {errors.name ? <div id="blog-comment-name-error" className="error-text" role="alert">{errors.name}</div> : null}
               </div>
             </Col>
             <Col xs={24} sm={12}>
               <div className="form-group">
-                <label className="form-label">
+                <label className="form-label" htmlFor="blog-comment-email">
                   Email <span className="req">*</span>
                 </label>
                 <input
+                  id="blog-comment-email"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "blog-comment-email-error" : undefined}
                   className="form-field"
                   type="email"
                   placeholder="Your email"
@@ -291,15 +299,18 @@ export default function BlogComments({ slug }) {
                   required
                   style={errors.email ? { borderColor: "#E03C33" } : undefined}
                 />
-                {errors.email ? <div className="error-text">{errors.email}</div> : null}
+                {errors.email ? <div id="blog-comment-email-error" className="error-text" role="alert">{errors.email}</div> : null}
               </div>
             </Col>
           </Row>
           <div className="form-group">
-            <label className="form-label">
+            <label className="form-label" htmlFor="blog-comment-comment">
               Comment <span className="req">*</span>
             </label>
             <textarea
+              id="blog-comment-comment"
+              aria-invalid={Boolean(errors.comment)}
+              aria-describedby={errors.comment ? "blog-comment-comment-error" : undefined}
               className="form-field"
               placeholder="Write your comment..."
               value={comment}
@@ -310,7 +321,7 @@ export default function BlogComments({ slug }) {
               required
               style={errors.comment ? { borderColor: "#E03C33" } : undefined}
             />
-            {errors.comment ? <div className="error-text">{errors.comment}</div> : null}
+            {errors.comment ? <div id="blog-comment-comment-error" className="error-text" role="alert">{errors.comment}</div> : null}
           </div>
           <SubmitBtn type="submit" disabled={submitting}>
             {submitting ? "Submitting..." : "Post Comment"}

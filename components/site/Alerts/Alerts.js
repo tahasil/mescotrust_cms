@@ -4,6 +4,7 @@ import styled from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getTextColor,
   PageContainer,
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -104,7 +105,6 @@ export default function Alerts(props) {
 
   /* ── Colors ── */
   const iconColorKey = (props?.alertsIconColorKey ?? "").toString().trim();
-  const iconColor = iconColorKey ? getColor(iconColorKey) : "#E03C33";
   const headingColorKey = (props?.alertsHeadingColorKey ?? "")
     .toString()
     .trim();
@@ -272,7 +272,7 @@ export default function Alerts(props) {
   return (
     <FullWidthBackground className={sectionBgClassName} $managedStyle={sectionBgStyle}>
       <PageContainer $managedStyle={pageContainerBgStyle}>
-        <Recognition className="fable-section" style={{ "--recognition-accent": iconColor }}>
+        <Recognition className="fable-section" style={{ "--recognition-accent": getTextColor(iconColorKey || "primary") }}>
           {(titleEnabled || subTitleEnabled) && (mainTitle || subTitle) ? (
             <header style={getHeaderAlignStyles(titleAlign)}>
               {subTitleEnabled && subTitle ? (

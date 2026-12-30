@@ -23,8 +23,8 @@ All API routes live under `/api/`. The convention is:
 | GET | `/api/public/pages/[slug]` | Single published page by slug |
 | GET | `/api/public/forms/[formId]` | Published Form Builder runtime schema by immutable `formId` |
 | GET | `/api/public/forms/resolve?shortcode=...` | Published Form Builder runtime schema by immutable shortcode |
-| GET | `/api/public/blogs?page=1&limit=12&category=slug` | Published blog posts (paginated, filterable) |
-| GET | `/api/public/blogs/[slug]` | Single published blog post by slug |
+| GET | `/api/public/blogs?page=1&limit=12&category=<categoryId>` | Published blog posts (paginated, filterable). Each post has only the fields in `lib/blogs/publicBlogFields.js`: no staff emails, review notes, workflow history or unapproved edits. |
+| GET | `/api/public/blogs/[slug]` | Single published blog post by slug, with the same fields. |
 | GET | `/api/public/blog-categories` | All blog categories |
 | GET | `/api/public/menus?name=header` | Menu by name (e.g. header, footer) |
 | GET | `/api/public/search?q=term` | Search pages and posts by title/slug/excerpt |

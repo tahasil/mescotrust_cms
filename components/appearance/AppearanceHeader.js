@@ -7,7 +7,7 @@ import {
   isPdfDocumentUrl,
   usePdfViewerModal,
 } from "@/components/site/shared/PdfViewerModal";
-import { PageContainer } from "@/styles/Theme";
+import { getSmallButtonFill, PageContainer } from "@/styles/Theme";
 import InlineStyle from "@/components/common/InlineStyle";
 import { sanitizeCssToken, sanitizeUrl } from "@/lib/security/sanitize";
 import {
@@ -359,8 +359,9 @@ export default function AppearanceHeader(props) {
     headerResponsiveVolunteerCircleBgValue || "#ffffff";
   const responsiveDonateIcon =
     headerResponsiveDonateIconValue || "#ffffff";
-  const responsiveDonateCircleBg =
-    headerResponsiveDonateCircleBgValue || "#A82D2D";
+  const responsiveDonateCircleBg = getSmallButtonFill(
+    headerResponsiveDonateCircleBgValue || "#A82D2D",
+  );
   const volunteerIconSrc =
     String(volunteerIconUrl || "").trim() || "/images/volunteer-icon.svg";
   const donateIconSrc =

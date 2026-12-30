@@ -723,7 +723,7 @@ export default function SearchResultsClient({ initialData, initialQuery, initial
           align-items: center;
           font-size: 12px;
           font-weight: 500;
-          color: rgba(5, 5, 5, 0.55);
+          color: rgba(5, 5, 5, 0.64);
           background: #f5f5f5;
           padding: 3px 10px;
           border-radius: 999px;
@@ -774,7 +774,7 @@ export default function SearchResultsClient({ initialData, initialQuery, initial
         }
         .search-url-hint {
           font-size: 12.5px;
-          color: rgba(5, 5, 5, 0.4);
+          color: rgba(5, 5, 5, 0.62);
         }
         .search-card-thumb {
           width: 140px;

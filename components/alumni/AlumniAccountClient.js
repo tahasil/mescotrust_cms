@@ -11,6 +11,7 @@ import {
 } from "@/lib/alumni/alumniRules";
 import InnerPageHero from "@/components/site/InnerPageHero/InnerPageHero";
 import { PageContainer } from "@/styles/Theme";
+import { isValidEmail } from "@/lib/formValidation";
 import { AlumniStyles, Avatar, Field, Notice } from "./AlumniUi";
 import { alumniFetch, formatDay, postHref, profileHref } from "./alumniClient";
 
@@ -88,6 +89,7 @@ function SignIn({ registrationOpen, onSignedIn }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [resendIn, setResendIn] = useState(0);
+  const emailRef = useRef(null);
   const codeRef = useRef(null);
 
   useEffect(() => {
@@ -98,6 +100,11 @@ function SignIn({ registrationOpen, onSignedIn }) {
 
   const requestCode = async (event) => {
     event?.preventDefault();
+    if (!isValidEmail(email)) {
+      setError(email.trim() ? "Enter a valid email address." : "Enter your email address first.");
+      emailRef.current?.focus();
+      return;
+    }
     setBusy(true);
     setError("");
     const res = await alumniFetch("auth/request-otp", { method: "POST", body: { email } });
@@ -114,6 +121,11 @@ function SignIn({ registrationOpen, onSignedIn }) {
 
   const verify = async (event) => {
     event.preventDefault();
+    if (code.length !== 6) {
+      setError("Enter the 6-digit code from the email.");
+      codeRef.current?.focus();
+      return;
+    }
     setBusy(true);
     setError("");
     const res = await alumniFetch("auth/verify-otp", { method: "POST", body: { challengeId: challenge.id, code } });
@@ -137,6 +149,7 @@ function SignIn({ registrationOpen, onSignedIn }) {
           <Field label="Email address" htmlFor="al-email" error={error}>
             <input
               id="al-email"
+              ref={emailRef}
               name="email"
               type="email"
               autoComplete="email"
@@ -149,7 +162,7 @@ function SignIn({ registrationOpen, onSignedIn }) {
             />
           </Field>
           <div className="al-actions" style={{ marginTop: 20 }}>
-            <button type="submit" className="fable-button" disabled={busy || !email.trim()}>
+            <button type="submit" className="fable-button" disabled={busy}>
               {busy ? "Sending…" : "Email me a code"}
             </button>
           </div>
@@ -176,7 +189,7 @@ function SignIn({ registrationOpen, onSignedIn }) {
             />
           </Field>
           <div className="al-actions" style={{ marginTop: 20 }}>
-            <button type="submit" className="fable-button" disabled={busy || code.length !== 6}>
+            <button type="submit" className="fable-button" disabled={busy}>
               {busy ? "Checking…" : "Sign in"}
             </button>
             <button type="button" className="al-link-button" disabled={busy || resendIn > 0} onClick={requestCode}>

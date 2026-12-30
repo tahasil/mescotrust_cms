@@ -49,12 +49,13 @@ export default function InnerPageHero(props) {
       <PageContainer>
         <div className="fable-section fable-page-hero__content">
           <nav className="fable-page-hero__crumb" aria-label="Breadcrumb">
+            <ol>
             {items.map((item, index) => {
               const label = String(item?.label || "").trim();
               const href = String(item?.href || "").trim();
               const isCurrent = index === items.length - 1;
               return (
-                <span key={`${label}-${index}`}>
+                <li key={`${label}-${index}`}>
                   {index > 0 ? <span aria-hidden="true"> / </span> : null}
                   {href && !isCurrent ? (
                     <Link href={href} style={breadcrumbColor ? { color: breadcrumbColor } : undefined}>
@@ -65,9 +66,10 @@ export default function InnerPageHero(props) {
                       {label}
                     </span>
                   )}
-                </span>
+                </li>
               );
             })}
+            </ol>
           </nav>
           <TitleTag className="fable-page-hero__title" style={titleColor ? { color: titleColor } : undefined}>
             {renderHighlightedTitle(title, props, {

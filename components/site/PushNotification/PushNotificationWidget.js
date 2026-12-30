@@ -751,7 +751,7 @@ export default function PushNotificationWidget({ initialSettings = null }) {
         .mesco-push-card-status {
           margin: 3px 0 0;
           font-size: 12px;
-          color: #777777;
+          color: #666666;
           line-height: 1;
           transition: color 0.2s ease;
         }
@@ -761,7 +761,7 @@ export default function PushNotificationWidget({ initialSettings = null }) {
           border: none;
           font-size: 20px;
           line-height: 1;
-          color: #999999;
+          color: #666666;
           cursor: pointer;
           padding: 0 4px;
         }
@@ -811,8 +811,8 @@ export default function PushNotificationWidget({ initialSettings = null }) {
         }
 
         .mesco-push-btn-primary {
-          background: var(--primary-color, #e03c33);
-          border-color: var(--primary-color, #e03c33);
+          background: var(--primary-text-color, #c0322a);
+          border-color: var(--primary-text-color, #c0322a);
           color: #ffffff;
         }
 
@@ -826,8 +826,8 @@ export default function PushNotificationWidget({ initialSettings = null }) {
 
         .mesco-push-btn-danger {
           background: transparent;
-          border-color: #ff4d4f;
-          color: #ff4d4f;
+          border-color: #cf1322;
+          color: #cf1322;
         }
 
         .mesco-push-btn-danger:hover:not(:disabled) {
@@ -861,10 +861,18 @@ export default function PushNotificationWidget({ initialSettings = null }) {
         }
 
         @media (max-width: 576px) {
+          /* Leaves the chat and scroll-to-top buttons' side free. */
           .mesco-push-root {
             bottom: 16px;
             left: 16px;
+            right: 90px;
+          }
+          :global(body:has([data-chatbot-launcher][data-chatbot-position="left"])) .mesco-push-root {
+            left: 90px;
             right: 16px;
+          }
+          .mesco-push-card-actions {
+            flex-wrap: wrap;
           }
           :global(body:has(.mesco-cookie-banner)) .mesco-push-root {
             bottom: 140px;

@@ -128,6 +128,30 @@ export const getColor = (key) => {
   return fallback ? `var(--theme-${slug}, ${fallback})` : `var(--theme-${slug})`;
 };
 
+const PRIMARY_TEXT_KEYS = new Set(["primary", "e03c33", "e35047"]);
+const SOFT_TEXT_KEYS = new Set(["primary-soft", "primary-pale", "f2867f", "f2a19b"]);
+
+const colorSlug = (key) => {
+  const value = String(key ?? "").trim();
+  // Hex first: the camelCase split below would turn #E03C33 into e03-c33.
+  if (value.startsWith("#")) return value.slice(1).toLowerCase();
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
+};
+
+/**
+ * Fill behind small white text (buttons under 18.66px bold). White on the brand
+ * red is 4.3:1, just short of AA, so Primary becomes Primary Text here too. Any
+ * other key resolves as getColor does, and a CSS colour comes back unchanged.
+ */
+export const getSmallButtonFill = (key) => {
+  if (PRIMARY_TEXT_KEYS.has(colorSlug(key))) return THEME_COLOR_ALIASES.primaryText;
+  return /^(#|[a-z-]+\()/i.test(String(key ?? "").trim()) ? String(key).trim() : getColor(key);
+};
+
 /**
  * Colour for text on a light background, chosen by the same key as getColor.
  *
@@ -139,18 +163,9 @@ export const getColor = (key) => {
  * when it is not. Large text picked as Primary keeps the brand red. Any other
  * key resolves exactly as getColor does.
  */
-const PRIMARY_TEXT_KEYS = new Set(["primary", "e03c33", "e35047"]);
-const SOFT_TEXT_KEYS = new Set(["primary-soft", "primary-pale", "f2867f", "f2a19b"]);
-
 export const getTextColor = (key, { large = false } = {}) => {
   if (key == null || String(key).trim() === "") return undefined;
-  const slug = String(key)
-    .trim()
-    .replace(/^#/, "")
-    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9-]/g, "");
+  const slug = colorSlug(key);
   if (PRIMARY_TEXT_KEYS.has(slug)) {
     // The brand red already clears 3:1 for large text.
     return large ? getColor("primary") : THEME_COLOR_ALIASES.primaryText;
