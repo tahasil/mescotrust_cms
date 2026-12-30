@@ -365,7 +365,9 @@ export default function SearchResultsClient({ initialData, initialQuery, initial
                           </Link>
                         )}
                         <span className="search-url-hint">
-                          {item.url.startsWith("/") ? item.url : `/${item.url}`}
+                          {/^\/?(uploads\/|media\/[a-f0-9]{24})/i.test(item.url)
+                            ? "File on this website"
+                            : item.url.startsWith("/") ? item.url : `/${item.url}`}
                         </span>
                       </div>
                     </div>

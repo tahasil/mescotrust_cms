@@ -27,6 +27,8 @@
  *  16. Admin lists that filter in the browser load every record, not the first 50.
  *  17. Nothing half-finished goes live unnoticed: undated events ask, the footer
  *      email is checked, and Indent in the menu moves one level.
+ *  18. Pop-ups with a form ask before they're closed with something typed in
+ *      them, and the menu editor asks before it's left.
  */
 
 const fs = require("fs");
@@ -290,4 +292,29 @@ test("17. undated events ask, the footer email is checked, Indent moves one leve
   assert.match(menus, /shiftDepth\(item, 1\)/);
   assert.match(menus, /shiftDepth\(item, -1\)/);
   assert.doesNotMatch(menus, /itemAbove\.depth \+ 1/);
+});
+
+test("18. closing a pop-up or leaving the menu editor with changes asks first", () => {
+  for (const rel of [
+    "app/admin/(authenticated)/faqs/page.js",
+    "app/admin/(authenticated)/users/page.js",
+    "app/admin/(authenticated)/blog-categories/page.js",
+    "app/admin/(authenticated)/team/[id]/edit/page.js",
+    "app/admin/(authenticated)/testimonials/page.js",
+    "app/admin/(authenticated)/chatbot/page.js",
+    "components/admin/AppearanceEditor.js",
+    "components/admin/Popups/PopupEditorPage.js",
+    "components/admin/rbac/RolesModule.js",
+    "components/admin/testimonials/TestimonialEntriesTable.js",
+    "components/admin/push-notifications/PushNotificationDrawer.js",
+    "components/admin/alumni/AlumniPostModals.js",
+    "components/admin/alumni/AlumniMemberModals.js",
+  ]) {
+    const src = read(rel);
+    assert.match(src, /(onCancel|onClose)=\{ask\.before\(/, rel);
+    assert.match(src, /<div \{\.\.\.ask\.watch\}>/, rel);
+  }
+  const menus = read("app/admin/(authenticated)/menus/page.js");
+  assert.match(menus, /useUnsavedChangesGuard\(dirty\)/);
+  assert.match(menus, /if \(!\(await guard\.confirmLeave\(\)\)\) return;/);
 });

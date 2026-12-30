@@ -38,6 +38,7 @@ import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import useHydrated from "@/components/admin/useHydrated";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 // Pop-up editors scroll inside the body so the footer buttons stay in view.
 const MODAL_SCROLL_STYLES = {
@@ -84,6 +85,13 @@ export default function AdminFaqsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingFaq, setEditingFaq] = useState(null);
   const [form] = Form.useForm();
+  const ask = useAskBeforeClose(drawerOpen);
+  const closeFaq = () => {
+    if (saving) return;
+    setDrawerOpen(false);
+    setEditingFaq(null);
+    form.resetFields();
+  };
   // Mount the hidden settings form only once the page is live (see useHydrated).
   const hydrated = useHydrated();
   const [saving, setSaving] = useState(false);
@@ -624,13 +632,7 @@ export default function AdminFaqsPage() {
       <Modal
         title={editingFaq ? "Edit FAQ" : "Add New FAQ"}
         open={drawerOpen}
-        onCancel={() => {
-          if (!saving) {
-            setDrawerOpen(false);
-            setEditingFaq(null);
-            form.resetFields();
-          }
-        }}
+        onCancel={ask.before(closeFaq)}
         width={760}
         style={{ top: 24 }}
         styles={MODAL_SCROLL_STYLES}
@@ -639,11 +641,7 @@ export default function AdminFaqsPage() {
         footer={
           <Space wrap style={{ justifyContent: "flex-end" }}>
             <Button
-              onClick={() => {
-                setDrawerOpen(false);
-                setEditingFaq(null);
-                form.resetFields();
-              }}
+              onClick={ask.before(closeFaq)}
               disabled={saving}
             >
               Cancel
@@ -658,78 +656,80 @@ export default function AdminFaqsPage() {
           </Space>
         }
       >
-        <Form form={form} layout="vertical">
-          <Form.Item
-            name="question"
-            label="Question"
-            rules={[{ required: true, message: "Please enter the question" }]}
-          >
-            <Input placeholder="e.g. Does MESCO provide scholarships?" />
-          </Form.Item>
+        <div {...ask.watch}>
+          <Form form={form} layout="vertical">
+            <Form.Item
+              name="question"
+              label="Question"
+              rules={[{ required: true, message: "Please enter the question" }]}
+            >
+              <Input placeholder="e.g. Does MESCO provide scholarships?" />
+            </Form.Item>
 
-          <Row gutter={16}>
-            <Col xs={24} sm={14}>
-              <Form.Item
-                name="category"
-                label="Category"
-                rules={[{ required: true, message: "Please select or enter category" }]}
-                extra="Select existing or type a new category"
-              >
-                <Select
-                  showSearch
-                  allowClear
-                  placeholder="Select or enter category"
-                  options={categoryOptions}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={10}>
-              <Form.Item
-                name="order"
-                label="Display Order"
-                extra="Lower number appears first"
-              >
-                <InputNumber min={0} max={9999} style={{ width: "100%" }} />
-              </Form.Item>
-            </Col>
-          </Row>
+            <Row gutter={16}>
+              <Col xs={24} sm={14}>
+                <Form.Item
+                  name="category"
+                  label="Category"
+                  rules={[{ required: true, message: "Please select or enter category" }]}
+                  extra="Select existing or type a new category"
+                >
+                  <Select
+                    showSearch
+                    allowClear
+                    placeholder="Select or enter category"
+                    options={categoryOptions}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} sm={10}>
+                <Form.Item
+                  name="order"
+                  label="Display Order"
+                  extra="Lower number appears first"
+                >
+                  <InputNumber min={0} max={9999} style={{ width: "100%" }} />
+                </Form.Item>
+              </Col>
+            </Row>
 
-          <Form.Item
-            name="answer"
-            label="Answer"
-            rules={[{ required: true, message: "Please enter the answer" }]}
-            extra="Rich text formatting, lists, links, and bold text are supported."
-          >
-            <RichTextEditor placeholder="Provide a clear, detailed answer..." minHeight={220} />
-          </Form.Item>
+            <Form.Item
+              name="answer"
+              label="Answer"
+              rules={[{ required: true, message: "Please enter the answer" }]}
+              extra="Rich text formatting, lists, links, and bold text are supported."
+            >
+              <RichTextEditor placeholder="Provide a clear, detailed answer..." minHeight={220} />
+            </Form.Item>
 
-          <Row gutter={16}>
-            <Col xs={24} sm={14}>
-              <Form.Item
-                name="tags"
-                label="Tags / Keywords"
-                extra="Helps users find this question in search"
-              >
-                <Select mode="tags" placeholder="Add keyword tags..." tokenSeparators={[","]} />
-              </Form.Item>
-            </Col>
-            <Col xs={12} sm={6}>
-              <Form.Item name="status" label="Status">
-                <Select
-                  options={[
-                    { label: "Published", value: "published" },
-                    { label: "Draft", value: "draft" },
-                  ]}
-                />
-              </Form.Item>
-            </Col>
-            <Col xs={12} sm={4}>
-              <Form.Item name="isFeatured" label="Featured" valuePropName="checked">
-                <Switch />
-              </Form.Item>
-            </Col>
-          </Row>
-        </Form>
+            <Row gutter={16}>
+              <Col xs={24} sm={14}>
+                <Form.Item
+                  name="tags"
+                  label="Tags / Keywords"
+                  extra="Helps users find this question in search"
+                >
+                  <Select mode="tags" placeholder="Add keyword tags..." tokenSeparators={[","]} />
+                </Form.Item>
+              </Col>
+              <Col xs={12} sm={6}>
+                <Form.Item name="status" label="Status">
+                  <Select
+                    options={[
+                      { label: "Published", value: "published" },
+                      { label: "Draft", value: "draft" },
+                    ]}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={12} sm={4}>
+                <Form.Item name="isFeatured" label="Featured" valuePropName="checked">
+                  <Switch />
+                </Form.Item>
+              </Col>
+            </Row>
+          </Form>
+        </div>
       </Modal>
 
       {/* Edit Frontend Colors pop-up */}

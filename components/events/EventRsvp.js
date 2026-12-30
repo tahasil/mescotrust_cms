@@ -7,7 +7,7 @@ import {
   SEAT_ATTENDANCE,
   getAttendanceLabel,
 } from "@/lib/events/rsvp";
-import { isValidEmail, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
+import { isValidEmail, isValidPersonName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
 import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 const Root = styled.div`
@@ -168,6 +168,9 @@ export default function EventRsvp({ slug }) {
   const getErrors = () => {
     const next = {};
     if (!fields.name.trim()) next.name = "Please enter your name";
+    else if (fields.name.trim() !== status?.reply?.name && !isValidPersonName(fields.name)) {
+      next.name = "Please enter your name without numbers or symbols";
+    }
     // Someone changing a reply can't edit the email, so it isn't checked again.
     const changing = Boolean(token);
     if (!changing && !fields.email.trim()) next.email = "Please enter your email address";

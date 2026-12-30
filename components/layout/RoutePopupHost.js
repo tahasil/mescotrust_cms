@@ -138,6 +138,16 @@ function normalizePopupImageUrl(raw) {
   return value;
 }
 
+/** An image, a form or some words. A popup with none of them used to open as an empty box. */
+function hasSomethingToShow(props) {
+  return Boolean(
+    String(props?.imageUrl || "").trim() ||
+      String(props?.title || "").trim() ||
+      String(props?.description || "").trim() ||
+      resolvePopupFormShortcode(props?.formShortcode).isValid,
+  );
+}
+
 function getLocalDismissKey(route, componentId) {
   return `${route}::${componentId}`;
 }
@@ -272,6 +282,7 @@ export default function RoutePopupHost() {
         if (!isPopupRouteMatch(normalizedCurrentRoute, targetRoutes))
           return false;
         if (props.openOnPageLoad === false) return false;
+        if (!hasSomethingToShow(props)) return false;
 
         const reShowMode =
           props.reShowBehavior === "session_until_browser_close"
@@ -393,7 +404,6 @@ export default function RoutePopupHost() {
   const isModalFormPopup = popupComponentId === "modalform";
   const popupTitle = String(props.title || "").trim();
   const popupDescription = String(props.description || "").trim();
-  const showPopupHeader = isModalFormPopup && Boolean(popupTitle || popupDescription);
   const popupFormShortcodeState = resolvePopupFormShortcode(props.formShortcode);
   const hasPopupFormShortcode = popupFormShortcodeState.isValid;
   const imageNode = imageSrc ? (
@@ -404,6 +414,11 @@ export default function RoutePopupHost() {
     />
   ) : null;
   const hasPopupImage = Boolean(imageNode);
+  // With an image or a form the words are only shown on ModalForm. A popup that
+  // has nothing else shows them: it used to open as an empty box.
+  const isTextOnly = !hasPopupImage && !hasPopupFormShortcode;
+  const hasPopupText = Boolean(popupTitle || popupDescription);
+  const showPopupHeader = hasPopupText && (isModalFormPopup || isTextOnly);
 
   return (
     <>
@@ -458,7 +473,7 @@ export default function RoutePopupHost() {
                 )}
               </div>
             ) : null}
-            {hasPopupFormShortcode ? (
+            {hasPopupFormShortcode || isTextOnly ? (
               <div
                 className={`route-popup-form ${hasPopupImage ? "has-media" : "no-media"}`}
               >
@@ -472,10 +487,12 @@ export default function RoutePopupHost() {
                     ) : null}
                   </div>
                 ) : null}
-                <FormEmbed
-                  mode="shortcode"
-                  shortcode={popupFormShortcodeState.shortcode}
-                />
+                {hasPopupFormShortcode ? (
+                  <FormEmbed
+                    mode="shortcode"
+                    shortcode={popupFormShortcodeState.shortcode}
+                  />
+                ) : null}
               </div>
             ) : null}
           </div>

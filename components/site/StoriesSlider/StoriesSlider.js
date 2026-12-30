@@ -209,7 +209,7 @@ export default function StoriesSlider(props) {
   useLayoutEffect(() => {
     if (isEditor || !rootRef.current || props?.storiesSliderRevealEnabled === false || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const targets = rootRef.current.querySelectorAll(".storyReveal");
-    const context = gsap.context(() => ScrollTrigger.batch(targets, { start: text(props?.storiesSliderRevealStart) || "top 86%", once: true, onEnter: (els) => gsap.fromTo(els, { autoAlpha: 0, y: num(props?.storiesSliderRevealDistance, 30) }, { autoAlpha: 1, y: 0, duration: num(props?.storiesSliderRevealDuration, .9), stagger: num(props?.storiesSliderRevealStagger, .08), ease: "power3.out", overwrite: true }) }), rootRef);
+    const context = gsap.context(() => ScrollTrigger.batch(targets, { start: text(props?.storiesSliderRevealStart) || "top 86%", once: true, onEnter: (els) => gsap.fromTo(els, { opacity: 0, y: num(props?.storiesSliderRevealDistance, 30) }, { opacity: 1, y: 0, duration: num(props?.storiesSliderRevealDuration, .9), stagger: num(props?.storiesSliderRevealStagger, .08), ease: "power3.out", overwrite: true }) }), rootRef);
     return () => context.revert();
   }, [isEditor, items, props]);
 

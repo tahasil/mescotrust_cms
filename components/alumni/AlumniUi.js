@@ -60,7 +60,7 @@ export const AlumniStyles = styled.div`
     height: var(--al-avatar, 56px);
     overflow: hidden;
     border-radius: 50%;
-    color: var(--fable-primary);
+    color: var(--primary-text-color, #C0322A);
     background: color-mix(in srgb, var(--fable-primary) 10%, var(--fable-white, #fff));
     font-family: var(--fable-display);
     font-size: calc(var(--al-avatar, 56px) * 0.36);

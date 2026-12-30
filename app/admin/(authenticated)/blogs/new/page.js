@@ -187,7 +187,6 @@ export default function AdminBlogNewPage() {
             >
               <Input
                 placeholder="Post title"
-                showCount
                 maxLength={CONTENT_TITLE_MAX}
                 onChange={(e) => {
                   form.setFieldValue("slug", slugify(e.target.value));

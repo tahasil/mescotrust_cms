@@ -20,6 +20,7 @@ import {
 import { PlusOutlined } from "@ant-design/icons";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 function slugifyRoleKey(value) {
   return String(value || "")
@@ -46,6 +47,7 @@ export default function RolesModule() {
   const [editingRoleKey, setEditingRoleKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
+  const ask = useAskBeforeClose(modalOpen);
   const watchedName = Form.useWatch("name", form);
   const watchedKey = Form.useWatch("key", form);
   const selectedPermissions = Form.useWatch("permissionKeys", form) || [];
@@ -214,7 +216,7 @@ export default function RolesModule() {
         title={modalMode === "edit" ? "Edit Role" : "Create Role"}
         open={modalOpen}
         onOk={saveRole}
-        onCancel={() => setModalOpen(false)}
+        onCancel={ask.before(() => setModalOpen(false))}
         okText={modalMode === "edit" ? "Save changes" : "Create role"}
         confirmLoading={saving}
         width={940}
@@ -226,63 +228,65 @@ export default function RolesModule() {
           },
         }}
       >
-        <Form form={form} layout="vertical">
-          <div className="rbac-form-grid">
-            <Form.Item name="name" label="Role name" rules={[{ required: true, message: "Role name is required" }]}>
-              <Input placeholder="Content Manager" />
+        <div {...ask.watch}>
+          <Form form={form} layout="vertical">
+            <div className="rbac-form-grid">
+              <Form.Item name="name" label="Role name" rules={[{ required: true, message: "Role name is required" }]}>
+                <Input placeholder="Content Manager" />
+              </Form.Item>
+              <Form.Item
+                name="key"
+                label="Role key"
+                tooltip="Generated from the role name when left blank."
+                rules={[{ pattern: /^[a-z0-9_]*$/, message: "Use lowercase letters, numbers, and underscores" }]}
+              >
+                <Input placeholder="content_manager" disabled={modalMode === "edit"} />
+              </Form.Item>
+              <Form.Item name="priority" label="Priority">
+                <InputNumber min={1} max={2000} style={{ width: "100%" }} />
+              </Form.Item>
+              <Form.Item name="isActive" label="Status" valuePropName="checked">
+                <Checkbox>Role is active</Checkbox>
+              </Form.Item>
+            </div>
+            <Form.Item name="description" label="Description">
+              <Input.TextArea rows={2} placeholder="Optional role description" />
             </Form.Item>
-            <Form.Item
-              name="key"
-              label="Role key"
-              tooltip="Generated from the role name when left blank."
-              rules={[{ pattern: /^[a-z0-9_]*$/, message: "Use lowercase letters, numbers, and underscores" }]}
-            >
-              <Input placeholder="content_manager" disabled={modalMode === "edit"} />
-            </Form.Item>
-            <Form.Item name="priority" label="Priority">
-              <InputNumber min={1} max={2000} style={{ width: "100%" }} />
-            </Form.Item>
-            <Form.Item name="isActive" label="Status" valuePropName="checked">
-              <Checkbox>Role is active</Checkbox>
-            </Form.Item>
-          </div>
-          <Form.Item name="description" label="Description">
-            <Input.TextArea rows={2} placeholder="Optional role description" />
-          </Form.Item>
 
-          <Divider>Permission Matrix</Divider>
-          <Form.Item name="permissionKeys" style={{ marginBottom: 0 }}>
-            <Checkbox.Group style={{ width: "100%" }}>
-              <Space direction="vertical" size={14} style={{ width: "100%" }}>
-                {groupedPermissions.map((group) => {
-                  const assignableKeys = group.permissions.filter((permission) => permission.assignable !== false).map((permission) => permission.key);
-                  const selectedCount = assignableKeys.filter((key) => selectedPermissions.includes(key)).length;
-                  return (
-                    <div key={group.key} className="rbac-permission-group">
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                        <Typography.Text strong>{group.label}</Typography.Text>
-                        <Space size={4}>
-                          <Button type="link" size="small" disabled={assignableKeys.length === 0 || selectedCount === assignableKeys.length} onClick={() => toggleModule(group.permissions, true)}>Select all</Button>
-                          <Button type="link" size="small" disabled={selectedCount === 0} onClick={() => toggleModule(group.permissions, false)}>Clear</Button>
-                        </Space>
+            <Divider>Permission Matrix</Divider>
+            <Form.Item name="permissionKeys" style={{ marginBottom: 0 }}>
+              <Checkbox.Group style={{ width: "100%" }}>
+                <Space direction="vertical" size={14} style={{ width: "100%" }}>
+                  {groupedPermissions.map((group) => {
+                    const assignableKeys = group.permissions.filter((permission) => permission.assignable !== false).map((permission) => permission.key);
+                    const selectedCount = assignableKeys.filter((key) => selectedPermissions.includes(key)).length;
+                    return (
+                      <div key={group.key} className="rbac-permission-group">
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                          <Typography.Text strong>{group.label}</Typography.Text>
+                          <Space size={4}>
+                            <Button type="link" size="small" disabled={assignableKeys.length === 0 || selectedCount === assignableKeys.length} onClick={() => toggleModule(group.permissions, true)}>Select all</Button>
+                            <Button type="link" size="small" disabled={selectedCount === 0} onClick={() => toggleModule(group.permissions, false)}>Clear</Button>
+                          </Space>
+                        </div>
+                        <div className="rbac-permission-grid">
+                          {group.permissions.map((permission) => (
+                            <div key={permission.key} className="rbac-permission-item">
+                              <Checkbox value={permission.key} disabled={permission.assignable === false}>
+                                {permission.label.replace(`${group.label} - `, "")}
+                              </Checkbox>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                      <div className="rbac-permission-grid">
-                        {group.permissions.map((permission) => (
-                          <div key={permission.key} className="rbac-permission-item">
-                            <Checkbox value={permission.key} disabled={permission.assignable === false}>
-                              {permission.label.replace(`${group.label} - `, "")}
-                            </Checkbox>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </Space>
-            </Checkbox.Group>
-          </Form.Item>
-          {roleKeyInModal ? <Typography.Text type="secondary">Role key: {roleKeyInModal}</Typography.Text> : null}
-        </Form>
+                    );
+                  })}
+                </Space>
+              </Checkbox.Group>
+            </Form.Item>
+            {roleKeyInModal ? <Typography.Text type="secondary">Role key: {roleKeyInModal}</Typography.Text> : null}
+          </Form>
+        </div>
       </Modal>
       <style jsx global>{`
         .ant-modal.rbac-role-modal .ant-modal-body {

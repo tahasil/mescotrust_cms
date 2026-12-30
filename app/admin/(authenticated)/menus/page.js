@@ -47,6 +47,7 @@ import {
 } from "@/components/site/shared/PdfViewerModal";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
+import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
 
 function generateId() {
   return "mi_" + Math.random().toString(36).slice(2, 11);
@@ -413,6 +414,10 @@ export default function AdminMenusPage() {
   const [pages, setPages] = useState([]);
   const [structureView, setStructureView] = useState(false);
   const [saving, setSaving] = useState(false);
+  // What the menu looked like when it was opened, to tell whether it has changed.
+  const [openedAs, setOpenedAs] = useState("");
+  const dirty = structureView && JSON.stringify([menuName, flatItems]) !== openedAs;
+  const guard = useUnsavedChangesGuard(dirty);
 
   const fetchMenus = useCallback(() => {
     setLoading(true);
@@ -435,14 +440,14 @@ export default function AdminMenusPage() {
   }, [fetchMenus]);
 
   const handleEdit = (record) => {
+    const items = treeToFlat(record.items || []).map((it) => ({
+      ...it,
+      id: it.id || generateId(),
+    }));
     setEditingName(record.name);
     setMenuName(record.name);
-    setFlatItems(
-      treeToFlat(record.items || []).map((it) => ({
-        ...it,
-        id: it.id || generateId(),
-      })),
-    );
+    setFlatItems(items);
+    setOpenedAs(JSON.stringify([record.name, items]));
     setExpandedIds(new Set());
     setBulkSelectedIds(new Set());
     setStructureView(true);
@@ -453,13 +458,15 @@ export default function AdminMenusPage() {
     setEditingName(null);
     setMenuName("Primary menu");
     setFlatItems([]);
+    setOpenedAs(JSON.stringify(["Primary menu", []]));
     setExpandedIds(new Set());
     setBulkSelectedIds(new Set());
     setStructureView(true);
     fetchPages();
   };
 
-  const handleBack = () => {
+  const handleBack = async () => {
+    if (!(await guard.confirmLeave())) return;
     setStructureView(false);
     setEditingName(null);
     fetchMenus();
@@ -842,7 +849,19 @@ export default function AdminMenusPage() {
             Add Menu
           </Button>
         </div>
-        <div style={{ marginTop: 24, display: "flex", gap: 8 }}>
+        <div
+          style={{
+            marginTop: 24,
+            padding: "12px 0",
+            display: "flex",
+            gap: 8,
+            // A long menu put these three screens down.
+            position: "sticky",
+            bottom: 0,
+            zIndex: 2,
+            background: "#fff",
+          }}
+        >
           <Button
             type="primary"
             onClick={handleSaveMenuStructure}

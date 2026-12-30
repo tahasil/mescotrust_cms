@@ -24,6 +24,7 @@ export default function EventApplicationFields() {
       >
         <DatePicker
           showTime={{ format: "HH:mm", defaultValue: dayjs("23:59", "HH:mm") }}
+          needConfirm={false}
           format="DD-MM-YYYY HH:mm"
           disabled={rsvpEnabled === true}
           placeholder="No deadline"

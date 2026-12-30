@@ -228,7 +228,7 @@ export default function AppearanceFooter({
         .appearance-footer .footer-legal a { color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; -webkit-text-fill-color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; text-decoration: none !important; }
         .appearance-footer .footer-feedback-link { appearance: none; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; -webkit-text-fill-color: var(--appearance-footer-copyright-text, rgba(250,246,239,.82)) !important; }
         .appearance-footer .footer-feedback-link:hover, .appearance-footer .footer-feedback-link:focus-visible { text-decoration: underline; }
-        .footer-feedback-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 20px; background: #fff; color: #211e30; box-shadow: 0 30px 80px rgba(20,16,40,.35); }
+        .footer-feedback-dialog { margin: auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 20px; background: #fff; color: #211e30; box-shadow: 0 30px 80px rgba(20,16,40,.35); }
         .footer-feedback-dialog::backdrop { background: rgba(20,16,40,.55); }
         /* The dialog sits inside .footer-bottom, whose p/a rules (!important,
            footer colours) would otherwise win: match them with a longer selector. */

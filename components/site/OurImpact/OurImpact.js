@@ -296,7 +296,7 @@ export default function OurImpact(props) {
     }
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      gsap.set(revealElements, { autoAlpha: 1, y: 0 });
+      gsap.set(revealElements, { opacity: 1, y: 0 });
       counters.forEach((element) => {
         element.textContent = format(number(element.dataset.count, 0));
       });
@@ -312,11 +312,11 @@ export default function OurImpact(props) {
             gsap.fromTo(
               elements,
               {
-                autoAlpha: 0,
+                opacity: 0,
                 y: number(props?.ourImpactRevealDistance, 30),
               },
               {
-                autoAlpha: 1,
+                opacity: 1,
                 y: 0,
                 duration: number(props?.ourImpactRevealDuration, 0.9),
                 stagger: number(props?.ourImpactRevealStagger, 0.09),
@@ -327,7 +327,7 @@ export default function OurImpact(props) {
           },
         });
       } else {
-        gsap.set(revealElements, { autoAlpha: 1, y: 0 });
+        gsap.set(revealElements, { opacity: 1, y: 0 });
       }
 
       counters.forEach((element) => {

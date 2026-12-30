@@ -43,6 +43,7 @@ export default function EventRsvpFields() {
           >
             <DatePicker
               showTime={{ format: "HH:mm" }}
+              needConfirm={false}
               format="DD-MM-YYYY HH:mm"
               disabled={!enabled}
               placeholder="When the event ends"

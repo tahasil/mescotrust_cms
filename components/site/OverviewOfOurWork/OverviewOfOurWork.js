@@ -369,10 +369,15 @@ const WorksWrapper = styled.div`
     outline-offset: 3px;
   }
 
+  /* Nothing more that way: hidden, since it sat over the first card's icon.
+     Still shown while it has the keyboard's focus. */
   .worksArrow[aria-disabled="true"] {
-    opacity: 0.4;
-    cursor: default;
+    opacity: 0;
+    pointer-events: none;
     box-shadow: none;
+  }
+  .worksArrow[aria-disabled="true"]:focus-visible {
+    opacity: 0.6;
   }
 
   @media (prefers-reduced-motion: reduce) {

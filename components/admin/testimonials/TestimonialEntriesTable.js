@@ -41,6 +41,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useAdminPermission } from "@/components/admin/AdminAuthContext";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { formatDateTime } from "@/lib/formatDate";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const ITEMS_API = "/api/admin/testimonial-items";
 const DEFAULT_PAGE_SIZE = 20;
@@ -134,6 +135,7 @@ const TABLE_COMPONENTS = { body: { row: TableRow } };
 function TestimonialEntryModal({ open, record, onClose, onSaved }) {
   const isEdit = Boolean(record?._id);
   const [form] = Form.useForm();
+  const ask = useAskBeforeClose(open);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -175,41 +177,43 @@ function TestimonialEntryModal({ open, record, onClose, onSaved }) {
       okText={isEdit ? "Update" : "Add"}
       confirmLoading={saving}
       onOk={handleSave}
-      onCancel={() => {
+      onCancel={ask.before(() => {
         if (!saving) onClose();
-      }}
+      })}
     >
-      <Form
-        form={form}
-        layout="vertical"
-        initialValues={{
-          quote: record?.quote || "",
-          name: record?.name || "",
-          role: record?.role || "",
-          showInSlider: isEdit ? record?.showInSlider === true : true,
-        }}
-      >
-        <Form.Item
-          name="quote"
-          label="Quote"
-          rules={[{ required: true, whitespace: true, message: "Quote is required" }]}
+      <div {...ask.watch}>
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{
+            quote: record?.quote || "",
+            name: record?.name || "",
+            role: record?.role || "",
+            showInSlider: isEdit ? record?.showInSlider === true : true,
+          }}
         >
-          <Input.TextArea rows={5} placeholder="Donor testimonial text..." />
-        </Form.Item>
-        <Form.Item
-          name="name"
-          label="Name"
-          rules={[{ required: true, whitespace: true, message: "Name is required" }]}
-        >
-          <Input placeholder="e.g. Mr. Mohsin Shaikh" />
-        </Form.Item>
-        <Form.Item name="role" label="Role / Title">
-          <Input placeholder="e.g. Education Sponsor" />
-        </Form.Item>
-        <Form.Item name="showInSlider" label="Show in Slider" valuePropName="checked">
-          <Switch />
-        </Form.Item>
-      </Form>
+          <Form.Item
+            name="quote"
+            label="Quote"
+            rules={[{ required: true, whitespace: true, message: "Quote is required" }]}
+          >
+            <Input.TextArea rows={5} placeholder="Donor testimonial text..." />
+          </Form.Item>
+          <Form.Item
+            name="name"
+            label="Name"
+            rules={[{ required: true, whitespace: true, message: "Name is required" }]}
+          >
+            <Input maxLength={80} placeholder="e.g. Mr. Mohsin Shaikh" />
+          </Form.Item>
+          <Form.Item name="role" label="Role / Title">
+            <Input maxLength={120} placeholder="e.g. Education Sponsor" />
+          </Form.Item>
+          <Form.Item name="showInSlider" label="Show in Slider" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+        </Form>
+      </div>
     </Modal>
   );
 }

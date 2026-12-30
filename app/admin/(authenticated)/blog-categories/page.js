@@ -5,6 +5,7 @@ import { Table, Button, Space, message, Modal, Form, Input, InputNumber, Tag } f
 import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 export default function AdminBlogCategoriesPage() {
   const [list, setList] = useState([]);
@@ -12,6 +13,7 @@ export default function AdminBlogCategoriesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form] = Form.useForm();
+  const ask = useAskBeforeClose(modalOpen);
 
   const fetchCategories = () => {
     setLoading(true);
@@ -126,23 +128,25 @@ export default function AdminBlogCategoriesPage() {
         title={editingId ? "Edit category" : "New category"}
         open={modalOpen}
         onOk={handleSubmit}
-        onCancel={() => setModalOpen(false)}
+        onCancel={ask.before(() => setModalOpen(false))}
         okText="Save"
       >
-        <Form form={form} layout="vertical">
-          <Form.Item name="name" label="Name" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="slug" label="Slug" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="description" label="Description">
-            <Input.TextArea rows={2} />
-          </Form.Item>
-          <Form.Item name="order" label="Order" initialValue={0}>
-            <InputNumber min={0} style={{ width: "100%" }} />
-          </Form.Item>
-        </Form>
+        <div {...ask.watch}>
+          <Form form={form} layout="vertical">
+            <Form.Item name="name" label="Name" rules={[{ required: true }]}>
+              <Input />
+            </Form.Item>
+            <Form.Item name="slug" label="Slug" rules={[{ required: true }]}>
+              <Input />
+            </Form.Item>
+            <Form.Item name="description" label="Description">
+              <Input.TextArea rows={2} />
+            </Form.Item>
+            <Form.Item name="order" label="Order" initialValue={0}>
+              <InputNumber min={0} style={{ width: "100%" }} />
+            </Form.Item>
+          </Form>
+        </div>
       </Modal>
     </ThemeAdminCard>
   );

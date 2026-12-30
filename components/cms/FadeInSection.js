@@ -5,7 +5,9 @@ import { useState, useEffect, useRef } from "react";
 /**
  * Scroll-triggered fade-in animation wrapper.
  * Reads --fade-enabled and --fade-threshold from CSS custom properties (set by theme settings).
- * Shows content straight away when the device asks for reduced motion.
+ * Shows content straight away when the device asks for reduced motion, and as
+ * soon as someone presses Tab or prints: hidden content can't take the focus,
+ * so the keyboard skipped every button further down the page.
  * CSS lives in globals.css (.fadeEffects / .fadeEffects.is-visible).
  */
 export default function FadeInSection({
@@ -50,7 +52,19 @@ export default function FadeInSection({
       { threshold, rootMargin },
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    const showNow = (event) => {
+      if (event.type === "keydown" && event.key !== "Tab") return;
+      setDisabled(true);
+      stop();
+    };
+    const stop = () => {
+      observer.disconnect();
+      window.removeEventListener("keydown", showNow, true);
+      window.removeEventListener("beforeprint", showNow);
+    };
+    window.addEventListener("keydown", showNow, true);
+    window.addEventListener("beforeprint", showNow);
+    return stop;
   }, []);
 
   const cls = disabled

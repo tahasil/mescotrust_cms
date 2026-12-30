@@ -111,6 +111,9 @@ test("4. names: any script, no digits or symbols, on Careers, Internships and bl
     "app/api/public/internship-upload/route.js",
     "components/blog/BlogComments.js",
     "app/api/public/blogs/[slug]/comments/route.js",
+    "components/events/EventRsvp.js",
+    "app/api/public/event-rsvp/route.js",
+    "lib/alumni/alumniRules.js",
   ]) {
     assert.ok(read(file).includes("isValidPersonName("), file);
   }
@@ -233,4 +236,7 @@ test("12. pressing the button with mistakes left goes to the first one", () => {
   assert.match(hook, /addEventListener\("submit", onSubmit, true\)/);
   assert.match(hook, /querySelector\('\[aria-invalid="true"\]'\)/);
   assert.match(hook.slice(hook.indexOf("export function antdCheckOnLeave")), /listen\(\);/, "antd forms too");
+  const donate = read("components/site/DonateNow/DonateNow.js");
+  const reveal = donate.slice(donate.indexOf("const revealFirstError"), donate.indexOf("const handleSubmit"));
+  assert.match(reveal, /field\?\.focus\(/, "Donate checks itself without a form submit, so it moves the focus itself");
 });

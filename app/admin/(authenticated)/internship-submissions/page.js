@@ -40,6 +40,7 @@ const STATUS_OPTIONS = [
   { label: "Reviewed", value: "reviewed" },
   { label: "Shortlisted", value: "shortlisted" },
   { label: "Rejected", value: "rejected" },
+  { label: "Archived", value: "archived" },
 ];
 
 export default function AdminInternshipSubmissionsPage() {

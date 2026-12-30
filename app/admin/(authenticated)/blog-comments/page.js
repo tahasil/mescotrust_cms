@@ -150,6 +150,7 @@ export default function AdminBlogCommentsPage() {
       <Table
         rowKey="_id"
         dataSource={items}
+        scroll={{ x: 980 }}
         loading={adminTableLoading(loading)}
         locale={adminTableLocale(loading)}
         pagination={{

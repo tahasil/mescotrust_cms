@@ -17,6 +17,7 @@ import AppearanceHeaderEditForm from "@/components/appearance/AppearanceHeaderEd
 import AppearanceFooterEditForm from "@/components/appearance/AppearanceFooterEditForm";
 import AppearanceHeaderRibbonEditForm from "@/components/appearance/AppearanceHeaderRibbonEditForm";
 import { DESKTOP_HEADER_MEDIA_QUERY } from "@/components/appearance/headerBreakpoint";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 function resolveThemeColor(theme, key) {
   const value = String(key || "").trim();
@@ -270,7 +271,14 @@ export default function AppearanceEditor({ moduleKey }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const ask = useAskBeforeClose(drawerOpen);
   const [drawerPreviewOverrides, setDrawerPreviewOverrides] = useState(null);
+
+  // The panel is unmounted when closed, so it opens again with what's saved.
+  const closeEditor = () => {
+    setDrawerOpen(false);
+    setDrawerPreviewOverrides(null);
+  };
 
   const loadData = useCallback(async () => {
     const [recordResponse, themeResponse] = await Promise.all([
@@ -375,10 +383,8 @@ export default function AppearanceEditor({ moduleKey }) {
         placement="right"
         width={Math.min(520, typeof window !== "undefined" ? window.innerWidth * 0.9 : 520)}
         open={drawerOpen}
-        onClose={() => {
-          setDrawerOpen(false);
-          setDrawerPreviewOverrides(null);
-        }}
+        onClose={ask.before(closeEditor)}
+        destroyOnHidden
         extra={
           <Button
             type="primary"
@@ -397,6 +403,7 @@ export default function AppearanceEditor({ moduleKey }) {
           </Button>
         }
       >
+        <div {...ask.watch}>
         {normalizedModule === "header" ? (
           <AppearanceHeaderEditForm
             ref={editFormRef}
@@ -408,10 +415,7 @@ export default function AppearanceEditor({ moduleKey }) {
               setDrawerPreviewOverrides(null);
               setDrawerOpen(false);
             }}
-            onCancel={() => {
-              setDrawerPreviewOverrides(null);
-              setDrawerOpen(false);
-            }}
+            onCancel={ask.before(closeEditor)}
           />
         ) : normalizedModule === "header-ribbon" ? (
           <AppearanceHeaderRibbonEditForm
@@ -424,10 +428,7 @@ export default function AppearanceEditor({ moduleKey }) {
               setDrawerPreviewOverrides(null);
               setDrawerOpen(false);
             }}
-            onCancel={() => {
-              setDrawerPreviewOverrides(null);
-              setDrawerOpen(false);
-            }}
+            onCancel={ask.before(closeEditor)}
           />
         ) : (
           <AppearanceFooterEditForm
@@ -440,12 +441,10 @@ export default function AppearanceEditor({ moduleKey }) {
               setDrawerPreviewOverrides(null);
               setDrawerOpen(false);
             }}
-            onCancel={() => {
-              setDrawerPreviewOverrides(null);
-              setDrawerOpen(false);
-            }}
+            onCancel={ask.before(closeEditor)}
           />
         )}
+        </div>
       </Drawer>
     </ThemeAdminCard>
   );

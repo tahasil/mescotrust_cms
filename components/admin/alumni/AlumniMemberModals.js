@@ -24,6 +24,7 @@ import { UserOutlined } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
 import { LIMITS, PROFILE_STATUS_LABELS } from "@/lib/alumni/alumniRules";
 import { ExternalLink, StatusTag, alumniRequest, applyFieldErrors } from "@/components/admin/alumni/alumniAdminShared";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const yesNo = (value) => (value ? "Yes" : "No");
 const orDash = (value) => (value === 0 || value ? value : "-");
@@ -179,6 +180,7 @@ const toOptions = (list) => (Array.isArray(list) ? list : []).map((value) => ({ 
 
 /** Edits a member's details and email. Institution, profession and country are picked from the lists. */
 export function AlumniMemberEditModal({ item, open, options, onClose, onSaved }) {
+  const ask = useAskBeforeClose(open);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -233,116 +235,118 @@ export function AlumniMemberEditModal({ item, open, options, onClose, onSaved })
       okText="Save changes"
       onOk={handleSave}
       okButtonProps={{ loading: saving }}
-      onCancel={onClose}
+      onCancel={ask.before(onClose)}
       width={820}
       destroyOnHidden
     >
       {item ? (
-        <Form form={form} layout="vertical" initialValues={profileFormValues(item)} key={item.id}>
-          {formError ? <Alert type="error" showIcon message={formError} style={{ marginBottom: 16 }} /> : null}
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name="fullName" label="Full name" rules={[{ required: true, message: "Enter their full name." }]}>
-                <Input maxLength={LIMITS.fullName} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="email"
-                label="Email"
-                extra="They sign in with this email. Never shown publicly unless they choose to share it with other alumni."
-                rules={[
-                  { required: true, message: "Enter their email." },
-                  { type: "email", message: "Enter a valid email." },
-                ]}
-              >
-                <Input maxLength={254} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="phone" label="Phone" extra="Only MESCO staff see this.">
-                <Input maxLength={LIMITS.phone} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="institution"
-                label="School, college or programme"
-                rules={[{ required: true, message: "Choose their school, college or programme." }]}
-              >
-                {fixedInstitutions ? (
-                  <Select showSearch options={institutionOptions} filterOption={filterOption} placeholder="Choose one" />
-                ) : (
-                  <AutoComplete
-                    options={institutionOptions}
-                    filterOption={filterOption}
-                    maxLength={LIMITS.institution}
-                    placeholder="Type or pick one"
-                  />
-                )}
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name="batchYear"
-                label="Year finished"
-                rules={[{ required: true, message: `Enter the year they finished (${minYear} to ${maxYear}).` }]}
-              >
-                <InputNumber min={minYear} max={maxYear} precision={0} style={{ width: "100%" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="course" label="Course">
-                <Input maxLength={LIMITS.course} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="country" label="Country" rules={[{ required: true, message: "Choose their country." }]}>
-                <Select showSearch options={countryOptions} filterOption={filterOption} placeholder="Choose a country" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="city" label="City">
-                <Input maxLength={LIMITS.city} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="profession" label="Profession" rules={[{ required: true, message: "Choose their field of work." }]}>
-                <Select showSearch options={professionOptions} filterOption={filterOption} placeholder="Choose one" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="jobTitle" label="Job title">
-                <Input maxLength={LIMITS.jobTitle} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="organisation" label="Organisation">
-                <Input maxLength={LIMITS.organisation} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="linkedinUrl" label="LinkedIn link">
-                <Input maxLength={LIMITS.url} placeholder="linkedin.com/in/..." />
-              </Form.Item>
-            </Col>
-            <Col xs={24}>
-              <Form.Item name="bio" label="About them">
-                <Input.TextArea rows={4} maxLength={LIMITS.bio} showCount />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="showInDirectory" label="Show in the alumni directory" valuePropName="checked">
-                <Switch />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="showEmailToMembers" label="Show their email to signed-in alumni" valuePropName="checked">
-                <Switch />
-              </Form.Item>
-            </Col>
-          </Row>
-        </Form>
+        <div {...ask.watch}>
+          <Form form={form} layout="vertical" initialValues={profileFormValues(item)} key={item.id}>
+            {formError ? <Alert type="error" showIcon message={formError} style={{ marginBottom: 16 }} /> : null}
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Form.Item name="fullName" label="Full name" rules={[{ required: true, message: "Enter their full name." }]}>
+                  <Input maxLength={LIMITS.fullName} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name="email"
+                  label="Email"
+                  extra="They sign in with this email. Never shown publicly unless they choose to share it with other alumni."
+                  rules={[
+                    { required: true, message: "Enter their email." },
+                    { type: "email", message: "Enter a valid email." },
+                  ]}
+                >
+                  <Input maxLength={254} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="phone" label="Phone" extra="Only MESCO staff see this.">
+                  <Input maxLength={LIMITS.phone} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name="institution"
+                  label="School, college or programme"
+                  rules={[{ required: true, message: "Choose their school, college or programme." }]}
+                >
+                  {fixedInstitutions ? (
+                    <Select showSearch options={institutionOptions} filterOption={filterOption} placeholder="Choose one" />
+                  ) : (
+                    <AutoComplete
+                      options={institutionOptions}
+                      filterOption={filterOption}
+                      maxLength={LIMITS.institution}
+                      placeholder="Type or pick one"
+                    />
+                  )}
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name="batchYear"
+                  label="Year finished"
+                  rules={[{ required: true, message: `Enter the year they finished (${minYear} to ${maxYear}).` }]}
+                >
+                  <InputNumber min={minYear} max={maxYear} precision={0} style={{ width: "100%" }} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="course" label="Course">
+                  <Input maxLength={LIMITS.course} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="country" label="Country" rules={[{ required: true, message: "Choose their country." }]}>
+                  <Select showSearch options={countryOptions} filterOption={filterOption} placeholder="Choose a country" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="city" label="City">
+                  <Input maxLength={LIMITS.city} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="profession" label="Profession" rules={[{ required: true, message: "Choose their field of work." }]}>
+                  <Select showSearch options={professionOptions} filterOption={filterOption} placeholder="Choose one" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="jobTitle" label="Job title">
+                  <Input maxLength={LIMITS.jobTitle} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="organisation" label="Organisation">
+                  <Input maxLength={LIMITS.organisation} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="linkedinUrl" label="LinkedIn link">
+                  <Input maxLength={LIMITS.url} placeholder="linkedin.com/in/..." />
+                </Form.Item>
+              </Col>
+              <Col xs={24}>
+                <Form.Item name="bio" label="About them">
+                  <Input.TextArea rows={4} maxLength={LIMITS.bio} showCount />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="showInDirectory" label="Show in the alumni directory" valuePropName="checked">
+                  <Switch />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name="showEmailToMembers" label="Show their email to signed-in alumni" valuePropName="checked">
+                  <Switch />
+                </Form.Item>
+              </Col>
+            </Row>
+          </Form>
+        </div>
       ) : null}
     </Modal>
   );

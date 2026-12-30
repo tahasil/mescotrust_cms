@@ -1330,7 +1330,33 @@ export default function AdminLayoutClient({
 
   return (
     <Layout className="admin-shell" style={{ minHeight: "100vh" }}>
+      <a className="admin-skip-link" href="#admin-content">Skip to content</a>
       <InlineStyle cssText={`
+        /* "hidden" (from globals.css) makes body a scroll box of its own, so
+           nothing sticky in the admin ever stuck. */
+        body.admin-shell {
+          overflow-x: clip;
+        }
+        .admin-skip-link {
+          position: fixed;
+          top: -60px;
+          left: 12px;
+          z-index: 2000;
+          padding: 10px 16px;
+          border-radius: 8px;
+          background: #fff;
+          color: #2a283e;
+          box-shadow: 0 4px 16px rgba(27, 24, 38, 0.25);
+        }
+        .admin-skip-link:focus {
+          top: 12px;
+        }
+        .admin-shell .ant-menu-item:focus-visible,
+        .admin-shell .ant-menu-submenu-title:focus-visible,
+        .admin-shell .ant-menu-item:has(a:focus-visible) {
+          outline: 2px solid #2a283e !important;
+          outline-offset: -2px;
+        }
         ${ADMIN_LOADING_STYLE}
         @keyframes bellShake {
           0% { transform: rotate(0); }
@@ -1947,7 +1973,9 @@ export default function AdminLayoutClient({
         >
           {/* Enter confirms a date; without this it also submits the form around the date box. */}
           <Content
-            style={{ padding: isMobile ? 8 : 10 }}
+            id="admin-content"
+            tabIndex={-1}
+            style={{ padding: isMobile ? 8 : 10, outline: "none" }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && event.target.closest?.(".ant-picker")) event.preventDefault();
             }}

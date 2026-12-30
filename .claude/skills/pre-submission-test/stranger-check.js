@@ -77,6 +77,9 @@ const RULES = {
   "disabled with no reason": "A greyed-out button that doesn't say what's missing.",
   "same icon on every card": "Cards that should look different share one icon.",
   keyboard: "Pressing a key does something else than a click would.",
+  "phone menu": "Links in the phone menu that can't be seen once their group is opened.",
+  "mouse only": "It can be clicked but not reached with Tab, so a keyboard user can't open it.",
+  "skipped by Tab": "Tab jumps past these until the page has been scrolled to them.",
   "invisible when focused": "Tab reaches this, but nothing shows on the screen, so a keyboard user is lost.",
   "same name on every button": "A screen reader lists several buttons with one name and no way to tell them apart.",
   accessibility: "Found by axe (WCAG 2.1 A and AA).",
@@ -170,7 +173,7 @@ function firstLook() {
   );
   if (total) chosen.push(`a total shows before any choice: ${text(total).slice(0, 60)}`);
   const disabled = [...document.querySelectorAll("button:disabled,[aria-disabled=true]")]
-    .filter((e) => shown(e) && !e.title && !e.getAttribute("aria-describedby"))
+    .filter((e) => shown(e) && getComputedStyle(e).opacity !== "0" && !e.title && !e.getAttribute("aria-describedby"))
     .map((e) => (text(e) || e.getAttribute("aria-label") || "").slice(0, 50))
     .filter((label) => label.length > 2);
   // Only an icon above the heading stands for the card. Icons after it mark
@@ -526,6 +529,87 @@ function whatTheServerSent(page, size, seen) {
   for (const url in sent) add(page, size, "sent without signing in", `${url}: ${[...sent[url]].slice(0, 12).join(", ")}`);
 }
 
+/** Things that open on a click but can't be reached with Tab: a plain box with a click on it. */
+function mouseOnly() {
+  const KEYS = 'a[href], button, input, select, textarea, label, summary, iframe, video, [contenteditable=true], [tabindex]:not([tabindex="-1"])';
+  const out = new Set();
+  for (const e of document.querySelectorAll("header *, main *, footer *")) {
+    const style = getComputedStyle(e);
+    if (style.cursor !== "pointer" || style.visibility === "hidden") continue;
+    if (e.parentElement && getComputedStyle(e.parentElement).cursor === "pointer") continue; // only the outermost one
+    const box = e.getBoundingClientRect();
+    if (box.width < 12 || box.height < 12 || e.closest(KEYS) || e.closest("[aria-hidden=true]") || e.querySelector(KEYS)) continue;
+    const text = (e.getAttribute("aria-label") || e.innerText || e.querySelector("img")?.alt || "").replace(/\s+/g, " ").trim();
+    out.add(`"${text.slice(0, 50) || String(e.className).slice(0, 50)}"`);
+  }
+  return [...out];
+}
+
+/** On a page nobody has scrolled yet, controls that Tab skips and that only appear on scrolling. */
+async function trySkipped(context, page, size) {
+  const tab = await context.newPage();
+  try {
+    await tab.goto(BASE + page, { waitUntil: "load" });
+    await tab.waitForTimeout(1500);
+    await tab.keyboard.press("Tab");
+    await tab.waitForTimeout(600);
+    const skipped = await tab.evaluate(async () => {
+      const hidden = [...document.querySelectorAll("main a[href], main button, main input, main select, main textarea")].filter(
+        (e) => !e.closest("[aria-hidden=true]") && e.tabIndex >= 0 && e.getClientRects().length && getComputedStyle(e).visibility === "hidden",
+      );
+      for (let y = 0; y < document.body.scrollHeight; y += innerHeight * 0.6) {
+        scrollTo(0, y);
+        await new Promise((done) => setTimeout(done, 120));
+      }
+      await new Promise((done) => setTimeout(done, 900));
+      return hidden
+        .filter((e) => getComputedStyle(e).visibility !== "hidden")
+        .map((e) => (e.getAttribute("aria-label") || e.innerText || e.name || e.tagName).replace(/\s+/g, " ").trim().slice(0, 40));
+    });
+    if (skipped.length) add(page, size, "skipped by Tab", `${skipped.length} not reached until scrolled to: ${skipped.slice(0, 5).join(", ")}`);
+  } finally {
+    await tab.close();
+  }
+}
+
+/** Opens the phone menu and every group in it: each link must really be showing, not cut off by its box. */
+async function tryPhoneMenu(context, page, size) {
+  const tab = await context.newPage();
+  try {
+    await tab.goto(BASE + page, { waitUntil: "load" });
+    await tab.waitForTimeout(1500);
+    await tab.getByRole("button", { name: /^(reject|accept)/i }).first().click({ timeout: 3000 }).catch(() => {});
+    const opener = tab.locator('header button[aria-label*="menu" i]:visible').first();
+    if (!(await opener.count())) return add(page, size, "phone menu", "no menu button found");
+    await opener.click();
+    await tab.waitForTimeout(700);
+    const groups = await tab.evaluate(() => {
+      const open = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden";
+      return [...document.querySelectorAll("button[aria-expanded=false]")].filter((e) => open(e) && e.innerText.trim()).map((e, i) => (e.setAttribute("data-menu-group", i), e.innerText.trim()));
+    });
+    for (const [i, group] of groups.entries()) {
+      await tab.locator(`[data-menu-group="${i}"]`).click({ timeout: 4000 }).catch(() => add(page, size, "phone menu", `"${group}" can't be opened`));
+      await tab.waitForTimeout(600);
+      const cut = await tab.evaluate((n) => {
+        const box = document.querySelector(`[data-menu-group="${n}"]`).parentElement;
+        return [...box.querySelectorAll("a[href]")]
+          .filter((link) => {
+            const at = link.getBoundingClientRect();
+            for (let x = link.parentElement; x && x !== document.body; x = x.parentElement) {
+              const r = x.getBoundingClientRect();
+              if (getComputedStyle(x).overflowY === "hidden" && at.bottom > r.bottom + 2) return true;
+            }
+            return !at.height;
+          })
+          .map((link) => link.innerText.trim());
+      }, i);
+      if (cut.length) add(page, size, "phone menu", `cut off under "${group}": ${cut.join(", ")}`);
+    }
+  } finally {
+    await tab.close();
+  }
+}
+
 /** Buttons that only appear under the mouse, and rows of buttons that all have one name. */
 async function tryFocus(tab, page, size) {
   await tab.keyboard.press("Tab"); // from here on focus() counts as coming from the keyboard
@@ -561,12 +645,20 @@ async function tryFocus(tab, page, size) {
   for (const m of found.repeated) add(page, size, "same name on every button", m);
 }
 
+let menuTried = false; // the menu is the same on every page
+
 async function checkPage(browser, size, page) {
   let session;
   try {
     session = await open(browser, size, page);
     const { tab, seen } = session;
     await lookAround(tab, page, size, seen);
+    for (const m of await tab.evaluate(mouseOnly)) add(page, size, "mouse only", m);
+    if (size === "phone" && !menuTried) {
+      menuTried = true;
+      await tryPhoneMenu(session.context, page, size);
+    }
+    if (size === "desktop") await trySkipped(session.context, page, size);
     await tryFocus(tab, page, size);
     const isDonate = await tab.locator(".ant-select").filter({ hasText: "Select donor type" }).count();
     if (await tab.locator("main [aria-pressed=false][role=button]").count()) {

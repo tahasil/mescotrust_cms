@@ -23,11 +23,13 @@ import {
 import { ThemeAdminCard } from "@/styles/Theme";
 import PopupPreview from "./PopupPreview";
 import PopupSettingsForm from "./PopupSettingsForm";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 export default function PopupEditorPage({ componentId }) {
   const [popup, setPopup] = useState(null);
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const ask = useAskBeforeClose(drawerOpen);
   const [drawerSaving, setDrawerSaving] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
   const [enabledSaving, setEnabledSaving] = useState(false);
@@ -219,7 +221,11 @@ export default function PopupEditorPage({ componentId }) {
           typeof window !== "undefined" ? window.innerWidth * 0.9 : 520,
         )}
         open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
+        onClose={ask.before(() => {
+          setDrawerOpen(false);
+          setPreviewOverride({});
+        })}
+        destroyOnHidden
         extra={
           <Button
             type="primary"
@@ -243,6 +249,7 @@ export default function PopupEditorPage({ componentId }) {
           </Button>
         }
       >
+        <div {...ask.watch}>
         <PopupSettingsForm
           ref={formRef}
           componentId={popup.componentId}
@@ -253,6 +260,7 @@ export default function PopupEditorPage({ componentId }) {
             }
           }}
         />
+        </div>
       </Drawer>
     </ThemeAdminCard>
   );

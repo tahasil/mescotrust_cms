@@ -128,3 +128,53 @@ test("9. Multi-day events show which day each time belongs to", async () => {
 test("10. A team group with nobody in it shows nothing", () => {
   assert.match(read("components/site/TeamEmbed/TeamEmbed.js"), /if \(!error && members\.length === 0\) return null;/);
 });
+
+test("11. Everything on the page can be reached and seen with the keyboard and on a phone", () => {
+  const fade = read("components/cms/FadeInSection.js");
+  assert.match(fade, /addEventListener\("keydown", showNow, true\)/, "Tab shows sections that haven't faded in");
+  assert.match(fade, /addEventListener\("beforeprint", showNow\)/);
+  for (const dir of fs.readdirSync(path.join(__dirname, "../components/site"))) {
+    const file = path.join(__dirname, "../components/site", dir, `${dir}.js`);
+    if (fs.existsSync(file)) assert.doesNotMatch(fs.readFileSync(file, "utf8"), /autoAlpha/, `${dir}: fade with opacity, autoAlpha takes its links out of the Tab order`);
+  }
+  assert.match(read("components/site/Videogallery/Videogallery.js"), /const GalleryCard = styled\.button`/);
+  const accordion = read("components/appearance/ResponsiveHeaderStyle.js").split("export const MobileAccordionContent")[1].split("`;")[0];
+  assert.doesNotMatch(accordion, /max-height/, "a fixed height cut off the last links of a long submenu");
+  assert.match(read("components/appearance/AppearanceFooter.js"), /\.footer-feedback-dialog \{ margin: auto;/);
+  const cookies = read("components/site/CookieConsent/CookieConsent.js");
+  assert.match(cookies, /bannerRef\.current\?\.querySelector\("button"\)\?\.focus\(\)/, "Cookie Settings takes the keyboard to the banner");
+  assert.match(cookies, /returnFocusRef\.current\?\.focus/);
+});
+
+test("14. Every status an application can have can be filtered on", () => {
+  for (const name of ["career", "internship"]) {
+    const src = read(`app/admin/(authenticated)/${name}-submissions/page.js`);
+    const filter = src.slice(src.indexOf("const STATUS_OPTIONS"), src.indexOf("];", src.indexOf("const STATUS_OPTIONS")));
+    for (const status of ["new", "reviewed", "shortlisted", "rejected", "archived"]) {
+      assert.ok(filter.includes(`value: "${status}"`), `${name}: ${status}`);
+    }
+  }
+});
+
+test("12. Search lists a notice once and mends words the PDF split", () => {
+  const src = read("lib/search/unifiedSearch.js");
+  const pick = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+  const { titleKey, joinSplitWords } = new Function(
+    `${pick("const titleKey", "// PDF text")}${pick("function joinSplitWords", "function extractStringsFromProps")}return { titleKey, joinSplitWords };`,
+  )();
+  assert.strictEqual(titleKey("Selected Students \u2014 School 2026-27"), titleKey("Selected Students \u2013 School 2026-27"));
+  assert.notStrictEqual(titleKey("School Scholarship 2025-26"), titleKey("School Scholarship 2026-27"));
+  assert.strictEqual(joinSplitWords("E ducational Aid, Hi gh Cost. educational, high"), "Educational Aid, High Cost. educational, high");
+  assert.strictEqual(joinSplitWords("Class X students. A nice day"), "Class X students. A nice day");
+});
+
+test("13. Clearing a header button's label falls back to its name, and a popup without a picture shows its words", () => {
+  const header = read("components/appearance/AppearanceHeader.js");
+  assert.match(header, /const donateName = String\(donateLabel \|\| ""\)\.trim\(\) \|\| "Donate Now";/);
+  assert.match(header, /appearance-btn-label">\{donateName\}</);
+  assert.match(header, /appearance-btn-label">\{volunteerName\}</);
+  const popup = read("components/layout/RoutePopupHost.js");
+  assert.match(popup, /if \(!hasSomethingToShow\(props\)\) return false;/);
+  assert.match(popup, /const showPopupHeader = hasPopupText && \(isModalFormPopup \|\| isTextOnly\);/);
+  assert.match(read("components/site/FormEmbed/FormEmbed.js"), /event\.key === "Enter" && event\.target\.closest\?\.\("\.ant-picker"\)/);
+});

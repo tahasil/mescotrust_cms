@@ -1580,6 +1580,10 @@ export default function FormEmbed(props = {}) {
         initialValues={initialFormValues}
         layout="vertical"
         requiredMark
+        // Enter in a date box confirms the date. It also sent the whole form.
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && event.target.closest?.(".ant-picker")) event.preventDefault();
+        }}
         onFinish={handleSubmit}
         onFinishFailed={() => {
           showErrorNotification(

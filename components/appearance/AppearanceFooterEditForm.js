@@ -263,7 +263,7 @@ function AppearanceFooterEditForm(
                 <Form.Item name="footerEmailTarget" label="Email target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item>
                 <Form.Item name="footerPhone" label="Phone"><Input /></Form.Item>
                 <Form.Item name="footerPhoneTarget" label="Phone target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item>
-                <Form.Item name="footerWhatsapp" label="WhatsApp number" extra="Shown in the footer as a WhatsApp chat link. Leave empty to hide it."><Input placeholder="e.g. +91 98765 43210" /></Form.Item>
+                <Form.Item name="footerWhatsapp" label="WhatsApp number" extra="Shown in the footer as a WhatsApp chat link. Leave empty to hide it." rules={[{ pattern: /^\s*(\+?\d[\d\s()-]{8,18})?\s*$/, message: "Enter a phone number with its country code, for example +91 98765 43210." }]}><Input placeholder="e.g. +91 98765 43210" /></Form.Item>
               </>
             ),
           },

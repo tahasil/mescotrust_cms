@@ -154,7 +154,7 @@ export default function AdminEventsPage() {
   const handleDelete = (record) => {
     Modal.confirm({
       title: "Delete event?",
-      content: `Delete "${record.title}"?`,
+      content: `Delete "${record.title}"? This cannot be undone. Anyone who has replied or registered stays in Event registrations, but isn't told.`,
       okText: "Delete",
       okType: "danger",
       onOk: async () => {

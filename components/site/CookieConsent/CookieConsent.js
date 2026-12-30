@@ -25,6 +25,7 @@ export default function CookieConsent() {
   const [visible, setVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
   const bannerRef = useRef(null);
+  const returnFocusRef = useRef(null);
 
   // The page gets the banner's height as extra room at the bottom, so the footer
   // links (Privacy Policy, Cookie Settings) can be scrolled out from under it.
@@ -52,7 +53,12 @@ export default function CookieConsent() {
       setVisible(true);
     }
 
-    const reopen = () => setVisible(true);
+    // The footer link is far from the banner, so the keyboard goes with it.
+    const reopen = () => {
+      returnFocusRef.current = document.activeElement;
+      setVisible(true);
+      window.setTimeout(() => bannerRef.current?.querySelector("button")?.focus(), 50);
+    };
     window.addEventListener("mesco:open-cookie-settings", reopen);
     return () => window.removeEventListener("mesco:open-cookie-settings", reopen);
   }, []);
@@ -79,6 +85,8 @@ export default function CookieConsent() {
       /* ignore */
     }
     setVisible(false);
+    returnFocusRef.current?.focus?.({ preventScroll: true });
+    returnFocusRef.current = null;
   }, []);
 
   if (!mounted || !visible) return null;

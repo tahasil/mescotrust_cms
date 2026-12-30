@@ -60,7 +60,7 @@ export default function LatestNews(props) {
   useLayoutEffect(() => {
     if (isEditorPreview || !rootRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const targets = rootRef.current.querySelectorAll(".newsIntro, .newsRow");
-    const context = gsap.context(() => { ScrollTrigger.batch(targets, { start: "top 86%", once: true, onEnter: (elements) => gsap.fromTo(elements, { autoAlpha: 0, y: 28 }, { autoAlpha: 1, y: 0, duration: .9, stagger: .09, ease: "power3.out", overwrite: true }) }); }, rootRef);
+    const context = gsap.context(() => { ScrollTrigger.batch(targets, { start: "top 86%", once: true, onEnter: (elements) => gsap.fromTo(elements, { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: .9, stagger: .09, ease: "power3.out", overwrite: true }) }); }, rootRef);
     return () => context.revert();
   }, [isEditorPreview, items]);
 

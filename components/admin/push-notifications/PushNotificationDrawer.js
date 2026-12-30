@@ -20,6 +20,7 @@ import {
   EyeOutlined,
 } from "@ant-design/icons";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const { Text } = Typography;
 
@@ -31,6 +32,7 @@ export default function PushNotificationDrawer({
   loading,
 }) {
   const [form] = Form.useForm();
+  const ask = useAskBeforeClose(open);
   const [previewValues, setPreviewValues] = useState({});
 
   useEffect(() => {
@@ -93,12 +95,12 @@ export default function PushNotificationDrawer({
         body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
       }}
       open={open}
-      onCancel={onClose}
+      onCancel={ask.before(onClose)}
       destroyOnClose
       rootClassName="push-notification-drawer"
       footer={
         <Space wrap style={{ justifyContent: "flex-end" }}>
-          <Button onClick={onClose} disabled={loading}>
+          <Button onClick={ask.before(onClose)} disabled={loading}>
             Cancel
           </Button>
           <Button
@@ -131,178 +133,180 @@ export default function PushNotificationDrawer({
         </Space>
       }
     >
-      <Form
-        form={form}
-        layout="vertical"
-        onValuesChange={handleValuesChange}
-        initialValues={{
-          type: "announcement",
-          clickUrl: "/",
-        }}
-      >
-        <Form.Item
-          label="Notification Title"
-          name="title"
-          rules={[
-            { required: true, message: "Please enter a notification title" },
-            { max: 120, message: "Title cannot exceed 120 characters" },
-          ]}
+      <div {...ask.watch}>
+        <Form
+          form={form}
+          layout="vertical"
+          onValuesChange={handleValuesChange}
+          initialValues={{
+            type: "announcement",
+            clickUrl: "/",
+          }}
         >
-          <Input
-            placeholder="e.g. Annual Educational Scholarship Scheme 2026"
-            showCount
-            maxLength={120}
-          />
-        </Form.Item>
-
-        <Form.Item
-          label="Notification Message"
-          name="message"
-          rules={[
-            { required: true, message: "Please enter a message" },
-            { max: 300, message: "Message cannot exceed 300 characters" },
-          ]}
-        >
-          <Input.TextArea
-            rows={3}
-            placeholder="e.g. Applications are now open for Higher Education Aid. Click to view eligibility criteria and apply online."
-            showCount
-            maxLength={300}
-          />
-        </Form.Item>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
           <Form.Item
-            label="Notification Type"
-            name="type"
-            rules={[{ required: true }]}
+            label="Notification Title"
+            name="title"
+            rules={[
+              { required: true, message: "Please enter a notification title" },
+              { max: 120, message: "Title cannot exceed 120 characters" },
+            ]}
           >
-            <Select
-              options={[
-                { value: "announcement", label: "General Announcement" },
-                { value: "event", label: "Event" },
-                { value: "campaign", label: "Campaign" },
-              ]}
+            <Input
+              placeholder="e.g. Annual Educational Scholarship Scheme 2026"
+              showCount
+              maxLength={120}
             />
           </Form.Item>
 
           <Form.Item
-            label="Click URL (Destination)"
-            name="clickUrl"
-            extra="Relative path or full link"
+            label="Notification Message"
+            name="message"
+            rules={[
+              { required: true, message: "Please enter a message" },
+              { max: 300, message: "Message cannot exceed 300 characters" },
+            ]}
           >
-            <Input placeholder="/events/annual-meet" />
+            <Input.TextArea
+              rows={3}
+              placeholder="e.g. Applications are now open for Higher Education Aid. Click to view eligibility criteria and apply online."
+              showCount
+              maxLength={300}
+            />
           </Form.Item>
-        </div>
 
-        <Form.Item
-          label="Notification Image / Banner (Optional)"
-          name="imageUrl"
-          extra="Optional rich preview image displayed inside the browser alert"
-        >
-          <MediaPickerInput placeholder="/media/... or image URL" />
-        </Form.Item>
-
-        <Divider orientation="left">
-          <Space>
-            <EyeOutlined />
-            <span>Live OS Notification Preview</span>
-          </Space>
-        </Divider>
-
-        {/* Mock OS Push Notification Box */}
-        <Card
-          size="small"
-          style={{
-            background: "#f8f9fa",
-            border: "1px solid #e5e7eb",
-            borderRadius: 10,
-            boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
-          }}
-        >
-          <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 8,
-                background: "#E03C33",
-                color: "#ffffff",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+            <Form.Item
+              label="Notification Type"
+              name="type"
+              rules={[{ required: true }]}
             >
-              <NotificationOutlined style={{ fontSize: 18 }} />
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
+              <Select
+                options={[
+                  { value: "announcement", label: "General Announcement" },
+                  { value: "event", label: "Event" },
+                  { value: "campaign", label: "Campaign" },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item
+              label="Click URL (Destination)"
+              name="clickUrl"
+              extra="Relative path or full link"
+            >
+              <Input placeholder="/events/annual-meet" />
+            </Form.Item>
+          </div>
+
+          <Form.Item
+            label="Notification Image / Banner (Optional)"
+            name="imageUrl"
+            extra="Optional rich preview image displayed inside the browser alert"
+          >
+            <MediaPickerInput placeholder="/media/... or image URL" />
+          </Form.Item>
+
+          <Divider orientation="left">
+            <Space>
+              <EyeOutlined />
+              <span>Live OS Notification Preview</span>
+            </Space>
+          </Divider>
+
+          {/* Mock OS Push Notification Box */}
+          <Card
+            size="small"
+            style={{
+              background: "#f8f9fa",
+              border: "1px solid #e5e7eb",
+              borderRadius: 10,
+              boxShadow: "0 4px 12px rgba(0,0,0,0.06)",
+            }}
+          >
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
               <div
                 style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 8,
+                  background: "#E03C33",
+                  color: "#ffffff",
                   display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "baseline",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
-                <Text
-                  strong
-                  style={{
-                    fontSize: 14,
-                    display: "block",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  {previewValues.title || "MESCO Trust Alert Title"}
-                </Text>
-                <Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>
-                  just now
-                </Text>
+                <NotificationOutlined style={{ fontSize: 18 }} />
               </div>
-              <Text
-                type="secondary"
-                style={{
-                  fontSize: 12,
-                  display: "block",
-                  lineHeight: 1.45,
-                  marginTop: 3,
-                }}
-              >
-                {previewValues.message ||
-                  "Notification message body preview will appear here as you type."}
-              </Text>
-              {previewValues.clickUrl && (
-                <Text
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
                   style={{
-                    fontSize: 11,
-                    color: "#1890ff",
-                    display: "block",
-                    marginTop: 4,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "baseline",
                   }}
                 >
-                  Opens: {previewValues.clickUrl}
+                  <Text
+                    strong
+                    style={{
+                      fontSize: 14,
+                      display: "block",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {previewValues.title || "MESCO Trust Alert Title"}
+                  </Text>
+                  <Text type="secondary" style={{ fontSize: 11, marginLeft: 8 }}>
+                    just now
+                  </Text>
+                </div>
+                <Text
+                  type="secondary"
+                  style={{
+                    fontSize: 12,
+                    display: "block",
+                    lineHeight: 1.45,
+                    marginTop: 3,
+                  }}
+                >
+                  {previewValues.message ||
+                    "Notification message body preview will appear here as you type."}
                 </Text>
-              )}
+                {previewValues.clickUrl && (
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      color: "#1890ff",
+                      display: "block",
+                      marginTop: 4,
+                    }}
+                  >
+                    Opens: {previewValues.clickUrl}
+                  </Text>
+                )}
+              </div>
             </div>
-          </div>
-          {previewValues.imageUrl && (
-            <div style={{ marginTop: 10, borderRadius: 6, overflow: "hidden" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={previewValues.imageUrl}
-                alt="Banner preview"
-                style={{
-                  width: "100%",
-                  maxHeight: 140,
-                  objectFit: "cover",
-                  display: "block",
-                }}
-              />
-            </div>
-          )}
-        </Card>
-      </Form>
+            {previewValues.imageUrl && (
+              <div style={{ marginTop: 10, borderRadius: 6, overflow: "hidden" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewValues.imageUrl}
+                  alt="Banner preview"
+                  style={{
+                    width: "100%",
+                    maxHeight: 140,
+                    objectFit: "cover",
+                    display: "block",
+                  }}
+                />
+              </div>
+            )}
+          </Card>
+        </Form>
+      </div>
     </Modal>
   );
 }

@@ -188,6 +188,8 @@ export default function AdminVolunteersFeedbackPage() {
         loading={adminTableLoading(loading)}
         locale={adminTableLocale(loading)}
         dataSource={items}
+        // Without this the Message column had no width at all on a laptop.
+        scroll={{ x: 1350 }}
         pagination={{
           current: page,
           total,
@@ -221,6 +223,7 @@ export default function AdminVolunteersFeedbackPage() {
             title: "Message",
             dataIndex: ["payload", "message"],
             key: "message",
+            width: 245,
             ellipsis: true,
           },
           {

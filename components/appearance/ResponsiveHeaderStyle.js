@@ -733,10 +733,17 @@ export const MobileAccordionTrigger = styled.button`
   }
 `;
 
+/* Opens to the height of its own list. A fixed maximum cut off the last links
+   of a long submenu. Closed, its links are out of the tab order. */
 export const MobileAccordionContent = styled.div`
-  max-height: ${(props) => (props.$open ? props.$height || "500px" : "0")};
-  overflow: hidden;
-  transition: max-height 0.25s ease;
+  display: grid;
+  grid-template-rows: ${(props) => (props.$open ? "1fr" : "0fr")};
+  visibility: ${(props) => (props.$open ? "visible" : "hidden")};
+  transition: grid-template-rows 0.25s ease, visibility 0.25s;
+  > div {
+    min-height: 0;
+    overflow: hidden;
+  }
 `;
 
 export const MobileNavLabel = styled.span`

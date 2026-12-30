@@ -512,9 +512,9 @@ export default function Testimonials(props) {
         onEnter: (els) =>
           gsap.fromTo(
             els,
-            { autoAlpha: 0, y: num(props?.testimonialsRevealDistance, 30) },
+            { opacity: 0, y: num(props?.testimonialsRevealDistance, 30) },
             {
-              autoAlpha: 1,
+              opacity: 1,
               y: 0,
               duration: num(props?.testimonialsRevealDuration, 0.9),
               stagger: 0.08,

@@ -55,7 +55,17 @@ function look() {
     for (let x = e.parentElement; x; x = x.parentElement) if (/(auto|scroll)/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return false;
     return true;
   });
+  // Columns squeezed to nothing, or past the edge of a table that can't be scrolled sideways.
+  const lostColumns = [...document.querySelectorAll("main .ant-table-thead th")].filter((e) => {
+    if (!e.innerText.trim() || !e.getClientRects().length) return false;
+    const r = e.getBoundingClientRect(), table = e.closest(".ant-table-wrapper").getBoundingClientRect();
+    if (r.width < 34) return true;
+    if (r.right <= table.right + 2) return false;
+    for (let x = e.parentElement; x && !x.classList.contains("ant-table-wrapper"); x = x.parentElement) if (/(auto|scroll)/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return false;
+    return true;
+  });
   return {
+    lostColumns: lostColumns.map((e) => e.innerText.trim()),
     title: document.title,
     h1: [...document.querySelectorAll("h1")].filter(seen).map((e) => e.innerText.trim()),
     odd: [...new Set(text.match(/\b(undefined|NaN|\[object Object\]|Invalid Date|lorem ipsum)\b/gi) || [])],
@@ -129,6 +139,7 @@ async function check(context, page, size, links) {
     for (const m of state.odd) add("odd text", page, size, m);
     if (state.wide) add("sideways scroll", page, size, `${state.wide}px too wide`);
     for (const m of state.offEdge) add("off the edge", page, size, m);
+    if (state.lostColumns.length) add("table column can't be seen", page, size, state.lostColumns.join(", "));
     for (const m of state.noName) add("no name for a screen reader", page, size, m);
     for (const m of state.broken) add("broken picture", page, size, m);
     for (const m of state.cut) add("cut-off button", page, size, m);

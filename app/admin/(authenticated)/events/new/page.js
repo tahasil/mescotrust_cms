@@ -243,7 +243,6 @@ export default function AdminEventNewPage() {
               rules={[{ required: true, whitespace: true, message: "Please enter the event title" }]}
             >
               <Input
-                showCount
                 maxLength={CONTENT_TITLE_MAX}
                 onChange={(e) => {
                   form.setFieldValue("slug", slugify(e.target.value));
@@ -262,7 +261,16 @@ export default function AdminEventNewPage() {
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={6}>
-            <Form.Item name="eventLink" label="Event / registration link">
+            <Form.Item
+              name="eventLink"
+              label="Event / registration link"
+              rules={[
+                {
+                  pattern: /^\s*(https?:\/\/[^\s/]+\.[^\s]+|\/\S*)?\s*$/i,
+                  message: "Enter a full address starting with https://, or a page on this website starting with /.",
+                },
+              ]}
+            >
               <Input placeholder="https://..." />
             </Form.Item>
           </Col>
@@ -291,6 +299,7 @@ export default function AdminEventNewPage() {
             >
               <RangePicker
                 showTime={{ format: "HH:mm" }}
+                needConfirm={false}
                 order={false}
                 format={["DD-MM-YYYY HH:mm", "DD/MM/YYYY HH:mm", "YYYY-MM-DD HH:mm"]}
                 style={{ width: "100%" }}

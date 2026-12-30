@@ -36,6 +36,7 @@ import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { isAdmin as hasAdminRole } from "@/lib/rbac/clientPermissions";
 import { LIST_HEADER_STYLE } from "@/lib/titleAndColorsConfig";
 import useHydrated from "@/components/admin/useHydrated";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 function reorderArray(list, fromIndex, toIndex) {
   const next = [...list];
@@ -157,6 +158,7 @@ export default function AdminChatbotPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [mode, setMode] = useState("edit");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const ask = useAskBeforeClose(settingsOpen);
   const [themeColorOptions, setThemeColorOptions] = useState([]);
   const [isAdminRole, setIsAdminRole] = useState(true);
   const [answerEditorValue, setAnswerEditorValue] = useState("");
@@ -541,6 +543,13 @@ export default function AdminChatbotPage() {
     }
   };
 
+  // Closing without saving puts the saved settings back in the form.
+  const closeSettings = () => {
+    if (savingSettings) return;
+    setSettingsOpen(false);
+    loadSettings().catch(() => {});
+  };
+
   const onSettingsSubmit = async () => {
     try {
       const validatedValues = await settingsForm.validateFields();
@@ -861,7 +870,7 @@ export default function AdminChatbotPage() {
       <Modal
         title="Chatbot Settings"
         open={settingsOpen}
-        onCancel={() => setSettingsOpen(false)}
+        onCancel={ask.before(closeSettings)}
         destroyOnClose={false}
         forceRender={hydrated}
         width={720}
@@ -871,7 +880,7 @@ export default function AdminChatbotPage() {
         }}
         footer={
           <Space wrap style={{ justifyContent: "flex-end" }}>
-            <Button onClick={() => setSettingsOpen(false)} disabled={savingSettings}>
+            <Button onClick={ask.before(closeSettings)} disabled={savingSettings}>
               Cancel
             </Button>
             <Button
@@ -885,325 +894,327 @@ export default function AdminChatbotPage() {
           </Space>
         }
       >
-        <Form layout="vertical" form={settingsForm} size="middle" className="chatbot-settings-form">
-          <Collapse
-            destroyInactivePanel={false}
-        defaultActiveKey={[]}
-            style={SETTINGS_COLLAPSE_STYLE}
-            items={[
-              {
-                key: "general",
-            forceRender: true,
-                label: "General",
-                children: (
-                  <div style={SETTINGS_SECTION_BOX_STYLE}>
-                    {renderSettingsSwitchList([{ name: "enabled", label: "Enable chatbot" }], "Status")}
-                    {renderSettingsCard(
-                      "General Settings",
-                      <>
-                        <Form.Item name="position" label="Position">
-                          <Select
-                            options={[
-                              { label: "Left", value: "left" },
-                              { label: "Right", value: "right" },
-                            ]}
-                          />
-                        </Form.Item>
-                        <Form.Item name="fontSize" label="Font Size">
-                          <InputNumber min={12} max={22} style={{ width: "100%" }} />
-                        </Form.Item>
-                        <Form.Item name="botName" label="Bot Name">
-                          <Input />
-                        </Form.Item>
-                        <Form.Item name="welcomeMessage" label="Welcome Message">
-                          <Input />
-                        </Form.Item>
-                        <Form.Item name="welcomeSubtitle" label="Welcome Subtitle">
-                          <Input />
-                        </Form.Item>
-                        <Form.Item name="avatarMediaId" label="Avatar">
-                          <MediaPickerInput placeholder="/media/..." />
-                        </Form.Item>
-                      </>,
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "appearance",
-            forceRender: true,
-                label: "Appearance",
-                children: (
-                  <div style={SETTINGS_SECTION_BOX_STYLE}>
-                    {renderSettingsCard(
-                      "Layout",
-                      <>
-                        <Form.Item name="width" label="Chat Width (Desktop)">
-                          <InputNumber min={320} max={640} style={{ width: "100%" }} />
-                        </Form.Item>
-                        <Form.Item name="height" label="Chat Height (Desktop)">
-                          <InputNumber min={420} max={900} style={{ width: "100%" }} />
-                        </Form.Item>
-                        <Form.Item name="borderRadius" label="Border Radius">
-                          <InputNumber min={0} max={28} style={{ width: "100%" }} />
-                        </Form.Item>
-                        <Form.Item name="contentPadding" label="Content Padding">
-                          <InputNumber min={8} max={28} style={{ width: "100%" }} />
-                        </Form.Item>
-                        <Form.Item name="footerPadding" label="Footer Padding">
-                          <InputNumber min={8} max={24} style={{ width: "100%" }} />
-                        </Form.Item>
-                        <Form.Item name="elementGap" label="Element Gap">
-                          <InputNumber min={4} max={20} style={{ width: "100%" }} />
-                        </Form.Item>
-                      </>,
-                    )}
-                    {renderSettingsCard(
-                      "Color Theme",
-                      <>
-                        <Form.Item name="headerColor" label="Header Color">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                        <Form.Item name="chatBackgroundColor" label="Chat Background">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                        <Form.Item name="borderColor" label="Border Color">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                        <Form.Item name="linkAccentColor" label="Link/Button Accent Color">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                      </>,
-                    )}
-                    {renderSettingsCard(
-                      "Message Bubbles",
-                      <>
-                        <Form.Item name="botMessageBubbleColor" label="Bot Bubble Color">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                        <Form.Item name="botMessageTextColor" label="Bot Text Color">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                        <Form.Item name="userMessageBubbleColor" label="User Bubble Color">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                        <Form.Item name="userMessageTextColor" label="User Text Color">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                        <Form.Item name="quickOptionButtonColor" label="Quick Option Button Color">
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                        <Form.Item
-                          name="quickOptionButtonTextColor"
-                          label="Quick Option Button Text Color"
-                        >
-                          <ThemeColorInput themeColorOptions={themeColorOptions} />
-                        </Form.Item>
-                      </>,
-                    )}
-                    {renderSettingsCard(
-                      "Shadows",
-                      <>
-                        <Form.Item name="launcherShadow" label="Launcher Shadow">
-                          <Input placeholder="e.g. 0 10px 26px rgba(0,0,0,0.25)" />
-                        </Form.Item>
-                        <Form.Item name="windowShadow" label="Window Shadow">
-                          <Input placeholder="e.g. 0 14px 38px rgba(0,0,0,0.22)" />
-                        </Form.Item>
-                        <Form.Item name="bubbleShadow" label="Message Bubble Shadow">
-                          <Input placeholder="e.g. 0 3px 10px rgba(0,0,0,0.08)" />
-                        </Form.Item>
-                        <Form.Item name="chipShadow" label="Chip/Button Shadow">
-                          <Input placeholder="e.g. 0 3px 10px rgba(0,0,0,0.08)" />
-                        </Form.Item>
-                      </>,
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "features",
-                label: "Features",
-                children: (
-                  <div style={SETTINGS_SECTION_BOX_STYLE}>
-                    {renderSettingsSwitchList(
-                      [
-                        { name: "enableSearch", label: "Enable Search" },
-                        { name: "enableBreadcrumb", label: "Enable Breadcrumb" },
-                        { name: "enableHomeButton", label: "Enable Home" },
-                        { name: "enableBackButton", label: "Enable Back" },
-                        { name: "enableRelatedQuestions", label: "Enable Related Questions" },
-                        { name: "enableTypingAnimation", label: "Enable Typing Animation" },
-                        { name: "enableContactBlock", label: "Enable Contact Block" },
-                      ],
-                      "Toggle Features",
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "search",
-                label: "Search",
-                children: (
-                  <div style={SETTINGS_SECTION_BOX_STYLE}>
-                    {renderSettingsCard(
-                      "Search Settings",
-                      <>
-                        <Form.Item name="minSearchChars" label="Minimum Search Characters">
-                          <InputNumber min={1} max={10} style={{ width: "100%" }} />
-                        </Form.Item>
-                        <Form.Item name="maxSearchResults" label="Maximum Search Results">
-                          <InputNumber min={1} max={30} style={{ width: "100%" }} />
-                        </Form.Item>
-                        <Form.Item name="searchEnabledFieldKeys" label="Search Enabled Fields">
-                          <Select mode="multiple" options={SEARCH_FIELD_OPTIONS} />
-                        </Form.Item>
-                      </>,
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "welcome",
-                label: "Welcome Screen",
-                children: (
-                  <div style={SETTINGS_SECTION_BOX_STYLE}>
-                    {renderSettingsCard(
-                      "Welcome Content",
-                      <>
-                        <Form.Item name="welcomeBannerMediaId" label="Banner Image (Optional)">
-                          <MediaPickerInput placeholder="/media/..." />
-                        </Form.Item>
-                        <Form.Item name="featuredQuestionIds" label="Featured Questions">
-                          <Select
-                            mode="multiple"
-                            options={faqItems.map((item) => ({
-                              label: faqPathLabelById.get(String(item._id)) || item.question,
-                              value: String(item._id),
-                            }))}
-                          />
-                        </Form.Item>
-                        <Form.Item name="popularQuestionIds" label="Popular Questions">
-                          <Select
-                            mode="multiple"
-                            options={faqItems.map((item) => ({
-                              label: faqPathLabelById.get(String(item._id)) || item.question,
-                              value: String(item._id),
-                            }))}
-                          />
-                        </Form.Item>
-                      </>,
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: "contact-actions",
-                label: "Contact Actions",
-                children: (
-                  <div style={SETTINGS_SECTION_BOX_STYLE}>
-                    <Form.List name="contactActions">
-                      {(fields, { add, remove }) => (
+        <div {...ask.watch}>
+          <Form layout="vertical" form={settingsForm} size="middle" className="chatbot-settings-form">
+            <Collapse
+              destroyInactivePanel={false}
+          defaultActiveKey={[]}
+              style={SETTINGS_COLLAPSE_STYLE}
+              items={[
+                {
+                  key: "general",
+              forceRender: true,
+                  label: "General",
+                  children: (
+                    <div style={SETTINGS_SECTION_BOX_STYLE}>
+                      {renderSettingsSwitchList([{ name: "enabled", label: "Enable chatbot" }], "Status")}
+                      {renderSettingsCard(
+                        "General Settings",
                         <>
-                          {fields.map((field, index) => (
-                            <div key={field.key}>
-                              {renderSettingsCard(
-                                `Action ${index + 1}`,
-                                <>
-                                  <div
-                                    style={{
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "space-between",
-                                      paddingBottom: 8,
-                                      marginBottom: 8,
-                                      borderBottom: "1px solid #f0f0f0",
-                                    }}
-                                  >
-                                    <span style={SETTINGS_ROW_LABEL_STYLE}>Enable action</span>
+                          <Form.Item name="position" label="Position">
+                            <Select
+                              options={[
+                                { label: "Left", value: "left" },
+                                { label: "Right", value: "right" },
+                              ]}
+                            />
+                          </Form.Item>
+                          <Form.Item name="fontSize" label="Font Size">
+                            <InputNumber min={12} max={22} style={{ width: "100%" }} />
+                          </Form.Item>
+                          <Form.Item name="botName" label="Bot Name">
+                            <Input />
+                          </Form.Item>
+                          <Form.Item name="welcomeMessage" label="Welcome Message">
+                            <Input />
+                          </Form.Item>
+                          <Form.Item name="welcomeSubtitle" label="Welcome Subtitle">
+                            <Input />
+                          </Form.Item>
+                          <Form.Item name="avatarMediaId" label="Avatar">
+                            <MediaPickerInput placeholder="/media/..." />
+                          </Form.Item>
+                        </>,
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: "appearance",
+              forceRender: true,
+                  label: "Appearance",
+                  children: (
+                    <div style={SETTINGS_SECTION_BOX_STYLE}>
+                      {renderSettingsCard(
+                        "Layout",
+                        <>
+                          <Form.Item name="width" label="Chat Width (Desktop)">
+                            <InputNumber min={320} max={640} style={{ width: "100%" }} />
+                          </Form.Item>
+                          <Form.Item name="height" label="Chat Height (Desktop)">
+                            <InputNumber min={420} max={900} style={{ width: "100%" }} />
+                          </Form.Item>
+                          <Form.Item name="borderRadius" label="Border Radius">
+                            <InputNumber min={0} max={28} style={{ width: "100%" }} />
+                          </Form.Item>
+                          <Form.Item name="contentPadding" label="Content Padding">
+                            <InputNumber min={8} max={28} style={{ width: "100%" }} />
+                          </Form.Item>
+                          <Form.Item name="footerPadding" label="Footer Padding">
+                            <InputNumber min={8} max={24} style={{ width: "100%" }} />
+                          </Form.Item>
+                          <Form.Item name="elementGap" label="Element Gap">
+                            <InputNumber min={4} max={20} style={{ width: "100%" }} />
+                          </Form.Item>
+                        </>,
+                      )}
+                      {renderSettingsCard(
+                        "Color Theme",
+                        <>
+                          <Form.Item name="headerColor" label="Header Color">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                          <Form.Item name="chatBackgroundColor" label="Chat Background">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                          <Form.Item name="borderColor" label="Border Color">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                          <Form.Item name="linkAccentColor" label="Link/Button Accent Color">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                        </>,
+                      )}
+                      {renderSettingsCard(
+                        "Message Bubbles",
+                        <>
+                          <Form.Item name="botMessageBubbleColor" label="Bot Bubble Color">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                          <Form.Item name="botMessageTextColor" label="Bot Text Color">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                          <Form.Item name="userMessageBubbleColor" label="User Bubble Color">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                          <Form.Item name="userMessageTextColor" label="User Text Color">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                          <Form.Item name="quickOptionButtonColor" label="Quick Option Button Color">
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                          <Form.Item
+                            name="quickOptionButtonTextColor"
+                            label="Quick Option Button Text Color"
+                          >
+                            <ThemeColorInput themeColorOptions={themeColorOptions} />
+                          </Form.Item>
+                        </>,
+                      )}
+                      {renderSettingsCard(
+                        "Shadows",
+                        <>
+                          <Form.Item name="launcherShadow" label="Launcher Shadow">
+                            <Input placeholder="e.g. 0 10px 26px rgba(0,0,0,0.25)" />
+                          </Form.Item>
+                          <Form.Item name="windowShadow" label="Window Shadow">
+                            <Input placeholder="e.g. 0 14px 38px rgba(0,0,0,0.22)" />
+                          </Form.Item>
+                          <Form.Item name="bubbleShadow" label="Message Bubble Shadow">
+                            <Input placeholder="e.g. 0 3px 10px rgba(0,0,0,0.08)" />
+                          </Form.Item>
+                          <Form.Item name="chipShadow" label="Chip/Button Shadow">
+                            <Input placeholder="e.g. 0 3px 10px rgba(0,0,0,0.08)" />
+                          </Form.Item>
+                        </>,
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: "features",
+                  label: "Features",
+                  children: (
+                    <div style={SETTINGS_SECTION_BOX_STYLE}>
+                      {renderSettingsSwitchList(
+                        [
+                          { name: "enableSearch", label: "Enable Search" },
+                          { name: "enableBreadcrumb", label: "Enable Breadcrumb" },
+                          { name: "enableHomeButton", label: "Enable Home" },
+                          { name: "enableBackButton", label: "Enable Back" },
+                          { name: "enableRelatedQuestions", label: "Enable Related Questions" },
+                          { name: "enableTypingAnimation", label: "Enable Typing Animation" },
+                          { name: "enableContactBlock", label: "Enable Contact Block" },
+                        ],
+                        "Toggle Features",
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: "search",
+                  label: "Search",
+                  children: (
+                    <div style={SETTINGS_SECTION_BOX_STYLE}>
+                      {renderSettingsCard(
+                        "Search Settings",
+                        <>
+                          <Form.Item name="minSearchChars" label="Minimum Search Characters">
+                            <InputNumber min={1} max={10} style={{ width: "100%" }} />
+                          </Form.Item>
+                          <Form.Item name="maxSearchResults" label="Maximum Search Results">
+                            <InputNumber min={1} max={30} style={{ width: "100%" }} />
+                          </Form.Item>
+                          <Form.Item name="searchEnabledFieldKeys" label="Search Enabled Fields">
+                            <Select mode="multiple" options={SEARCH_FIELD_OPTIONS} />
+                          </Form.Item>
+                        </>,
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: "welcome",
+                  label: "Welcome Screen",
+                  children: (
+                    <div style={SETTINGS_SECTION_BOX_STYLE}>
+                      {renderSettingsCard(
+                        "Welcome Content",
+                        <>
+                          <Form.Item name="welcomeBannerMediaId" label="Banner Image (Optional)">
+                            <MediaPickerInput placeholder="/media/..." />
+                          </Form.Item>
+                          <Form.Item name="featuredQuestionIds" label="Featured Questions">
+                            <Select
+                              mode="multiple"
+                              options={faqItems.map((item) => ({
+                                label: faqPathLabelById.get(String(item._id)) || item.question,
+                                value: String(item._id),
+                              }))}
+                            />
+                          </Form.Item>
+                          <Form.Item name="popularQuestionIds" label="Popular Questions">
+                            <Select
+                              mode="multiple"
+                              options={faqItems.map((item) => ({
+                                label: faqPathLabelById.get(String(item._id)) || item.question,
+                                value: String(item._id),
+                              }))}
+                            />
+                          </Form.Item>
+                        </>,
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: "contact-actions",
+                  label: "Contact Actions",
+                  children: (
+                    <div style={SETTINGS_SECTION_BOX_STYLE}>
+                      <Form.List name="contactActions">
+                        {(fields, { add, remove }) => (
+                          <>
+                            {fields.map((field, index) => (
+                              <div key={field.key}>
+                                {renderSettingsCard(
+                                  `Action ${index + 1}`,
+                                  <>
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "space-between",
+                                        paddingBottom: 8,
+                                        marginBottom: 8,
+                                        borderBottom: "1px solid #f0f0f0",
+                                      }}
+                                    >
+                                      <span style={SETTINGS_ROW_LABEL_STYLE}>Enable action</span>
+                                      <Form.Item
+                                        {...field}
+                                        name={[field.name, "enabled"]}
+                                        valuePropName="checked"
+                                        noStyle
+                                      >
+                                        <Switch />
+                                      </Form.Item>
+                                    </div>
                                     <Form.Item
                                       {...field}
-                                      name={[field.name, "enabled"]}
-                                      valuePropName="checked"
-                                      noStyle
+                                      name={[field.name, "label"]}
+                                      label="Label"
+                                      rules={[{ required: true, message: "Label is required" }]}
                                     >
-                                      <Switch />
+                                      <Input />
                                     </Form.Item>
-                                  </div>
-                                  <Form.Item
-                                    {...field}
-                                    name={[field.name, "label"]}
-                                    label="Label"
-                                    rules={[{ required: true, message: "Label is required" }]}
-                                  >
-                                    <Input />
-                                  </Form.Item>
-                                  <Form.Item
-                                    {...field}
-                                    name={[field.name, "url"]}
-                                    label="URL"
-                                    rules={[{ required: true, message: "URL is required" }]}
-                                  >
-                                    <Input />
-                                  </Form.Item>
-                                  <Form.Item {...field} name={[field.name, "id"]} label="ID">
-                                    <Input placeholder={`action-${index + 1}`} />
-                                  </Form.Item>
-                                  <Form.Item {...field} name={[field.name, "actionType"]} label="Type">
-                                    <Select options={CONTACT_ACTION_TYPE_OPTIONS} />
-                                  </Form.Item>
-                                  <Form.Item {...field} name={[field.name, "icon"]} label="Icon">
-                                    <Input placeholder="phone/mail/link" />
-                                  </Form.Item>
-                                  <Form.Item {...field} name={[field.name, "target"]} label="Target">
-                                    <Select
-                                      options={[
-                                        { label: "Same Tab", value: "_self" },
-                                        { label: "New Tab", value: "_blank" },
-                                      ]}
-                                    />
-                                  </Form.Item>
-                                  <Form.Item {...field} name={[field.name, "sortOrder"]} label="Sort Order">
-                                    <InputNumber min={0} style={{ width: "100%" }} />
-                                  </Form.Item>
-                                  <Button
-                                    danger
-                                    icon={<DeleteOutlined />}
-                                    onClick={() => remove(field.name)}
-                                  >
-                                    Remove Action
-                                  </Button>
-                                </>,
-                              )}
-                            </div>
-                          ))}
-                          <Button
-                            type="dashed"
-                            onClick={() =>
-                              add({
-                                id: "",
-                                actionType: "custom",
-                                label: "",
-                                url: "",
-                                icon: "",
-                                target: "_self",
-                                enabled: true,
-                                sortOrder: 0,
-                              })
-                            }
-                            icon={<PlusOutlined />}
-                          >
-                            Add Contact Action
-                          </Button>
-                        </>
-                      )}
-                    </Form.List>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </Form>
+                                    <Form.Item
+                                      {...field}
+                                      name={[field.name, "url"]}
+                                      label="URL"
+                                      rules={[{ required: true, message: "URL is required" }]}
+                                    >
+                                      <Input />
+                                    </Form.Item>
+                                    <Form.Item {...field} name={[field.name, "id"]} label="ID">
+                                      <Input placeholder={`action-${index + 1}`} />
+                                    </Form.Item>
+                                    <Form.Item {...field} name={[field.name, "actionType"]} label="Type">
+                                      <Select options={CONTACT_ACTION_TYPE_OPTIONS} />
+                                    </Form.Item>
+                                    <Form.Item {...field} name={[field.name, "icon"]} label="Icon">
+                                      <Input placeholder="phone/mail/link" />
+                                    </Form.Item>
+                                    <Form.Item {...field} name={[field.name, "target"]} label="Target">
+                                      <Select
+                                        options={[
+                                          { label: "Same Tab", value: "_self" },
+                                          { label: "New Tab", value: "_blank" },
+                                        ]}
+                                      />
+                                    </Form.Item>
+                                    <Form.Item {...field} name={[field.name, "sortOrder"]} label="Sort Order">
+                                      <InputNumber min={0} style={{ width: "100%" }} />
+                                    </Form.Item>
+                                    <Button
+                                      danger
+                                      icon={<DeleteOutlined />}
+                                      onClick={() => remove(field.name)}
+                                    >
+                                      Remove Action
+                                    </Button>
+                                  </>,
+                                )}
+                              </div>
+                            ))}
+                            <Button
+                              type="dashed"
+                              onClick={() =>
+                                add({
+                                  id: "",
+                                  actionType: "custom",
+                                  label: "",
+                                  url: "",
+                                  icon: "",
+                                  target: "_self",
+                                  enabled: true,
+                                  sortOrder: 0,
+                                })
+                              }
+                              icon={<PlusOutlined />}
+                            >
+                              Add Contact Action
+                            </Button>
+                          </>
+                        )}
+                      </Form.List>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </Form>
+        </div>
       </Modal>
       <style jsx global>{`
         .chatbot-settings-form .ant-form-item {

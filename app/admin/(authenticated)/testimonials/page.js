@@ -31,6 +31,7 @@ import { formatDateTime } from "@/lib/formatDate";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
 import TestimonialEntriesTable from "@/components/admin/testimonials/TestimonialEntriesTable";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const STATUS_COLORS = {
   draft: "default",
@@ -100,6 +101,7 @@ function getShortcodeSnippet(shortcode) {
 function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
   const isEdit = Boolean(record?._id);
   const [form] = Form.useForm();
+  const ask = useAskBeforeClose(open);
   const [saving, setSaving] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -211,13 +213,12 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
       }}
       open={open}
       maskClosable={!saving}
-      onCancel={() => {
-        if (saving) return;
-        onClose();
-      }}
+      onCancel={ask.before(() => {
+        if (!saving) onClose();
+      })}
       footer={
         <Space wrap style={{ justifyContent: "flex-end" }}>
-          <Button onClick={onClose} disabled={saving}>
+          <Button onClick={ask.before(onClose)} disabled={saving}>
             Cancel
           </Button>
           <Button
@@ -236,141 +237,143 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
           <Spin size="large" />
         </div>
       ) : (
-        <Form preserve={true} form={form} layout="vertical" initialValues={{ status: "published", style: "card" }}>
-          <Collapse
-            destroyInactivePanel={false}
-            defaultActiveKey={["details"]}
-            items={[
-              {
-                key: "details",
-                forceRender: true,
-                label: "Details",
-                children: (
-                  <Row gutter={[16, 0]}>
-                    <Col span={24}>
-                      <Form.Item
-                        name="name"
-                        label="Name"
-                        rules={[{ required: true, message: "Name is required" }]}
-                      >
-                        <Input
-                          placeholder="e.g. Donor Testimonials"
-                          maxLength={120}
-                          size="large"
-                          onChange={(e) => {
-                            const values = form.getFieldsValue();
-                            if (!isEdit && (values.shortcode === undefined || values.shortcode === "" || values.shortcode === slugify(values.name || ""))) {
-                              form.setFieldValue("shortcode", slugify(e.target.value));
+        <div {...ask.watch}>
+          <Form preserve={true} form={form} layout="vertical" initialValues={{ status: "published", style: "card" }}>
+            <Collapse
+              destroyInactivePanel={false}
+              defaultActiveKey={["details"]}
+              items={[
+                {
+                  key: "details",
+                  forceRender: true,
+                  label: "Details",
+                  children: (
+                    <Row gutter={[16, 0]}>
+                      <Col span={24}>
+                        <Form.Item
+                          name="name"
+                          label="Name"
+                          rules={[{ required: true, message: "Name is required" }]}
+                        >
+                          <Input
+                            placeholder="e.g. Donor Testimonials"
+                            maxLength={120}
+                            size="large"
+                            onChange={(e) => {
+                              const values = form.getFieldsValue();
+                              if (!isEdit && (values.shortcode === undefined || values.shortcode === "" || values.shortcode === slugify(values.name || ""))) {
+                                form.setFieldValue("shortcode", slugify(e.target.value));
+                              }
+                            }}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col span={24}>
+                        <Form.Item
+                          name="style"
+                          label="Display Style"
+                          rules={[{ required: true, message: "Display style is required" }]}
+                          tooltip="Card View renders the Donor Testimonials card grid; Slider View renders the Testimonials slider."
+                        >
+                          <Select
+                            size="large"
+                            options={[
+                              { label: "Card View", value: "card" },
+                              { label: "Slider View", value: "slider" },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col span={24}>
+                        <Form.Item
+                          name="shortcode"
+                          label="Shortcode"
+                          rules={[{ required: true, message: "Shortcode is required" }]}
+                        >
+                          <Input
+                            placeholder="e.g. donor-testimonials"
+                            maxLength={80}
+                            addonBefore='[shortcode="'
+                            addonAfter='"]'
+                            onChange={(e) =>
+                              form.setFieldValue("shortcode", slugify(e.target.value))
                             }
-                          }}
-                        />
-                      </Form.Item>
-                    </Col>
-                    <Col span={24}>
-                      <Form.Item
-                        name="style"
-                        label="Display Style"
-                        rules={[{ required: true, message: "Display style is required" }]}
-                        tooltip="Card View renders the Donor Testimonials card grid; Slider View renders the Testimonials slider."
-                      >
-                        <Select
-                          size="large"
-                          options={[
-                            { label: "Card View", value: "card" },
-                            { label: "Slider View", value: "slider" },
-                          ]}
-                        />
-                      </Form.Item>
-                    </Col>
-                    <Col span={24}>
-                      <Form.Item
-                        name="shortcode"
-                        label="Shortcode"
-                        rules={[{ required: true, message: "Shortcode is required" }]}
-                      >
-                        <Input
-                          placeholder="e.g. donor-testimonials"
-                          maxLength={80}
-                          addonBefore='[shortcode="'
-                          addonAfter='"]'
-                          onChange={(e) =>
-                            form.setFieldValue("shortcode", slugify(e.target.value))
-                          }
-                        />
-                      </Form.Item>
-                    </Col>
-                    <Col span={24}>
-                      <Form.Item
-                        name="subTitle"
-                        label="Small Title / Subtitle"
-                        tooltip="Shown above quote in Slider View (e.g. 'Donor Testimonials') and as small uppercase subtitle in Card View."
-                      >
-                        <Input
-                          placeholder="e.g. Donor Testimonials"
-                          maxLength={120}
-                        />
-                      </Form.Item>
-                    </Col>
-                    <Col span={24}>
-                      <Form.Item name="mainTitle" label="Section Heading (Main Title)">
-                        <Input
-                          placeholder="e.g. What our donors say"
-                          maxLength={160}
-                        />
-                      </Form.Item>
-                    </Col>
-                    <Col span={24}>
-                      <Form.Item name="status" label="Status">
-                        <Select
-                          size="large"
-                          options={[
-                            { label: "Published", value: "published" },
-                            { label: "Draft", value: "draft" },
-                            { label: "Archived", value: "archived" },
-                          ]}
-                        />
-                      </Form.Item>
-                    </Col>
-                  </Row>
-                ),
-              },
-              {
-                key: "typography",
-                forceRender: true,
-                label: "Typography",
-                children: (
-                  <Row gutter={[16, 0]}>
-                    <Col span={24}>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        Font sizes for Card &amp; Slider Views. Leave empty to use component defaults.
-                      </Typography.Text>
-                    </Col>
-                    <Col xs={24} sm={12}>
-                      <Form.Item name="quoteIconFontSize" label="Quote mark size">
-                        <InputNumber min={16} max={72} addonAfter="px" style={{ width: "100%" }} />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={24} sm={12}>
-                      <Form.Item name="quoteTextFontSize" label="Quote text size">
-                        <InputNumber min={11} max={32} addonAfter="px" style={{ width: "100%" }} />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={24} sm={12}>
-                      <Form.Item name="nameFontSize" label="Name size">
-                        <InputNumber min={10} max={28} addonAfter="px" style={{ width: "100%" }} />
-                      </Form.Item>
-                    </Col>
-                    <Col xs={24} sm={12}>
-                      <Form.Item name="roleFontSize" label="Role size">
-                        <InputNumber min={9} max={24} addonAfter="px" style={{ width: "100%" }} />
-                      </Form.Item>
-                    </Col>
-                  </Row>
-                ),
-              },
-            ]}
-          />
-        </Form>
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col span={24}>
+                        <Form.Item
+                          name="subTitle"
+                          label="Small Title / Subtitle"
+                          tooltip="Shown above quote in Slider View (e.g. 'Donor Testimonials') and as small uppercase subtitle in Card View."
+                        >
+                          <Input
+                            placeholder="e.g. Donor Testimonials"
+                            maxLength={120}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col span={24}>
+                        <Form.Item name="mainTitle" label="Section Heading (Main Title)">
+                          <Input
+                            placeholder="e.g. What our donors say"
+                            maxLength={160}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col span={24}>
+                        <Form.Item name="status" label="Status">
+                          <Select
+                            size="large"
+                            options={[
+                              { label: "Published", value: "published" },
+                              { label: "Draft", value: "draft" },
+                              { label: "Archived", value: "archived" },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  ),
+                },
+                {
+                  key: "typography",
+                  forceRender: true,
+                  label: "Typography",
+                  children: (
+                    <Row gutter={[16, 0]}>
+                      <Col span={24}>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          Font sizes for Card &amp; Slider Views. Leave empty to use component defaults.
+                        </Typography.Text>
+                      </Col>
+                      <Col xs={24} sm={12}>
+                        <Form.Item name="quoteIconFontSize" label="Quote mark size">
+                          <InputNumber min={16} max={72} addonAfter="px" style={{ width: "100%" }} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={12}>
+                        <Form.Item name="quoteTextFontSize" label="Quote text size">
+                          <InputNumber min={11} max={32} addonAfter="px" style={{ width: "100%" }} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={12}>
+                        <Form.Item name="nameFontSize" label="Name size">
+                          <InputNumber min={10} max={28} addonAfter="px" style={{ width: "100%" }} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} sm={12}>
+                        <Form.Item name="roleFontSize" label="Role size">
+                          <InputNumber min={9} max={24} addonAfter="px" style={{ width: "100%" }} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  ),
+                },
+              ]}
+            />
+          </Form>
+        </div>
       )}
     </Modal>
   );

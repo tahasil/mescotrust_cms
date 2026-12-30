@@ -17,7 +17,6 @@ import {
 } from "antd";
 import {
   ArrowLeftOutlined,
-  SaveOutlined,
   EditOutlined,
   CopyOutlined,
   CheckOutlined,
@@ -28,6 +27,7 @@ import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import TeamEmbed from "@/components/site/TeamEmbed/TeamEmbed";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const PREFIX = "committeeMembers";
 const REQUIRED_DESKTOP_IMAGE_WIDTH = 290;
@@ -168,6 +168,7 @@ export default function AdminTeamEditPage() {
   const [team, setTeam] = useState(null);
   const [themeColorOptions, setThemeColorOptions] = useState([]);
   const [form] = Form.useForm();
+  const ask = useAskBeforeClose(drawerOpen);
 
   const [reorderMovedIndex, setReorderMovedIndex] = useState(-1);
   const [reorderDirection, setReorderDirection] = useState(null);
@@ -306,6 +307,13 @@ export default function AdminTeamEditPage() {
     fetchTeam();
   }, [fetchTeam, fetchThemeColors]);
 
+  // Closing without saving puts the saved values back in the form.
+  const closeEditor = () => {
+    if (saving) return;
+    setDrawerOpen(false);
+    populateForm(team);
+  };
+
   const handleSave = async () => {
     try {
       const values = await form.validateFields();
@@ -354,7 +362,7 @@ export default function AdminTeamEditPage() {
       const updated = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(updated?.error || "Failed to save team");
 
-      message.success("Committee Members saved");
+      message.success(`${updated?.name || "Team"} saved`);
       setTeam(updated);
       populateForm(updated);
       setDrawerOpen(false);
@@ -391,22 +399,12 @@ export default function AdminTeamEditPage() {
 
         <div className="right-section">
           <Button
-            type="default"
+            type="primary"
             icon={<EditOutlined />}
             onClick={() => setDrawerOpen(true)}
             size="middle"
           >
             Edit
-          </Button>
-
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            loading={saving}
-            onClick={handleSave}
-            size="middle"
-          >
-            Save
           </Button>
         </div>
       </TopActionBar>
@@ -416,8 +414,8 @@ export default function AdminTeamEditPage() {
         <TeamEmbed initialTeam={team} />
       </PreviewWrapper>
 
-      {/* Edit pop-up. forceRender keeps the form mounted so the top-bar Save
-          reads the loaded values even before the pop-up has been opened. */}
+      {/* Edit pop-up. Update saves, and the change is on the website at once.
+          forceRender keeps the form mounted, so the loaded values have a form to go to. */}
       <Modal
         title={
           <Space>
@@ -431,14 +429,12 @@ export default function AdminTeamEditPage() {
           body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
         }}
         open={drawerOpen}
-        onCancel={() => {
-          if (!saving) setDrawerOpen(false);
-        }}
+        onCancel={ask.before(closeEditor)}
         maskClosable={!saving}
         forceRender
         footer={
           <Space wrap style={{ justifyContent: "flex-end" }}>
-            <Button onClick={() => setDrawerOpen(false)} disabled={saving}>
+            <Button onClick={ask.before(closeEditor)} disabled={saving}>
               Cancel
             </Button>
             <Button
@@ -452,138 +448,140 @@ export default function AdminTeamEditPage() {
           </Space>
         }
       >
-        <Form preserve={true} form={form} layout="vertical">
-          <Collapse
-            destroyInactivePanel={false}
-            defaultActiveKey={[]}
-            items={[
-              {
-                key: "title-colors",
-                forceRender: true,
-                label: "Title & Colors",
-                children: (
-                  <TitleAndColorsSection
-                    form={form}
-                    themeColorOptions={themeColorOptions}
-                    {...getTitleAndColorsConfig("CommitteeMembers")}
-                  />
-                ),
-              },
-              {
-                key: "members",
-                forceRender: true,
-                label: "Manage Members",
-                children: (
-                  <Form.List name="committeeMembersItems">
-                    {(fields, { add, remove, move }) => (
-                      <SortableFormList
-                        fields={fields}
-                        add={add}
-                        remove={remove}
-                        move={move}
-                        itemLabel="Member"
-                        addButtonText="Add member"
-                        defaultAddPayload={normalizeMember({})}
-                        reorderMovedIndex={reorderMovedIndex}
-                        reorderDirection={reorderDirection}
-                        onMoveWithTransition={(from, to) => {
-                          setReorderDirection(to < from ? "up" : "down");
-                          setReorderMovedIndex(to);
-                          setTimeout(() => setReorderMovedIndex(-1), 400);
-                        }}
-                        renderItemContent={(name, restField) => (
-                          <Row gutter={[16, 16]}>
-                            <Col span={24}>
-                              <Form.Item
-                                {...restField}
-                                name={[name, "name"]}
-                                label="Name"
-                                rules={[
-                                  {
-                                    required: true,
-                                    message: "Name is required",
-                                  },
-                                ]}
-                              >
-                                <Input
-                                  placeholder="e.g. Prof. M. Farhaan Makba"
-                                  size="large"
-                                />
-                              </Form.Item>
-                            </Col>
-                            <Col xs={24} sm={12}>
-                              <Form.Item
-                                {...restField}
-                                name={[name, "qualification"]}
-                                label="Qualification"
-                              >
-                                <Input placeholder="e.g. M.Sc., PGDME" />
-                              </Form.Item>
-                            </Col>
-                            <Col xs={24} sm={12}>
-                              <Form.Item
-                                {...restField}
-                                name={[name, "title"]}
-                                label="Title / Role"
-                              >
-                                <Input placeholder="e.g. President" />
-                              </Form.Item>
-                            </Col>
-                            <Col span={24}>
-                              <Form.Item
-                                {...restField}
-                                name={[name, "imageDesktop"]}
-                                label="Desktop Image"
-                                validateTrigger={["onChange", "onBlur"]}
-                                rules={[
-                                  {
-                                    validator:
-                                      validateDesktopImageDimensions,
-                                  },
-                                ]}
-                              >
-                                <MediaPickerInput
-                                  placeholder="/images/members-1.png"
-                                  uiVariant="stacked"
-                                  hintText={`Required size: ${REQUIRED_DESKTOP_IMAGE_TEXT}`}
-                                />
-                              </Form.Item>
-                            </Col>
-                            <Col span={24}>
-                              <Form.Item
-                                {...restField}
-                                name={[name, "imageMobile"]}
-                                label="Mobile Image"
-                              >
-                                <MediaPickerInput
-                                  placeholder="/images/members-1-mobile.png"
-                                  uiVariant="stacked"
-                                  hintText="Optional. Desktop image will be used if empty."
-                                />
-                              </Form.Item>
-                            </Col>
-                            <Col span={24}>
-                              <Form.Item
-                                {...restField}
-                                name={[name, "bio"]}
-                                label="Bio"
-                              >
-                                <Input.TextArea
-                                  placeholder="Short biography..."
-                                  rows={3}
-                                />
-                              </Form.Item>
-                            </Col>
-                          </Row>
-                        )}
-                      />
-                    )}
-                  </Form.List>
-                ),
-              },
-            ]}
-          />
-        </Form>
+        <div {...ask.watch}>
+          <Form preserve={true} form={form} layout="vertical">
+            <Collapse
+              destroyInactivePanel={false}
+              defaultActiveKey={[]}
+              items={[
+                {
+                  key: "title-colors",
+                  forceRender: true,
+                  label: "Title & Colors",
+                  children: (
+                    <TitleAndColorsSection
+                      form={form}
+                      themeColorOptions={themeColorOptions}
+                      {...getTitleAndColorsConfig("CommitteeMembers")}
+                    />
+                  ),
+                },
+                {
+                  key: "members",
+                  forceRender: true,
+                  label: "Manage Members",
+                  children: (
+                    <Form.List name="committeeMembersItems">
+                      {(fields, { add, remove, move }) => (
+                        <SortableFormList
+                          fields={fields}
+                          add={add}
+                          remove={remove}
+                          move={move}
+                          itemLabel="Member"
+                          addButtonText="Add member"
+                          defaultAddPayload={normalizeMember({})}
+                          reorderMovedIndex={reorderMovedIndex}
+                          reorderDirection={reorderDirection}
+                          onMoveWithTransition={(from, to) => {
+                            setReorderDirection(to < from ? "up" : "down");
+                            setReorderMovedIndex(to);
+                            setTimeout(() => setReorderMovedIndex(-1), 400);
+                          }}
+                          renderItemContent={(name, restField) => (
+                            <Row gutter={[16, 16]}>
+                              <Col span={24}>
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, "name"]}
+                                  label="Name"
+                                  rules={[
+                                    {
+                                      required: true,
+                                      message: "Name is required",
+                                    },
+                                  ]}
+                                >
+                                  <Input
+                                    placeholder="e.g. Prof. M. Farhaan Makba"
+                                    size="large"
+                                  />
+                                </Form.Item>
+                              </Col>
+                              <Col xs={24} sm={12}>
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, "qualification"]}
+                                  label="Qualification"
+                                >
+                                  <Input placeholder="e.g. M.Sc., PGDME" />
+                                </Form.Item>
+                              </Col>
+                              <Col xs={24} sm={12}>
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, "title"]}
+                                  label="Title / Role"
+                                >
+                                  <Input placeholder="e.g. President" />
+                                </Form.Item>
+                              </Col>
+                              <Col span={24}>
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, "imageDesktop"]}
+                                  label="Desktop Image"
+                                  validateTrigger={["onChange", "onBlur"]}
+                                  rules={[
+                                    {
+                                      validator:
+                                        validateDesktopImageDimensions,
+                                    },
+                                  ]}
+                                >
+                                  <MediaPickerInput
+                                    placeholder="/images/members-1.png"
+                                    uiVariant="stacked"
+                                    hintText={`Required size: ${REQUIRED_DESKTOP_IMAGE_TEXT}`}
+                                  />
+                                </Form.Item>
+                              </Col>
+                              <Col span={24}>
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, "imageMobile"]}
+                                  label="Mobile Image"
+                                >
+                                  <MediaPickerInput
+                                    placeholder="/images/members-1-mobile.png"
+                                    uiVariant="stacked"
+                                    hintText="Optional. Desktop image will be used if empty."
+                                  />
+                                </Form.Item>
+                              </Col>
+                              <Col span={24}>
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, "bio"]}
+                                  label="Bio"
+                                >
+                                  <Input.TextArea
+                                    placeholder="Short biography..."
+                                    rows={3}
+                                  />
+                                </Form.Item>
+                              </Col>
+                            </Row>
+                          )}
+                        />
+                      )}
+                    </Form.List>
+                  ),
+                },
+              ]}
+            />
+          </Form>
+        </div>
       </Modal>
     </div>
   );

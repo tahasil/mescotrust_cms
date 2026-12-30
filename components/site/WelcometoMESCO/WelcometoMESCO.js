@@ -189,6 +189,16 @@ const Statement = styled.div`
       transform: none !important;
     }
   }
+
+  /* Printed without scrolling, these would still be waiting to fade in. */
+  @media print {
+    .statementWord,
+    .statementSubTitle,
+    .statementRow {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
 `;
 
 const textValue = (value) => (value == null ? "" : String(value).trim());
@@ -296,7 +306,7 @@ export default function WelcometoMESCO(props) {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       gsap.set(wordElements, { opacity: 1 });
-      gsap.set(revealElements, { autoAlpha: 1, y: 0 });
+      gsap.set(revealElements, { opacity: 1, y: 0 });
       return;
     }
 
@@ -319,9 +329,9 @@ export default function WelcometoMESCO(props) {
 
       gsap.fromTo(
         revealElements,
-        { autoAlpha: 0, y: 30 },
+        { opacity: 0, y: 30 },
         {
-          autoAlpha: 1,
+          opacity: 1,
           y: 0,
           duration: 0.9,
           stagger: 0.09,
@@ -341,9 +351,9 @@ export default function WelcometoMESCO(props) {
       gsap.set(wordElements, { opacity: 1 });
       gsap.fromTo(
         revealElements,
-        { autoAlpha: 0, y: 14 },
+        { opacity: 0, y: 14 },
         {
-          autoAlpha: 1,
+          opacity: 1,
           y: 0,
           duration: 0.55,
           stagger: 0.06,

@@ -29,6 +29,7 @@ import {
   POST_TYPE_LABELS,
 } from "@/lib/alumni/alumniRules";
 import { ExternalLink, StatusTag, alumniRequest, applyFieldErrors } from "@/components/admin/alumni/alumniAdminShared";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -202,6 +203,7 @@ function toPostFields(values) {
  * `data` is the JSON body and `image` the file.
  */
 export function AlumniPostFormModal({ post, open, onClose, onSaved }) {
+  const ask = useAskBeforeClose(open);
   const [form] = Form.useForm();
   const type = Form.useWatch("type", form);
   const isOnline = Form.useWatch(["meetup", "isOnline"], form);
@@ -280,7 +282,7 @@ export function AlumniPostFormModal({ post, open, onClose, onSaved }) {
       okText={isNew ? "Publish" : "Save changes"}
       onOk={handleSave}
       okButtonProps={{ loading: saving }}
-      onCancel={onClose}
+      onCancel={ask.before(onClose)}
       width={820}
       destroyOnHidden
     >
@@ -294,145 +296,147 @@ export function AlumniPostFormModal({ post, open, onClose, onSaved }) {
       ) : null}
       {formError ? <Alert type="error" showIcon message={formError} style={{ marginBottom: 16 }} /> : null}
 
-      <Form form={form} layout="vertical" initialValues={postFormValues(post)} key={post?.id || "new"}>
-        <Row gutter={16}>
-          <Col xs={24} md={8}>
-            <Form.Item name="type" label="Kind of post" rules={[{ required: true, message: "Choose what kind of post this is." }]}>
-              <Select options={POST_TYPES.map((value) => ({ value, label: POST_TYPE_LABELS[value] }))} />
-            </Form.Item>
-          </Col>
-          <Col xs={24} md={16}>
-            <Form.Item
-              name="title"
-              label="Title"
-              rules={[{ required: true, min: 4, message: "Add a title (at least 4 characters)." }]}
-            >
-              <Input maxLength={LIMITS.postTitle} showCount />
-            </Form.Item>
-          </Col>
-          <Col xs={24}>
-            <Form.Item
-              name="body"
-              label="Text"
-              rules={[{ required: true, min: 20, message: "Write a little more (at least 20 characters)." }]}
-            >
-              <Input.TextArea rows={8} maxLength={LIMITS.postBody} showCount />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        {type === "job" ? (
+      <div {...ask.watch}>
+        <Form form={form} layout="vertical" initialValues={postFormValues(post)} key={post?.id || "new"}>
           <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name={["job", "organisation"]} label="Organisation" rules={[{ required: true, message: "Add the organisation." }]}>
-                <Input maxLength={LIMITS.organisation} />
+            <Col xs={24} md={8}>
+              <Form.Item name="type" label="Kind of post" rules={[{ required: true, message: "Choose what kind of post this is." }]}>
+                <Select options={POST_TYPES.map((value) => ({ value, label: POST_TYPE_LABELS[value] }))} />
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name={["job", "location"]} label="Location">
-                <Input maxLength={LIMITS.location} placeholder="City, or Remote" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name={["job", "workType"]} label="Type of work">
-                <Select options={JOB_WORK_TYPES} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name={["job", "closesAt"]} label="Applications close" extra="Leave empty if there's no closing date.">
-                <DatePicker format="DD-MM-YYYY" style={{ width: "100%" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
+            <Col xs={24} md={16}>
               <Form.Item
-                name={["job", "applyUrl"]}
-                label="Link for applying"
-                extra="Add a link, an email, or both."
-                rules={[{ type: "url", message: "Enter a full link starting with https://" }]}
+                name="title"
+                label="Title"
+                rules={[{ required: true, min: 4, message: "Add a title (at least 4 characters)." }]}
               >
-                <Input maxLength={LIMITS.url} placeholder="https://" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name={["job", "applyEmail"]}
-                label="Email for applying"
-                rules={[{ type: "email", message: "Enter a valid email." }]}
-              >
-                <Input maxLength={254} />
-              </Form.Item>
-            </Col>
-          </Row>
-        ) : null}
-
-        {type === "meetup" ? (
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item name={["meetup", "startsAt"]} label="Date and time" rules={[{ required: true, message: "Choose the date and time." }]}>
-                <DatePicker showTime={{ format: "h:mm A", use12Hours: true }} format="DD-MM-YYYY h:mm A" style={{ width: "100%" }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name={["meetup", "isOnline"]} label="Online meetup" valuePropName="checked">
-                <Switch />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                name={["meetup", "city"]}
-                label="City"
-                rules={isOnline ? [] : [{ required: true, message: "Add the city." }]}
-              >
-                <Input maxLength={LIMITS.city} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name={["meetup", "venue"]} label="Venue">
-                <Input maxLength={LIMITS.venue} />
+                <Input maxLength={LIMITS.postTitle} showCount />
               </Form.Item>
             </Col>
             <Col xs={24}>
               <Form.Item
-                name={["meetup", "joinUrl"]}
-                label="Joining link"
-                extra="For online meetups, or a registration page."
-                rules={[{ type: "url", message: "Enter a full link starting with https://" }]}
+                name="body"
+                label="Text"
+                rules={[{ required: true, min: 20, message: "Write a little more (at least 20 characters)." }]}
               >
-                <Input maxLength={LIMITS.url} placeholder="https://" />
+                <Input.TextArea rows={8} maxLength={LIMITS.postBody} showCount />
               </Form.Item>
             </Col>
           </Row>
-        ) : null}
 
-        <Form.Item label="Image" extra="Optional. JPG, PNG or WebP, up to 5 MB.">
-          {currentImage ? (
-            <div style={{ marginBottom: 12 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={currentImage} alt="" style={{ display: "block", maxWidth: 240, maxHeight: 160, borderRadius: 6, marginBottom: 8 }} />
-              <Button size="small" danger icon={<DeleteOutlined />} onClick={() => setRemoveImage(true)}>
-                Remove image
-              </Button>
-            </div>
+          {type === "job" ? (
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Form.Item name={["job", "organisation"]} label="Organisation" rules={[{ required: true, message: "Add the organisation." }]}>
+                  <Input maxLength={LIMITS.organisation} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name={["job", "location"]} label="Location">
+                  <Input maxLength={LIMITS.location} placeholder="City, or Remote" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name={["job", "workType"]} label="Type of work">
+                  <Select options={JOB_WORK_TYPES} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name={["job", "closesAt"]} label="Applications close" extra="Leave empty if there's no closing date.">
+                  <DatePicker format="DD-MM-YYYY" style={{ width: "100%" }} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name={["job", "applyUrl"]}
+                  label="Link for applying"
+                  extra="Add a link, an email, or both."
+                  rules={[{ type: "url", message: "Enter a full link starting with https://" }]}
+                >
+                  <Input maxLength={LIMITS.url} placeholder="https://" />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name={["job", "applyEmail"]}
+                  label="Email for applying"
+                  rules={[{ type: "email", message: "Enter a valid email." }]}
+                >
+                  <Input maxLength={254} />
+                </Form.Item>
+              </Col>
+            </Row>
           ) : null}
-          {removeImage ? (
-            <div style={{ marginBottom: 8, color: "#888" }}>
-              The image will be removed when you save.{" "}
-              <Button type="link" size="small" onClick={() => setRemoveImage(false)} style={{ padding: 0 }}>
-                Keep it
-              </Button>
-            </div>
+
+          {type === "meetup" ? (
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Form.Item name={["meetup", "startsAt"]} label="Date and time" rules={[{ required: true, message: "Choose the date and time." }]}>
+                  <DatePicker needConfirm={false} showTime={{ format: "h:mm A", use12Hours: true }} format="DD-MM-YYYY h:mm A" style={{ width: "100%" }} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name={["meetup", "isOnline"]} label="Online meetup" valuePropName="checked">
+                  <Switch />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name={["meetup", "city"]}
+                  label="City"
+                  rules={isOnline ? [] : [{ required: true, message: "Add the city." }]}
+                >
+                  <Input maxLength={LIMITS.city} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item name={["meetup", "venue"]} label="Venue">
+                  <Input maxLength={LIMITS.venue} />
+                </Form.Item>
+              </Col>
+              <Col xs={24}>
+                <Form.Item
+                  name={["meetup", "joinUrl"]}
+                  label="Joining link"
+                  extra="For online meetups, or a registration page."
+                  rules={[{ type: "url", message: "Enter a full link starting with https://" }]}
+                >
+                  <Input maxLength={LIMITS.url} placeholder="https://" />
+                </Form.Item>
+              </Col>
+            </Row>
           ) : null}
-          <Upload
-            accept={IMAGE_TYPES.join(",")}
-            maxCount={1}
-            beforeUpload={beforeUpload}
-            onRemove={() => setImageFile(null)}
-            fileList={imageFile ? [{ uid: "new-image", name: imageFile.name, status: "done" }] : []}
-          >
-            <Button icon={<UploadOutlined />}>{post?.imageUrl ? "Replace image" : "Add an image"}</Button>
-          </Upload>
-        </Form.Item>
-      </Form>
+
+          <Form.Item label="Image" extra="Optional. JPG, PNG or WebP, up to 5 MB.">
+            {currentImage ? (
+              <div style={{ marginBottom: 12 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={currentImage} alt="" style={{ display: "block", maxWidth: 240, maxHeight: 160, borderRadius: 6, marginBottom: 8 }} />
+                <Button size="small" danger icon={<DeleteOutlined />} onClick={() => setRemoveImage(true)}>
+                  Remove image
+                </Button>
+              </div>
+            ) : null}
+            {removeImage ? (
+              <div style={{ marginBottom: 8, color: "#888" }}>
+                The image will be removed when you save.{" "}
+                <Button type="link" size="small" onClick={() => setRemoveImage(false)} style={{ padding: 0 }}>
+                  Keep it
+                </Button>
+              </div>
+            ) : null}
+            <Upload
+              accept={IMAGE_TYPES.join(",")}
+              maxCount={1}
+              beforeUpload={beforeUpload}
+              onRemove={() => setImageFile(null)}
+              fileList={imageFile ? [{ uid: "new-image", name: imageFile.name, status: "done" }] : []}
+            >
+              <Button icon={<UploadOutlined />}>{post?.imageUrl ? "Replace image" : "Add an image"}</Button>
+            </Upload>
+          </Form.Item>
+        </Form>
+      </div>
     </Modal>
   );
 }

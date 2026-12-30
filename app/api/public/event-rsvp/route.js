@@ -4,7 +4,7 @@ import { connectDB } from "@/lib/db";
 import { sendEventRsvpEmail } from "@/lib/email";
 import { getSiteUrl } from "@/lib/env";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
-import { isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
+import { isValidPersonName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
 import { sanitizePlainText } from "@/lib/security/sanitize";
 import {
   formatEventDateRange,
@@ -177,6 +177,9 @@ export async function POST(req) {
       if (!EMAIL_PATTERN.test(email)) {
         return reply({ error: "Please enter a valid email address" }, 400);
       }
+    }
+    if (name && name !== tokenReply?.payload?.name && !isValidPersonName(name)) {
+      return reply({ error: "Please enter your name without numbers or symbols" }, 400);
     }
     // A number saved before this rule doesn't stop someone changing their reply.
     if (phone && phone !== tokenReply?.payload?.phone && !isValidPhoneNumber(phone)) {

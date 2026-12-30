@@ -67,6 +67,7 @@ async function pickPurpose(page, optionText) {
   const select = page.locator("label:has-text('Purpose of Donation')").locator("..").locator(".ant-select");
   await select.scrollIntoViewIfNeeded();
   await select.locator(".ant-select-selector").click();
+  await page.waitForTimeout(500); // the list slides open
   const option = page.locator(`.ant-select-dropdown .ant-select-item-option[title="${optionText}"]`).first();
   const holder = page.locator(".ant-select-dropdown:visible .rc-virtual-list-holder").first();
   for (let i = 0; i < 20 && !(await option.isVisible()); i += 1) {
@@ -594,6 +595,43 @@ test.describe("DonateNow Multiple Scheme Selection and Quantity Management", () 
     );
     await other.locator("input").fill("200");
     await expect(amountInput).toHaveValue("16000");
+  });
+
+  test("Purpose list: another scheme keeps the donation's type and quantity", async ({ page }) => {
+    await openDonationForm(page);
+    await selectAntOption(page, "Select donor type", "New Donor");
+    await clearCart(page);
+    const summary = page.locator('section[aria-label="Your donation"]');
+    await schemeCard(page, "Sewing Machine Sponsorship").click();
+    await summary.getByRole("button", { name: /increase/i }).first().click();
+    await typeButton(page, "Non-Zakat").click();
+
+    // The line is Zakat, though the cards now show Non-Zakat.
+    await pickPurpose(page, "Educate An Orphan");
+    await expect(typeButton(page, "Zakat")).toHaveText("Zakat1");
+    await expect(typeButton(page, "Non-Zakat")).toHaveText("Non-Zakat");
+    await expect(summary).toContainText("Educate An Orphan");
+    await expect(summary.locator(".qty-value").first()).toHaveText("2");
+  });
+
+  test("Failed Donate: the cursor goes to the first mistake, and messages leave with their cause", async ({ page }) => {
+    await openDonationForm(page);
+    await clearCart(page);
+    await selectAntOption(page, "Select donor type", "New Donor");
+    const donate = page.getByRole("button", { name: /^donate now/i }).last();
+    await schemeCard(page, "Sewing Machine Sponsorship").click();
+    await schemeCard(page, "Other Amount").click();
+    await donate.click();
+    const typed = page.locator("[data-other-amount] input");
+    await expect(typed).toBeFocused();
+    await expect(typed).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("[data-other-amount]")).toContainText("Please enter the amount for Other Amount");
+    await schemeCard(page, "Other Amount").locator("[aria-pressed]").click();
+    await expect(page.getByText("Please enter the amount for Other Amount")).toHaveCount(0);
+
+    await expect(page.locator('[aria-invalid="true"]').first()).toBeVisible();
+    await selectAntOption(page, "New Donor", "Existing Donor");
+    await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
   });
 
   test("Quantity: the + button stops at the per-scheme limit", async ({ page }) => {

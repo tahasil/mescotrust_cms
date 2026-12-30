@@ -314,6 +314,9 @@ export default function AppearanceHeader(props) {
   const donateTarget = donateHrefTarget === "_blank" ? "_blank" : undefined;
   const resolvedLogoTarget = logoTarget === "_blank" ? "_blank" : undefined;
   const membershipLabel = String(headerMembershipLabel || "Membership").trim();
+  // An emptied label left a blank red button on every page.
+  const volunteerName = String(volunteerLabel || "").trim() || "Volunteer";
+  const donateName = String(donateLabel || "").trim() || "Donate Now";
   const safeMembershipHref = sanitizeUrl(headerMembershipHref, "");
   const membershipTarget =
     headerMembershipHrefTarget === "_blank" ? "_blank" : undefined;
@@ -772,7 +775,7 @@ export default function AppearanceHeader(props) {
               ) : null}
               {safeVolunteerHref ? (
                 <a className="appearance-volunteer" href={safeVolunteerHref} target={volunteerTarget} rel={volunteerTarget ? "noopener noreferrer" : undefined}>
-                  <span className="appearance-btn-label">{volunteerLabel}</span>
+                  <span className="appearance-btn-label">{volunteerName}</span>
                   <span className="appearance-btn-icon appearance-btn-icon-volunteer" aria-hidden="true">
                     <img src={volunteerIconSrc} alt="" />
                   </span>
@@ -785,7 +788,7 @@ export default function AppearanceHeader(props) {
                   target={donateTarget}
                   rel={donateTarget ? "noopener noreferrer" : undefined}
                 >
-                  <span className="appearance-btn-label">{donateLabel}</span>
+                  <span className="appearance-btn-label">{donateName}</span>
                   <span className="appearance-btn-icon appearance-btn-icon-donate" aria-hidden="true">
                     <img src={donateIconSrc} alt="" />
                   </span>
@@ -801,6 +804,8 @@ export default function AppearanceHeader(props) {
         <ResponsiveHeader
           {...props}
           logoTarget={logoTarget}
+          volunteerLabel={volunteerName}
+          donateLabel={donateName}
           donateHrefTarget={donateHrefTarget}
           headerNavTextValue={navTextColor}
           headerMembershipEnabled={headerMembershipEnabled !== false}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Row, Col } from "antd";
 import {
   CaretRightOutlined,
@@ -62,7 +62,12 @@ const GalleryTab = styled.button`
   }
 `;
 
-const GalleryCard = styled.div`
+const GalleryCard = styled.button`
+  display: block;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  text-align: left;
   width: 100%;
   position: relative;
   border-radius: 16px;
@@ -81,6 +86,10 @@ const GalleryCard = styled.div`
   &:hover img {
     transform: scale(1.05);
   }
+  &:focus-visible {
+    outline: 3px solid ${() => getColor("dark")};
+    outline-offset: 3px;
+  }
 
   &::after {
     content: "";
@@ -91,7 +100,7 @@ const GalleryCard = styled.div`
   }
 `;
 
-const GalleryCardTitle = styled.div`
+const GalleryCardTitle = styled.span`
   position: absolute;
   /* Vertical space sits outside the box so the two-line clamp cuts cleanly
      (padding would show part of a third line). */
@@ -352,9 +361,6 @@ const LightboxTitleBar = styled.div`
     .title-text {
       font-size: 14px;
       white-space: normal;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
     }
   }
 `;
@@ -444,6 +450,8 @@ export default function Videogallery(props) {
   const [activeTab, setActiveTab] = useState("All");
   const [modalOpen, setModalOpen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const openedFromRef = useRef(null);
+  const closeButtonRef = useRef(null);
 
   const allFilteredItems =
     activeTab === "All"
@@ -455,7 +463,8 @@ export default function Videogallery(props) {
         );
   const filteredItems = limitEnabled ? allFilteredItems.slice(0, limitCount) : allFilteredItems;
 
-  const openModal = (index) => {
+  const openModal = (index, card) => {
+    openedFromRef.current = card;
     setCurrentIndex(index);
     setModalOpen(true);
   };
@@ -494,9 +503,11 @@ export default function Videogallery(props) {
     };
 
     window.addEventListener("keydown", handleKeyDown);
+    closeButtonRef.current?.focus();
     return () => {
       document.body.style.overflow = originalOverflow;
       window.removeEventListener("keydown", handleKeyDown);
+      openedFromRef.current?.focus();
     };
   }, [modalOpen, filteredItems.length]);
 
@@ -678,13 +689,19 @@ export default function Videogallery(props) {
         <Row gutter={[24, 24]}>
           {filteredItems.map((item, index) => (
             <Col key={index} xs={24} sm={12} md={12} lg={8}>
-              <GalleryCard className="fable-video" onClick={() => openModal(index)}>
+              <GalleryCard
+                type="button"
+                className="fable-video"
+                aria-haspopup="dialog"
+                aria-label={`Play video: ${item.title || `Video ${index + 1}`}`}
+                onClick={(event) => openModal(index, event.currentTarget)}
+              >
                 <img loading="lazy"
                   src={`https://img.youtube.com/vi/${item.videoId}/hqdefault.jpg`}
                   alt={item.title}
                 />
                 <GalleryCardTitle>{item.title}</GalleryCardTitle>
-                <GalleryCardArrow className="fable-video__play" $color={accentColor}>
+                <GalleryCardArrow className="fable-video__play" $color={accentColor} aria-hidden="true">
                   <CaretRightOutlined />
                 </GalleryCardArrow>
               </GalleryCard>
@@ -705,12 +722,12 @@ export default function Videogallery(props) {
       </PageContainer>
 
       {modalOpen && currentItem && (
-        <VideoLightboxOverlay onClick={closeModal}>
+        <VideoLightboxOverlay role="dialog" aria-modal="true" aria-label={currentItem.title || "Video"} onClick={closeModal}>
           <LightboxTopBar>
             <LightboxCounter>
               {currentIndex + 1} / {filteredItems.length}
             </LightboxCounter>
-            <LightboxCloseButton onClick={closeModal} title="Close (Esc)">
+            <LightboxCloseButton ref={closeButtonRef} type="button" onClick={closeModal} title="Close (Esc)" aria-label="Close video">
               <CloseOutlined />
             </LightboxCloseButton>
           </LightboxTopBar>

@@ -466,9 +466,9 @@ export default function Notices(props) {
         onEnter: (elements) =>
           gsap.fromTo(
             elements,
-            { autoAlpha: 0, y: number(props?.noticesRevealDistance, 30) },
+            { opacity: 0, y: number(props?.noticesRevealDistance, 30) },
             {
-              autoAlpha: 1,
+              opacity: 1,
               y: 0,
               duration: number(props?.noticesRevealDuration, 0.9),
               stagger: number(props?.noticesRevealStagger, 0.08),

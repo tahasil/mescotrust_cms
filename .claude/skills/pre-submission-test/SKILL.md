@@ -45,9 +45,12 @@ fine as it is (with the reason). Known to be fine:
 - My Donations under "form went through with junk" for "0000000000" and "999999999999" only: an old
   donation can hold a mobile like that, so any 10 to 15 digits may be looked up.
 - `_id` and image fields sent by the public blog and category APIs.
-- "Previous card" greyed out on the home page: there is no card before the first one.
 - A Google Maps error on Contact Us, because the check stops Google's own POST.
 - On a local copy, 404s under `/uploads/`: the copy doesn't have every image.
+
+Three rules came from the third run: "phone menu" (an open menu group cut off), "mouse only" (something
+that looks clickable but can't be reached with Tab) and "skipped by Tab" (links and fields in a section
+that hasn't faded in yet).
 
 It can't see: the message pop-ups that open from a button, anything after a form is sent, emails,
 the payment page and receipts. Test those by hand on a scratch copy, or list them as not tested.
@@ -65,7 +68,8 @@ ${CLAUDE_SKILL_DIR}/blind-tester.sh <site address> <folder outside the project>
 It takes about 30 minutes and cost $15 the first time. Its browser can only read, so it's safe on the
 live demo. Don't add hints, the fix list or notes about the code. The first run (30 December) found
 59 points, among them two the stranger check and all our suites had missed: "+" on a scheme card
-removed the scheme with a keyboard, and Apply Now put the cursor in the hidden spam trap.
+removed the scheme with a keyboard, and Apply Now put the cursor in the hidden spam trap. Every run so
+far has found new high points, so don't skip it because the last one was fixed.
 
 Read the whole report, check each code point in the code before fixing it (some are wrong), and put
 the content points (wrong names, missing documents, placeholder text) in the message to MESCO. For
@@ -87,6 +91,7 @@ ADMIN_EMAIL=.. ADMIN_PASSWORD=.. ${CLAUDE_SKILL_DIR}/blind-tester.sh http://loca
 
 The first opens every screen at desktop and phone size and saves empty forms. The second is a separate
 session that does a staff member's jobs; it adds and deletes things, so it refuses anything but localhost.
+On 30 December a second run after the fixes still found that closing most drawers lost what was typed.
 Also sign in as Editor and as Author and try addresses they have no menu item for, add every section to a
 draft page and save it, and save every existing page unchanged.
 

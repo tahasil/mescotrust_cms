@@ -1017,58 +1017,60 @@ export default function Header({
                   <ChevronDown />
                 </MobileAccordionTrigger>
                 <MobileAccordionContent $open={openAccordion === item.label}>
-                  {item.submenu.map((sub) =>
-                    sub.submenu ? (
-                      <Fragment key={sub.label}>
-                        <MobileNavLabel>{sub.label}</MobileNavLabel>
-                        {sub.submenu.map((child) => (
-                          <MobileSubLinkNested
-                            key={child.label}
-                            href={child.href}
-                            target={child.target}
-                            rel={
-                              child.target === "_blank"
-                                ? "noopener noreferrer"
-                                : undefined
-                            }
-                            data-opens-pdf-modal={
-                              child.opensPdfModal ? "true" : undefined
-                            }
-                            aria-haspopup={
-                              child.opensPdfModal ? "dialog" : undefined
-                            }
-                            onClick={(event) =>
-                              handleMenuLinkClick(event, child, true)
-                            }
-                          >
-                            {child.label}
-                          </MobileSubLinkNested>
-                        ))}
-                      </Fragment>
-                    ) : sub.isLabel ? null : (
-                      <MobileSubLink
-                        key={sub.label}
-                        href={sub.href}
-                        target={sub.target}
-                        rel={
-                          sub.target === "_blank"
-                            ? "noopener noreferrer"
-                            : undefined
-                        }
-                        data-opens-pdf-modal={
-                          sub.opensPdfModal ? "true" : undefined
-                        }
-                        aria-haspopup={
-                          sub.opensPdfModal ? "dialog" : undefined
-                        }
-                        onClick={(event) =>
-                          handleMenuLinkClick(event, sub, true)
-                        }
-                      >
-                        {sub.label}
-                      </MobileSubLink>
-                    ),
-                  )}
+                  <div>
+                    {item.submenu.map((sub) =>
+                      sub.submenu ? (
+                        <Fragment key={sub.label}>
+                          <MobileNavLabel>{sub.label}</MobileNavLabel>
+                          {sub.submenu.map((child) => (
+                            <MobileSubLinkNested
+                              key={child.label}
+                              href={child.href}
+                              target={child.target}
+                              rel={
+                                child.target === "_blank"
+                                  ? "noopener noreferrer"
+                                  : undefined
+                              }
+                              data-opens-pdf-modal={
+                                child.opensPdfModal ? "true" : undefined
+                              }
+                              aria-haspopup={
+                                child.opensPdfModal ? "dialog" : undefined
+                              }
+                              onClick={(event) =>
+                                handleMenuLinkClick(event, child, true)
+                              }
+                            >
+                              {child.label}
+                            </MobileSubLinkNested>
+                          ))}
+                        </Fragment>
+                      ) : sub.isLabel ? null : (
+                        <MobileSubLink
+                          key={sub.label}
+                          href={sub.href}
+                          target={sub.target}
+                          rel={
+                            sub.target === "_blank"
+                              ? "noopener noreferrer"
+                              : undefined
+                          }
+                          data-opens-pdf-modal={
+                            sub.opensPdfModal ? "true" : undefined
+                          }
+                          aria-haspopup={
+                            sub.opensPdfModal ? "dialog" : undefined
+                          }
+                          onClick={(event) =>
+                            handleMenuLinkClick(event, sub, true)
+                          }
+                        >
+                          {sub.label}
+                        </MobileSubLink>
+                      ),
+                    )}
+                  </div>
                 </MobileAccordionContent>
               </MobileNavItem>
             ) : (
