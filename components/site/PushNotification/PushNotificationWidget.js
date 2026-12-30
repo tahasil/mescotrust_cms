@@ -626,7 +626,7 @@ export default function PushNotificationWidget({ initialSettings = null }) {
         }
 
         :global(body:has(.mesco-cookie-banner)) .mesco-push-root {
-          bottom: 110px;
+          bottom: var(--mesco-cookie-space, 110px);
         }
 
         .mesco-push-bell-btn {
@@ -875,7 +875,7 @@ export default function PushNotificationWidget({ initialSettings = null }) {
             flex-wrap: wrap;
           }
           :global(body:has(.mesco-cookie-banner)) .mesco-push-root {
-            bottom: 140px;
+            bottom: var(--mesco-cookie-space, 140px);
           }
           .mesco-push-card {
             width: 100%;

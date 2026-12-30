@@ -21,13 +21,33 @@ function onRelease() {
   }, 0);
 }
 
+// Pressing the button with mistakes left takes the visitor to the first one: on
+// a phone it's usually far above the button. The messages need a moment to
+// appear, and a form that has already moved the focus itself is left alone.
+function onSubmit(event) {
+  const form = event.target;
+  window.setTimeout(() => {
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== event.submitter) return;
+    const wrong = form.querySelector('[aria-invalid="true"]');
+    if (!wrong) return;
+    const field = wrong.matches("input, select, textarea, button, [tabindex]")
+      ? wrong
+      : wrong.querySelector("input, select, textarea, button") || wrong;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    field.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    field.focus({ preventScroll: true });
+  }, 100);
+}
+
 let listening = false;
 function listen() {
-  if (listening) return;
+  if (listening || typeof window === "undefined") return;
   listening = true;
   window.addEventListener("pointerdown", onPress, true);
   window.addEventListener("pointerup", onRelease, true);
   window.addEventListener("pointercancel", onRelease, true);
+  window.addEventListener("submit", onSubmit, true);
 }
 
 const fieldName = (field) => field?.closest?.("[data-check]")?.dataset.check || field?.name || "";
@@ -82,6 +102,7 @@ export const showIn = (setErrors) => (name, message) =>
  * first letter and says nothing about a required field left empty.
  */
 export function antdCheckOnLeave(form) {
+  listen();
   return {
     validateTrigger: "onBlur",
     onValuesChange: (changed) => {

@@ -4,10 +4,7 @@ import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import Page from "@/models/Page";
 import { normalizeSlug } from "@/lib/slug";
-import {
-  filterLayoutValidationErrors,
-  validateLayoutProps,
-} from "@/lib/validateLayout";
+import { getPublishProblem } from "@/lib/validateLayout";
 import { syncMediaUsageForPage } from "@/lib/media/usageTracker";
 import { sanitizeVideoPlayingLayout } from "@/lib/videoPlayingImageValidation";
 import { sanitizePhotoGalleryLayout } from "@/lib/photoGalleryImageValidation";
@@ -114,16 +111,8 @@ export async function POST(req) {
       ? sanitizePhotoGalleryLayout(sanitizeVideoPlayingLayout(layout))
       : [];
 
-    if (safeLayout.length > 0) {
-      const validationErrors = await validateLayoutProps(safeLayout);
-      const blockingValidationErrors = filterLayoutValidationErrors(
-        validationErrors,
-        { nonBlockingBaseComponents: ["PhotoGallery"] },
-      );
-      if (blockingValidationErrors.length > 0) {
-        return NextResponse.json({ error: `Layout validation: ${blockingValidationErrors.join("; ")}` }, { status: 400 });
-      }
-    }
+    const publishProblem = status === "published" ? await getPublishProblem(safeLayout) : "";
+    if (publishProblem) return NextResponse.json({ error: publishProblem }, { status: 400 });
 
     const cleanMeta = meta && typeof meta === "object" ? {
       ...meta,

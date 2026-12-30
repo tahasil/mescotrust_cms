@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   buildCsvBuffer,
   buildRowsFromRecords,
@@ -137,4 +138,25 @@ test("adminExportService - records mapping for Contact, Subscribers, Events, Don
     eventCols
   );
   assert.deepEqual(eventRows, [["Tech Fair", "Student A", "MESCO High"]]);
+});
+
+test("a formula typed into a public form stays text in the CSV; phone numbers and amounts aren't touched", () => {
+  const cell = (value) => buildCsvBuffer([{ key: "v", label: "V" }], [[value]]).toString("utf8").split("\n")[1];
+  assert.equal(cell('=HYPERLINK("http://x","y")'), '"\'=HYPERLINK(""http://x"",""y"")"');
+  assert.equal(cell("@SUM(A1)"), "'@SUM(A1)");
+  assert.equal(cell("+cmd|' /C calc'!A0"), "'+cmd|' /C calc'!A0");
+  assert.equal(cell("+91 98765 43210"), "+91 98765 43210");
+  assert.equal(cell("-500"), "-500");
+  assert.equal(cell("Asha"), "Asha");
+});
+
+test("exports of any size go straight to the person who asked, never into public/", async () => {
+  const records = Array.from({ length: 6000 }, (_, i) => ({ v: i }));
+  const res = await createExportResponse({ records, columns: [{ key: "v", label: "V" }] });
+  assert.equal(res.headers.get("Content-Type"), "text/csv; charset=utf-8");
+  assert.equal((await res.text()).split("\n").length, 6001);
+  for (const file of ["lib/adminExportService.js", "app/api/admin/forms/[formId]/submissions/export/route.js"]) {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /writeFile|path\.resolve|downloadUrl/, file);
+  }
 });

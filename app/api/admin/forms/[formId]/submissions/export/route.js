@@ -1,16 +1,11 @@
-import { randomUUID } from "crypto";
-import { promises as fs } from "fs";
-import path from "path";
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import Form from "@/models/Form";
 import FormSubmission from "@/models/FormSubmission";
 import { canAccessFormBuilder } from "@/lib/forms/access";
+import { createExportResponse, parseRequestedColumns } from "@/lib/adminExportService";
 import {
-  LARGE_EXPORT_ROW_THRESHOLD,
-  buildCsvBuffer,
-  buildExportRows,
   buildSubmissionExportColumns,
   buildSubmissionFilter,
   getOrderedFormQuestions,
@@ -20,30 +15,7 @@ import {
   parseBooleanFilter,
   parseDate,
   parseSubmissionSort,
-  sanitizeFileToken,
 } from "@/lib/forms/submissionUtils";
-
-const EXPORT_STORAGE_DIR = path.resolve(process.cwd(), "public", "exports", "form-submissions");
-const EXPORT_STORAGE_BASE_PATH = "/exports/form-submissions";
-const EXPORT_FILE_TTL_MS = 24 * 60 * 60 * 1000;
-
-function nowStamp() {
-  const date = new Date();
-  const yyyy = date.getUTCFullYear();
-  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(date.getUTCDate()).padStart(2, "0");
-  const hh = String(date.getUTCHours()).padStart(2, "0");
-  const mi = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${yyyy}${mm}${dd}-${hh}${mi}`;
-}
-
-function sanitizeSheetName(raw) {
-  const cleaned = normalizeText(raw || "Submissions")
-    .replace(/[:\\/?*\[\]]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return (cleaned || "Submissions").slice(0, 31);
-}
 
 function parseFilters(input) {
   const source = input && typeof input === "object" ? input : {};
@@ -77,53 +49,6 @@ function resolveFormat(mode, rawFormat) {
   return "csv";
 }
 
-async function buildXlsxBuffer(columns, rows, sheetName) {
-  const xlsxMod = await import("xlsx");
-  const XLSX = xlsxMod?.default || xlsxMod;
-  const header = (Array.isArray(columns) ? columns : []).map((column) => column.label);
-  const ws = XLSX.utils.aoa_to_sheet([header, ...(Array.isArray(rows) ? rows : [])]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, sanitizeSheetName(sheetName));
-  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-}
-
-async function cleanupOldExportFiles() {
-  let entries = [];
-  try {
-    entries = await fs.readdir(EXPORT_STORAGE_DIR, { withFileTypes: true });
-  } catch (err) {
-    if (err?.code !== "ENOENT") throw err;
-    return;
-  }
-
-  const now = Date.now();
-  await Promise.all(
-    entries
-      .filter((entry) => entry.isFile())
-      .map(async (entry) => {
-        const fullPath = path.join(EXPORT_STORAGE_DIR, entry.name);
-        const stat = await fs.stat(fullPath).catch(() => null);
-        if (!stat) return;
-        if (now - stat.mtimeMs <= EXPORT_FILE_TTL_MS) return;
-        await fs.unlink(fullPath).catch(() => {});
-      }),
-  );
-}
-
-function buildDownloadFilename(formId, mode, format) {
-  return `${sanitizeFileToken(formId)}-${sanitizeFileToken(mode)}-${nowStamp()}-${randomUUID().slice(0, 8)}.${format}`;
-}
-
-function parseRequestedColumns(rawColumns, allColumns) {
-  const available = new Map((allColumns || []).map((column) => [column.key, column]));
-  const requestedKeys = Array.isArray(rawColumns)
-    ? rawColumns.map((value) => normalizeText(value)).filter(Boolean)
-    : [];
-  if (requestedKeys.length === 0) return allColumns;
-  const picked = requestedKeys.map((key) => available.get(key)).filter(Boolean);
-  return picked.length > 0 ? picked : allColumns;
-}
-
 export async function POST(req, { params }) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;
@@ -150,6 +75,7 @@ export async function POST(req, { params }) {
         "formSchema.questions.label": 1,
         "formSchema.questions.type": 1,
         "formSchema.questions.order": 1,
+        "formSchema.questions.options": 1,
       },
     ).lean();
     if (!form) {
@@ -199,42 +125,15 @@ export async function POST(req, { params }) {
       payloadByFieldKey: 1,
     };
 
-    const [totalRows, submissions] = await Promise.all([
-      FormSubmission.countDocuments(filter),
-      FormSubmission.find(filter, projection).sort({ createdAt: sortOrder }).lean(),
-    ]);
+    const submissions = await FormSubmission.find(filter, projection).sort({ createdAt: sortOrder }).lean();
 
-    const rows = buildExportRows(submissions, selectedColumns);
-    const fileName = buildDownloadFilename(form.formId, mode, format);
-
-    let contentType = "text/csv; charset=utf-8";
-    let buffer = buildCsvBuffer(selectedColumns, rows);
-
-    if (format === "xlsx") {
-      contentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-      buffer = await buildXlsxBuffer(selectedColumns, rows, form.name || form.formId);
-    }
-
-    if (totalRows > LARGE_EXPORT_ROW_THRESHOLD) {
-      await fs.mkdir(EXPORT_STORAGE_DIR, { recursive: true });
-      await cleanupOldExportFiles();
-      await fs.writeFile(path.join(EXPORT_STORAGE_DIR, fileName), buffer);
-
-      return NextResponse.json({
-        mode: "file_url",
-        totalRows,
-        fileName,
-        downloadUrl: `${EXPORT_STORAGE_BASE_PATH}/${fileName}`,
-      });
-    }
-
-    return new NextResponse(buffer, {
-      headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": `attachment; filename="${fileName}"`,
-        "Cache-Control": "no-store, no-cache, must-revalidate",
-        "X-Export-Total": String(totalRows),
-      },
+    return await createExportResponse({
+      records: submissions,
+      columns: selectedColumns,
+      format,
+      mode,
+      filenamePrefix: form.formId,
+      sheetName: form.name || form.formId,
     });
   } catch (err) {
     return NextResponse.json(

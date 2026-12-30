@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dayjs from "dayjs";
 import {
   Button,
   DatePicker,
@@ -228,7 +229,12 @@ export default function AdminDonationsPage() {
     const params = new URLSearchParams(window.location.search);
     return resolveAdminStoredFilter(DONATIONS_SEARCH_STORAGE_KEY, params.get("search"));
   });
-  const [dateRange, setDateRange] = useState(null);
+  // The dashboard's "Donations this month" opens with that month chosen (?month=2026-12).
+  const [dateRange, setDateRange] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const month = dayjs(new URLSearchParams(window.location.search).get("month") || "");
+    return month.isValid() ? [month.startOf("month"), month.endOf("month")] : null;
+  });
   const [viewItem, setViewItem] = useState(null);
   // Resending a receipt changes the record, so it needs edit access.
   const canResendReceipt = useAdminPermission("submissions.edit");
@@ -312,6 +318,7 @@ export default function AdminDonationsPage() {
       sessionStorage.removeItem(DONATIONS_STATUS_STORAGE_KEY);
       url.searchParams.delete("status");
     }
+    url.searchParams.delete("month");
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   }, [search, statusFilter]);
 
@@ -351,18 +358,18 @@ export default function AdminDonationsPage() {
 
   const columns = [
     {
-      title: "Submission Date & Time",
+      title: "Received",
       dataIndex: "createdAt",
       key: "createdAt",
-      width: 190,
+      width: 120,
       render: (value) => formatDateTime(value),
     },
     {
-      title: "Donor Information",
+      title: "Donor",
       key: "donor",
-      width: 260,
+      width: 192,
       render: (_, row) => (
-        <div>
+        <div style={{ overflowWrap: "anywhere" }}>
           <div style={{ fontWeight: 600 }}>{renderMaybeText(row?.donor?.name)}</div>
           <div style={{ fontSize: 12, color: "#777" }}>{renderMaybeText(row?.donor?.email)}</div>
           <div style={{ fontSize: 12, color: "#777" }}>{renderMaybeText(row?.donor?.mobile)}</div>
@@ -370,23 +377,23 @@ export default function AdminDonationsPage() {
       ),
     },
     {
-      title: "Donation Purpose",
+      title: "Purpose",
       key: "purpose",
-      width: 220,
+      width: 142,
       render: (_, row) => <div>{renderMaybeText(row?.purpose)}</div>,
     },
     {
-      title: "Donation Amount",
+      title: "Amount",
       dataIndex: "amount",
       key: "amount",
-      width: 140,
+      width: 115,
       render: (amount) => formatInr(amount),
     },
     {
-      title: "Payment Status",
+      title: "Status",
       dataIndex: "status",
       key: "status",
-      width: 130,
+      width: 105,
       render: (status) => (
         <Tag color={STATUS_COLORS[status] || "default"}>
           {formatStatus(status)}
@@ -394,11 +401,11 @@ export default function AdminDonationsPage() {
       ),
     },
     {
-      title: "Transaction Details",
+      title: "Transaction",
       key: "transaction",
-      width: 210,
+      width: 180,
       render: (_, row) => (
-        <div style={{ fontSize: 12 }}>
+        <div style={{ fontSize: 12, overflowWrap: "anywhere" }}>
           <div>Order: {renderMaybeText(row?.orderId)}</div>
           <div>Transaction: {renderMaybeText(row?.payment?.transactionId)}</div>
           <div>Bank Ref: {renderMaybeText(row?.payment?.bankRefNo)}</div>
@@ -408,7 +415,7 @@ export default function AdminDonationsPage() {
     {
       title: "Receipt",
       key: "receipt",
-      width: 140,
+      width: 126,
       render: (_, row) =>
         row.status === "success" ? (
           <ReceiptCell receiptNumber={row.receiptNumber} receiptEmail={row.receiptEmail} />
@@ -417,9 +424,9 @@ export default function AdminDonationsPage() {
         ),
     },
     {
-      title: "Actions",
+      title: "View",
       key: "actions",
-      width: 110,
+      width: 64,
       fixed: "right",
       render: (_, record) => (
         <Space size={4}>
@@ -498,7 +505,7 @@ export default function AdminDonationsPage() {
         locale={adminTableLocale(loading)}
         dataSource={items}
         size="middle"
-        scroll={{ x: 1320 }}
+        scroll={{ x: 1044 }}
         pagination={{
           current: page,
           total,

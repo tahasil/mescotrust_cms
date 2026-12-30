@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ConfigProvider,
   Layout,
   Menu,
   Button,
@@ -83,7 +84,13 @@ import {
 
 const { Header, Content } = Layout;
 
-const SIDEBAR_WIDTH = 200;
+const SIDEBAR_WIDTH = 248;
+
+// antd's own wording names the field by its key ("'roleKey' is required").
+const FORM_MESSAGES = {
+  required: "Please fill in ${label}",
+  types: { email: "Please enter a valid email address", url: "Please enter a full web address, starting with https://" },
+};
 const HEADER_HEIGHT = 64;
 const MOBILE_BREAKPOINT = 992;
 const ADMIN_ROUTE_LOADER_DELAY_MS = 60;
@@ -1418,6 +1425,10 @@ export default function AdminLayoutClient({
           box-shadow: 5px 0 15px rgba(0, 0, 0, 0.04);
           transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.2s ease;
         }
+        /* Room for the "0 / 200" counter, which otherwise sits on the help text below it */
+        .ant-form-item .ant-input-textarea-show-count {
+          margin-bottom: 22px;
+        }
         .admin-sidebar-menu-wrap {
           flex: 1;
           overflow-y: auto;
@@ -1913,15 +1924,17 @@ export default function AdminLayoutClient({
               </Badge>
             </Popover>
             <Dropdown menu={userMenu} placement="bottomRight">
-              <Avatar
-                size="default"
-                icon={<UserOutlined />}
-                style={{
-                  backgroundColor: "rgba(0, 0, 0, 0.08)",
-                  color: at.adminTextColor,
-                  cursor: "pointer",
-                }}
-              />
+              <button
+                type="button"
+                aria-label="Your account"
+                style={{ background: "none", border: 0, padding: 0, borderRadius: "50%", cursor: "pointer" }}
+              >
+                <Avatar
+                  size="default"
+                  icon={<UserOutlined />}
+                  style={{ backgroundColor: "rgba(0, 0, 0, 0.08)", color: at.adminTextColor, display: "block" }}
+                />
+              </button>
             </Dropdown>
           </Space>
         </Header>
@@ -1932,9 +1945,15 @@ export default function AdminLayoutClient({
             position: "relative",
           }}
         >
-          <Content style={{ padding: isMobile ? 8 : 10 }}>
+          {/* Enter confirms a date; without this it also submits the form around the date box. */}
+          <Content
+            style={{ padding: isMobile ? 8 : 10 }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && event.target.closest?.(".ant-picker")) event.preventDefault();
+            }}
+          >
             <AdminAuthProvider value={authContext}>
-              {children}
+              <ConfigProvider form={{ validateMessages: FORM_MESSAGES }}>{children}</ConfigProvider>
             </AdminAuthProvider>
           </Content>
           <div className={`admin-route-loader ${routeLoading ? "visible" : ""}`}>

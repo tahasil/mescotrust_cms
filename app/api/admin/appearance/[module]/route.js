@@ -3,6 +3,7 @@ import { scrubUnsafeUrls } from "@/lib/security/urlScrub";
 import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import Appearance from "@/models/Appearance";
+import { isValidEmail } from "@/lib/formValidation";
 import {
   ensureAppearanceDocuments,
   isAppearanceModuleKey,
@@ -77,6 +78,11 @@ export async function PUT(req, { params }) {
     const incomingProps = Object.fromEntries(
       Object.entries(bodyProps || {}).filter(([key]) => !RESERVED_KEYS.has(key)),
     );
+
+    // Saving the footer puts it on every page at once.
+    if (incomingProps.footerEmail && !isValidEmail(incomingProps.footerEmail)) {
+      return NextResponse.json({ error: "Please enter a valid email address for the footer" }, { status: 400 });
+    }
 
     await connectDB();
     await ensureAppearanceDocuments();

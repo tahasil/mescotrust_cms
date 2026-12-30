@@ -332,7 +332,7 @@ export default function AdminChatbotPage() {
         label: faqPathLabelById.get(String(item._id)) || item.question,
         value: String(item._id),
       }));
-    return [{ label: "Root question (New)", value: ROOT_PARENT_VALUE }, ...options];
+    return [{ label: "None (a main question)", value: ROOT_PARENT_VALUE }, ...options];
   }, [faqItems, faqPathLabelById, selectedId]);
 
   const startCreate = (parentId = null) => {
@@ -703,19 +703,20 @@ export default function AdminChatbotPage() {
               }}
             >
               <Space
+                wrap
                 style={{
                   width: "100%",
                   justifyContent: "space-between",
                   marginBottom: 12,
                 }}
               >
-                <Typography.Title level={5} style={{ margin: 0 }}>
+                <Typography.Title level={5} style={{ margin: 0, whiteSpace: "nowrap" }}>
                   {mode === "create" ? "Add Question" : "Edit Question"}
                 </Typography.Title>
                 <Tag color={mode === "create" ? "processing" : "default"}>
                   {mode === "create" ? "ADD MODE" : "EDIT MODE"}
                 </Tag>
-                <Space>
+                <Space wrap>
                   {mode === "edit" && selectedId ? (
                     <Switch
                       checked={(faqById.get(String(selectedId))?.status || "active") === "active"}

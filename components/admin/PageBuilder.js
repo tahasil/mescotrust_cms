@@ -2322,6 +2322,10 @@ export default function PageBuilder({
   const markDrawerEdited = useCallback(() => setDrawerEdited(true), []);
   const [layersPanelOpen, setLayersPanelOpen] = useState(true);
   const showLayersPanel = showLayers && layersPanelOpen;
+  // On a phone the panel would cover the page being edited; the Layers button opens it.
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 767px)").matches) setLayersPanelOpen(false);
+  }, []);
   const [addToSectionBlockIndex, setAddToSectionBlockIndex] = useState(null);
   const [editingInnerBlock, setEditingInnerBlock] = useState(null);
   const [editingElement, setEditingElement] = useState(null);
@@ -3011,6 +3015,8 @@ export default function PageBuilder({
             style={{
               display: "flex",
               alignItems: "center",
+              flexWrap: "wrap",
+              gap: 8,
               justifyContent: "space-between",
               padding: "8px 16px",
               background: "#fafafa",
@@ -3340,10 +3346,21 @@ export default function PageBuilder({
           }
           open={drawerOpen}
           onClose={() => {
-            setDrawerOpen(false);
-            setEditingIndex(null);
-            setEditingInnerBlock(null);
-            setEditingElement(null);
+            const close = () => {
+              setDrawerOpen(false);
+              setEditingIndex(null);
+              setEditingInnerBlock(null);
+              setEditingElement(null);
+            };
+            if (!drawerEdited) return close();
+            return AntModal.confirm({
+              title: "Close without keeping your changes?",
+              content: "The changes you made in this section will be lost.",
+              okText: "Close and lose them",
+              okButtonProps: { danger: true },
+              cancelText: "Keep editing",
+              onOk: close,
+            });
           }}
           width={520}
           extra={

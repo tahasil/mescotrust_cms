@@ -687,6 +687,22 @@ export const ThemeAdminCard = styled(Card)`
   .ant-card-body {
     padding: 24px;
   }
+  /* The title always shows in full; the buttons go under it when there's no room beside it. */
+  .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 10px 0;
+  }
+  .ant-card-head-wrapper .ant-card-head-title {
+    flex: 1 0 auto;
+    max-width: 100%;
+    padding: 0;
+  }
+  .ant-card-head-wrapper .ant-card-extra {
+    max-width: 100%;
+    padding: 0;
+    margin-inline-start: 0;
+  }
   @media (max-width: 768px) {
     border-radius: 10px;
     .ant-card-body {

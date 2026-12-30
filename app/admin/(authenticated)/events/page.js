@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { fetchAllPages } from "@/lib/admin/fetchAllPages";
+import { formatDate } from "@/lib/formatDate";
 import { useRouter } from "next/navigation";
 import {
   Table,
@@ -102,10 +104,10 @@ export default function AdminEventsPage() {
   };
 
   const fetchEvents = async () => {
-    const res = await fetch("/api/admin/events");
-    if (res.ok) {
-      const data = await res.json();
-      setList(Array.isArray(data) ? data : data.items || []);
+    try {
+      setList(await fetchAllPages("/api/admin/events"));
+    } catch (error) {
+      message.error(error.message);
     }
   };
 
@@ -346,7 +348,7 @@ export default function AdminEventsPage() {
       title: "Start date",
       dataIndex: "startDate",
       key: "startDate",
-      render: (d) => (d ? new Date(d).toLocaleDateString() : "-"),
+      render: (d) => (d ? formatDate(d) : "-"),
     },
     {
       title: "Creator",

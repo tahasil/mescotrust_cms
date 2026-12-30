@@ -125,6 +125,7 @@ export default function AdminBlogCommentsPage() {
                 Comments {commentsEnabled ? "enabled" : "disabled"}
               </Typography.Text>
               <Switch
+                aria-label="Comments on blog posts"
                 checked={commentsEnabled}
                 loading={togglingEnabled}
                 onChange={handleToggleEnabled}

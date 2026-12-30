@@ -149,3 +149,9 @@ test("15. The in-app guide matches the editor", () => {
     assert.ok(!guide.includes(stale), `guide still says ${stale}`);
   }
 });
+
+test("16. a form still called Untitled, or with an unnamed question, can't go live", () => {
+  assert.match(read("app/api/admin/forms/[formId]/publish/route.js"), /const problem = getFormPublishProblem\(form\);\s+if \(problem\) return/);
+  assert.match(LIFECYCLE, /"untitled form"/);
+  assert.match(LIFECYCLE, /"untitled question"/);
+});

@@ -379,7 +379,7 @@ function SortableMenuItem({
                     type="default"
                     size="small"
                     onClick={() => onDemote(item)}
-                    title="Make sub-item of the item above"
+                    title="Move one level in, under the item above"
                   >
                     Indent
                   </Button>
@@ -488,26 +488,38 @@ export default function AdminMenusPage() {
     });
   };
 
+  // Moves an item in or out one level, together with everything under it.
+  const shiftDepth = (item, by) =>
+    setFlatItems((prev) => {
+      const start = prev.findIndex((i) => i.id === item.id);
+      let end = start + 1;
+      while (end < prev.length && prev[end].depth > item.depth) end++;
+      return prev.map((i, idx) => (idx >= start && idx < end ? { ...i, depth: i.depth + by } : i));
+    });
+
+  /** The item this one would go under: the nearest one above it on the same level. */
+  const indentParent = (item) => {
+    for (let idx = flatItems.findIndex((i) => i.id === item.id) - 1; idx >= 0; idx--) {
+      if (flatItems[idx].depth === item.depth) return flatItems[idx];
+      if (flatItems[idx].depth < item.depth) return null;
+    }
+    return null;
+  };
+
   const promoteItem = (item) => {
     if (item.depth <= 0) return;
-    setFlatItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, depth: i.depth - 1 } : i)),
-    );
+    shiftDepth(item, -1);
     message.success(
       `"${item.label || "Item"}" is now one level up (sibling of parent).`,
     );
   };
 
   const demoteItem = (item) => {
-    const idx = flatItems.findIndex((i) => i.id === item.id);
-    if (idx <= 0) return;
-    const itemAbove = flatItems[idx - 1];
-    const newDepth = itemAbove.depth + 1;
-    setFlatItems((prev) =>
-      prev.map((i) => (i.id === item.id ? { ...i, depth: newDepth } : i)),
-    );
+    const parent = indentParent(item);
+    if (!parent) return;
+    shiftDepth(item, 1);
     message.success(
-      `"${item.label || "Item"}" is now a sub-item of "${itemAbove.label || "above"}".`,
+      `"${item.label || "Item"}" is now a sub-item of "${parent.label || "above"}".`,
     );
   };
 
@@ -743,12 +755,10 @@ export default function AdminMenusPage() {
           Use <strong>Add Menu</strong> to add items.{" "}
           <strong>Drag and drop</strong> to reorder; dropping below an item
           makes it the same level (sibling). Use <strong>Indent</strong> to make
-          an item a sub-menu of the one above; use{" "}
-          <strong>Move up level</strong> to bring it back. For a 3rd-level menu
-          (e.g. under &quot;Institute&quot;), place the item directly below its
-          parent and click <strong>Indent</strong> once. Deeper levels show more
-          indent and &quot;level 3&quot; etc. Click the arrow to edit label,
-          URL, etc.
+          an item a sub-menu of the one above on the same level; use{" "}
+          <strong>Move up level</strong> to bring it back. Each click moves one
+          level, and its own sub-items move with it. Click the arrow to edit
+          label, URL, etc.
         </p>
         <div
           style={{
@@ -817,7 +827,7 @@ export default function AdminMenusPage() {
                 onRemove={() => removeItem(item)}
                 onPromote={promoteItem}
                 onDemote={demoteItem}
-                canDemote={flatItems.findIndex((i) => i.id === item.id) > 0}
+                canDemote={Boolean(indentParent(item))}
               />
             ))}
           </SortableContext>
@@ -857,9 +867,7 @@ export default function AdminMenusPage() {
       }
     >
       <p style={{ color: "#666", marginBottom: 16 }}>
-        Manage navigation menus (e.g. header, footer). Edit a menu to use the
-        visual menu structure. Public API:{" "}
-        <code>GET /api/public/menus?name=header</code>
+        The menus shown on the website. Open one to add, rename, move or remove its links.
       </p>
       <Table
         rowKey="name"

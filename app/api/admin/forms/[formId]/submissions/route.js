@@ -87,6 +87,7 @@ export async function GET(req, { params }) {
         "formSchema.questions.label": 1,
         "formSchema.questions.type": 1,
         "formSchema.questions.order": 1,
+        "formSchema.questions.options": 1,
       },
     ).lean();
     if (!form) {

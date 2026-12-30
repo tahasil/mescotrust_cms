@@ -96,6 +96,7 @@ export default function AdminSlidersPage() {
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
           <Switch
             size="small"
+            aria-label={`Enabled: ${record.name || record.componentId}`}
             checked={enabled}
             loading={updatingId === record.componentId}
             onChange={(checked) => updateSliderStatus(record, checked)}

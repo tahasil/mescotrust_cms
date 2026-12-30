@@ -316,6 +316,7 @@ export default function AdminGalleryListPage() {
             <Space size={8}>
               <Switch
                 size="small"
+                aria-label={`Published: ${record.name || "gallery"}`}
                 checked={isPublished}
                 loading={updatingStatusId === record._id}
                 onChange={(checked) => onToggleStatus(record, checked)}

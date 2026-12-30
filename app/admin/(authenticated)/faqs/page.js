@@ -436,6 +436,7 @@ export default function AdminFaqsPage() {
           <Space direction="horizontal" size="small">
             <Switch
               size="small"
+              aria-label={`Published: ${record.question || "FAQ"}`}
               checked={isPub}
               onChange={(checked) => handleToggleStatus(record, checked)}
             />

@@ -60,9 +60,11 @@ export default function AnimationsText(props) {
   const textRefs = useRef([]);
 
   useEffect(() => {
-    if (!animationEnabled) return;
+    if (!animationEnabled) return undefined;
+    // Phones and people who ask for less motion get the text in full colour, like the other sections.
+    if (window.matchMedia("(max-width: 767px), (prefers-reduced-motion: reduce)").matches) return undefined;
     const wrap = wrapRef.current;
-    if (!wrap) return;
+    if (!wrap) return undefined;
 
     const allWords = [];
     textRefs.current.forEach((el) => {
@@ -70,7 +72,7 @@ export default function AnimationsText(props) {
         allWords.push(...el.querySelectorAll("[data-word]"));
       }
     });
-    if (!allWords.length) return;
+    if (!allWords.length) return undefined;
 
     gsap.set(allWords, { color: lightColor || LIGHT_COLOR });
 
@@ -88,8 +90,14 @@ export default function AnimationsText(props) {
       tl.to(el, { color: darkColor || DARK_COLOR, duration: 0.001 }, i / n);
     });
 
-    return () => ScrollTrigger.getAll().forEach((t) => t.kill());
-  }, [paragraphs, lightColor, darkColor, animationEnabled, scrollStart, scrollEnd, scrub]);
+    // Only this section's own effect: other sections on the page have theirs.
+    return () => {
+      tl.scrollTrigger?.kill();
+      tl.kill();
+    };
+    // paragraphs is a new array on every render, so its text is compared instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paragraphs.join("\n"), lightColor, darkColor, animationEnabled, scrollStart, scrollEnd, scrub]);
 
   // Section background
   const PREFIX = "animationsText";
@@ -172,7 +180,7 @@ export default function AnimationsText(props) {
                   >
                     {words.map((word, i) => (
                       <React.Fragment key={i}>
-                        <span data-word style={!animationEnabled ? { color: darkColor || DARK_COLOR } : undefined}>{word}</span>
+                        <span data-word style={{ color: darkColor || DARK_COLOR }}>{word}</span>
                         {i < words.length - 1 ? " " : ""}
                       </React.Fragment>
                     ))}

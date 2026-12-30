@@ -14,6 +14,7 @@ import {
   Col,
   Card,
   Tooltip,
+  Modal,
 } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import Link from "next/link";
@@ -115,7 +116,18 @@ export default function AdminEventNewPage() {
     setLoading(false);
   }, [form]);
 
-  const onFinish = async (values) => {
+  const onFinish = (values) => {
+    if (values.status !== "published" || values.eventDateRange?.[0]) return createEvent(values);
+    return Modal.confirm({
+      title: "Publish without a date?",
+      content: "This event has no date yet. Visitors will see it with the upcoming events, with no date.",
+      okText: "Publish anyway",
+      cancelText: "Add a date first",
+      onOk: () => createEvent(values),
+    });
+  };
+
+  const createEvent = async (values) => {
     setSaving(true);
     feedback.clear();
     try {
@@ -264,10 +276,23 @@ export default function AdminEventNewPage() {
           </Col>
 
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item name="eventDateRange" label="Event date & time range">
+            <Form.Item
+              name="eventDateRange"
+              label="Event date & time range"
+              extra="Pick from the calendar, or type for example 20-01-2027 10:00."
+              rules={[
+                {
+                  validator: (_, range) =>
+                    range?.[0] && range?.[1] && range[1].isBefore(range[0])
+                      ? Promise.reject(new Error("The end must be after the start."))
+                      : Promise.resolve(),
+                },
+              ]}
+            >
               <RangePicker
                 showTime={{ format: "HH:mm" }}
-                format="DD-MM-YYYY HH:mm"
+                order={false}
+                format={["DD-MM-YYYY HH:mm", "DD/MM/YYYY HH:mm", "YYYY-MM-DD HH:mm"]}
                 style={{ width: "100%" }}
                 placeholder={["Start date & time", "End date & time"]}
               />

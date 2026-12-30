@@ -129,7 +129,7 @@ export default function AdminCareerSubmissionsPage() {
             {r.fullName}
             {!r.isRead && (
               <Tag color="red" style={{ marginLeft: 6, fontSize: 10 }}>
-                NEW
+                Unread
               </Tag>
             )}
           </div>

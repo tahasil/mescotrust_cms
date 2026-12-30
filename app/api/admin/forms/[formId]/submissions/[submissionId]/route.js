@@ -5,7 +5,7 @@ import { connectDB } from "@/lib/db";
 import Form from "@/models/Form";
 import FormSubmission from "@/models/FormSubmission";
 import { canAccessFormBuilder } from "@/lib/forms/access";
-import { normalizeText } from "@/lib/forms/submissionUtils";
+import { buildAnswers, getOrderedFormQuestions, normalizeText } from "@/lib/forms/submissionUtils";
 
 function isValidObjectId(value) {
   return mongoose.Types.ObjectId.isValid(value);
@@ -49,7 +49,7 @@ export async function GET(req, { params }) {
       return NextResponse.json({ error: "Invalid submissionId" }, { status: 400 });
     }
 
-    const form = await Form.findOne({ formId }, { _id: 1 }).lean();
+    const form = await Form.findOne({ formId }, { _id: 1, "formSchema.questions": 1 }).lean();
     if (!form) {
       return NextResponse.json({ error: "Form not found" }, { status: 404 });
     }
@@ -78,7 +78,8 @@ export async function GET(req, { params }) {
       return NextResponse.json({ error: "Submission not found" }, { status: 404 });
     }
 
-    return NextResponse.json(toDetail(submission), {
+    const answers = buildAnswers(submission, getOrderedFormQuestions(form.formSchema));
+    return NextResponse.json({ ...toDetail(submission), answers }, {
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate" },
     });
   } catch (err) {

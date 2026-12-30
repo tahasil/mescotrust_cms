@@ -31,7 +31,7 @@ import RichTextEditor from "@/components/admin/RichTextEditor";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { useAdminAuth } from "@/components/admin/AdminAuthContext";
-import { CONTENT_STATUSES, getContentStatusMeta } from "@/lib/workflow/constants";
+import { CONTENT_STATUSES, getContentStatusMeta, statusSwitchOptions } from "@/lib/workflow/constants";
 import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/components/admin/forms/SeoFields";
 import { useSaveFeedback } from "@/components/admin/forms/saveFeedback";
 import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
@@ -159,7 +159,8 @@ export default function AdminBlogEditPage() {
     loadPost();
   }, [id, form, router]);
 
-  const onFinish = async (values, submitForReview = false) => {
+  // Returns the server's answer, or null when the edits couldn't be saved.
+  const saveEdits = async (values, submitForReview = false) => {
     setSaving(true);
     feedback.clear();
     try {
@@ -185,22 +186,37 @@ export default function AdminBlogEditPage() {
       });
       if (!res.ok) {
         await feedback.failFromResponse(res, "Could not save the post");
-        return;
+        return null;
       }
       const data = await res.json().catch(() => ({}));
       setDirty(false);
-      message.success(data.message || (submitForReview ? "Submitted for Admin review" : "Saved"));
-      loadPost();
+      return data;
     } catch (err) {
       feedback.failFromException(err, "Could not save the post");
+      return null;
     } finally {
       setSaving(false);
     }
   };
 
+  const onFinish = async (values, submitForReview = false) => {
+    const data = await saveEdits(values, submitForReview);
+    if (!data) return;
+    message.success(data.message || (submitForReview ? "Submitted for Admin review" : "Saved"));
+    loadPost();
+  };
+
   const handleWorkflowAction = async (action, comments = "", reason = "") => {
     setActionLoading(true);
     try {
+      // The form reloads after a status change, so edits are saved first.
+      if (dirty) {
+        const values = await form.validateFields().catch((err) => {
+          if (err?.errorFields) feedback.onFinishFailed(err);
+          return null;
+        });
+        if (!values || !(await saveEdits(values))) return;
+      }
       const res = await fetch(`/api/admin/blogs/${id}/workflow`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -208,17 +224,26 @@ export default function AdminBlogEditPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        message.error(data.error || `Failed to execute ${action}`);
+        message.error(data.error || "The status couldn't be changed");
         return;
       }
-      message.success(data.message || "Action completed successfully");
+      message.success(data.message || "Done.");
       loadPost();
     } catch {
-      message.error("Workflow action failed");
+      message.error("The status couldn't be changed. Please try again.");
     } finally {
       setActionLoading(false);
     }
   };
+
+  const confirmUnpublish = () =>
+    Modal.confirm({
+      title: "Take this post off the website?",
+      content: "Visitors won't see it any more. It becomes a draft, and you can publish it again later.",
+      okText: "Unpublish",
+      okButtonProps: { danger: true },
+      onOk: () => handleWorkflowAction("unpublish"),
+    });
 
   const promptRequestChanges = () => {
     let inputComments = "";
@@ -310,15 +335,13 @@ export default function AdminBlogEditPage() {
             <Select
               value={post.status}
               style={{ width: 160 }}
-              onChange={(val) => handleWorkflowAction(val === "published" ? "publish" : "unpublish")}
-              options={[
-                { value: CONTENT_STATUSES.DRAFT, label: "Draft" },
-                { value: CONTENT_STATUSES.PENDING_REVIEW, label: "Pending Review" },
-                { value: CONTENT_STATUSES.CHANGES_REQUESTED, label: "Changes Requested" },
-                { value: CONTENT_STATUSES.APPROVED, label: "Approved" },
-                { value: CONTENT_STATUSES.PUBLISHED, label: "Published" },
-                { value: CONTENT_STATUSES.REJECTED, label: "Rejected" },
-              ]}
+              aria-label="Status"
+              onChange={(val) => {
+                if (val === CONTENT_STATUSES.PUBLISHED) handleWorkflowAction("publish");
+                else if (val === CONTENT_STATUSES.DRAFT && isPublished) confirmUnpublish();
+                else if (val === CONTENT_STATUSES.DRAFT) handleWorkflowAction("unpublish");
+              }}
+              options={statusSwitchOptions(post.status)}
             />
           ) : (
             <Tag color={statusMeta.tagColor} style={{ fontSize: 13, padding: "3px 10px" }}>
@@ -577,7 +600,7 @@ export default function AdminBlogEditPage() {
                         </>
                       )}
 
-                      {post.status === CONTENT_STATUSES.APPROVED && (
+                      {[CONTENT_STATUSES.DRAFT, CONTENT_STATUSES.APPROVED].includes(post.status) && (
                         <Button
                           type="primary"
                           icon={<GlobalOutlined />}
@@ -594,7 +617,7 @@ export default function AdminBlogEditPage() {
                           type="default"
                           danger
                           loading={actionLoading}
-                          onClick={() => handleWorkflowAction("unpublish")}
+                          onClick={confirmUnpublish}
                         >
                           Unpublish
                         </Button>

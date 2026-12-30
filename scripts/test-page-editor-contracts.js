@@ -20,6 +20,13 @@
  *  13. Admin screens render without hydration errors or a broken layout:
  *      InlineStyle never gets a `css` prop, the always-mounted settings modals
  *      wait for hydration, and a new admin screen opens at the top.
+ *  14. Picture sizes and required text are checked when a page goes live, never
+ *      on a draft, and closing a section with changes asks first.
+ *  15. Posts and events: edits are saved before a status change, the status
+ *      list only offers Draft and Published, and unpublishing asks first.
+ *  16. Admin lists that filter in the browser load every record, not the first 50.
+ *  17. Nothing half-finished goes live unnoticed: undated events ask, the footer
+ *      email is checked, and Indent in the menu moves one level.
  */
 
 const fs = require("fs");
@@ -247,4 +254,40 @@ test("13. Admin layout CSS reaches the page; settings modals don't break hydrati
   for (const rel of ["app/admin/(authenticated)/pages/[id]/page.js", "app/admin/(authenticated)/components/[id]/edit/page.js"]) {
     assert.match(read(rel), /if \(loading\) \{\s+return <AdminPageSkeleton/, rel);
   }
+});
+
+test("14. a draft always saves; publishing checks the sections, from the Pages list too", () => {
+  const create = read("app/api/admin/pages/route.js");
+  assert.match(create, /status === "published" \? await getPublishProblem\(safeLayout\) : ""/);
+  const update = read("app/api/admin/pages/[id]/route.js");
+  assert.match(update, /page\.status === "published" && \(Array\.isArray\(layout\) \|\| !wasPublished\)/);
+  assert.ok(update.indexOf("await getPublishProblem(page.layout)") < update.indexOf("await page.save()"), "before saving");
+  assert.match(read("components/admin/PageBuilder.js"), /if \(!drawerEdited\) return close\(\);/);
+});
+
+test("15. a status change never throws away edits", () => {
+  for (const rel of ["app/admin/(authenticated)/blogs/[id]/page.js", "app/admin/(authenticated)/events/[id]/page.js"]) {
+    const src = read(rel);
+    const action = src.slice(src.indexOf("const handleWorkflowAction"), src.indexOf("const confirmUnpublish"));
+    assert.ok(action.includes("if (dirty)") && action.indexOf("saveEdits(values)") < action.indexOf("/workflow`"), `${rel}: saves first`);
+    assert.match(src, /options=\{statusSwitchOptions\(/, rel);
+    assert.doesNotMatch(src, /onClick=\{\(\) => handleWorkflowAction\("unpublish"\)\}/, `${rel}: unpublish asks first`);
+  }
+});
+
+test("16. lists filtered in the browser ask for every page of records", () => {
+  for (const name of ["contacts", "volunteer-form", "blogs", "events"]) {
+    assert.match(read(`app/admin/(authenticated)/${name}/page.js`), /fetchAllPages\("\/api\/admin\//, name);
+  }
+});
+
+test("17. undated events ask, the footer email is checked, Indent moves one level", () => {
+  for (const rel of ["app/admin/(authenticated)/events/[id]/page.js", "app/admin/(authenticated)/events/new/page.js"]) {
+    assert.match(read(rel), /title: "Publish without a date\?"/, rel);
+  }
+  assert.match(read("app/api/admin/appearance/[module]/route.js"), /footerEmail && !isValidEmail\(incomingProps\.footerEmail\)/);
+  const menus = read("app/admin/(authenticated)/menus/page.js");
+  assert.match(menus, /shiftDepth\(item, 1\)/);
+  assert.match(menus, /shiftDepth\(item, -1\)/);
+  assert.doesNotMatch(menus, /itemAbove\.depth \+ 1/);
 });

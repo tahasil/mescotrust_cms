@@ -50,8 +50,8 @@ fine as it is (with the reason). Known to be fine:
 - On a local copy, 404s under `/uploads/`: the copy doesn't have every image.
 
 It can't see: the message pop-ups that open from a button, anything after a form is sent, emails,
-the payment page, receipts, signed-in pages and the admin panel. Test those by hand on a scratch
-copy, or list them as not tested.
+the payment page and receipts. Test those by hand on a scratch copy, or list them as not tested.
+The admin panel has its own step.
 
 ## 3. Blind tester
 
@@ -71,22 +71,44 @@ Read the whole report, check each code point in the code before fixing it (some 
 the content points (wrong names, missing documents, placeholder text) in the message to MESCO. For
 sign-in and emailed codes, which it can't do, the user can paste the brief into a session of their own.
 
-## 4. Every bug, on every page
+## 4. The admin panel
 
-For each bug from steps 2 and 3, search the code for the same mistake on other pages and in the
+MESCO's staff use it every day, and until 30 December nobody had gone through it as a new person. That
+run found 40 points, among them inbox lists that showed only the newest 50 messages, a Media settings
+screen that could never save, and unsaved edits lost on Publish.
+
+Work on a scratch copy with a local database, filled from a backup with made-up people (LEARNINGS.md,
+Database and tests). At least 200 messages, donations and registrations: with 20 every list looks right.
+
+```
+ADMIN_EMAIL=.. ADMIN_PASSWORD=.. node ${CLAUDE_SKILL_DIR}/admin-check.js http://localhost:3199 --out <scratch folder> --try-forms
+ADMIN_EMAIL=.. ADMIN_PASSWORD=.. ${CLAUDE_SKILL_DIR}/blind-tester.sh http://localhost:3199 <folder outside the project>
+```
+
+The first opens every screen at desktop and phone size and saves empty forms. The second is a separate
+session that does a staff member's jobs; it adds and deletes things, so it refuses anything but localhost.
+Also sign in as Editor and as Author and try addresses they have no menu item for, add every section to a
+draft page and save it, and save every existing page unchanged.
+
+`admin-check.js` without `--try-forms` only reads, so it can run on the live admin with a login the user
+gives. Its screenshots hold real people's details: keep them out of git and delete them afterwards.
+
+## 5. Every bug, on every page
+
+For each bug from steps 2 to 4, search the code for the same mistake on other pages and in the
 matching server route, and fix them together. (The phone rule was once fixed on Donate only,
 while nine other forms still took 0000000000.) If the stranger check should have caught it, add
 the rule to `stranger-check.js`. If it's a form rule, add it to `scripts/test-form-rules-contracts.js`.
 
-## 5. A real phone
+## 6. A real phone
 
 Someone opens the site on an iPhone and an Android phone with the browser's data cleared, and goes
 through Donate up to the payment page, Contact, Careers and the menu. Claude can't do this step:
 ask the user.
 
-## 6. Send it only when
+## 7. Send it only when
 
-- steps 2 and 3 were run on the exact build being sent,
+- steps 2 to 4 were run on the exact build being sent (step 4 on a copy of it),
 - no high or medium issue is open,
 - everything not built or not tested is written in the message to MESCO.
 
@@ -100,6 +122,7 @@ Give the user the open points, what was not tested, and a clear "ready" or "not 
   Donate turning "+91 98765 43210" into 9198765432. Type key by key.
   Leave a gap between keys (25 ms): with none, straight after `fill()`, keys go missing that no person would lose.
 - A test that passes can be checking the wrong thing. An old Donate test asserted the bug.
+- Don't loop over every `npm run test:*`: some load `.env` and reach the hosted database (LEARNINGS.md).
 - `.env` holds the hosted database. For anything that writes, use a scratch copy with a local
   database (see LEARNINGS.md), never the project folder.
 - Take a copy of the demo server's logs soon after MESCO tests: they're kept about 10 days.

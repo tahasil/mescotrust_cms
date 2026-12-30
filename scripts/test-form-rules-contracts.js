@@ -227,3 +227,10 @@ test("11. My details refuses a name with numbers, like Donate", () => {
   assert.ok(normalizeProfileInput({ name: "J0hn 99", mobile: "9876543210" }).errors.name);
   assert.strictEqual(normalizeProfileInput({ name: "Asha D\u2019Souza", mobile: "9876543210" }).errors.name, undefined);
 });
+
+test("12. pressing the button with mistakes left goes to the first one", () => {
+  const hook = read("components/common/useCheckOnLeave.js");
+  assert.match(hook, /addEventListener\("submit", onSubmit, true\)/);
+  assert.match(hook, /querySelector\('\[aria-invalid="true"\]'\)/);
+  assert.match(hook.slice(hook.indexOf("export function antdCheckOnLeave")), /listen\(\);/, "antd forms too");
+});

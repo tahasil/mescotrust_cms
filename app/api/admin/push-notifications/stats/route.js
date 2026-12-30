@@ -47,10 +47,11 @@ export async function GET(req) {
       totalTargeted: 0,
     };
 
+    // Nothing sent yet means no rate, not 100%.
     const deliveryRate =
       totals.totalTargeted > 0
         ? Math.round((totals.totalSuccessful / totals.totalTargeted) * 100)
-        : 100;
+        : null;
 
     return NextResponse.json({
       totalSubscribers,

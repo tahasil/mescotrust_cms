@@ -259,7 +259,7 @@ function AppearanceFooterEditForm(
               <>
                 <Form.Item name="footerContactTitle" label="Column title"><Input /></Form.Item>
                 <Form.Item name="footerAddress" label="Address"><Input.TextArea rows={3} /></Form.Item>
-                <Form.Item name="footerEmail" label="Email"><Input /></Form.Item>
+                <Form.Item name="footerEmail" label="Email" rules={[{ type: "email" }]}><Input /></Form.Item>
                 <Form.Item name="footerEmailTarget" label="Email target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item>
                 <Form.Item name="footerPhone" label="Phone"><Input /></Form.Item>
                 <Form.Item name="footerPhoneTarget" label="Phone target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item>

@@ -21,6 +21,7 @@
     "fix:menu-links": "node scripts/audit-menu-page-links.js --fix",
     "test:menu-page-sync": "node --test scripts/test-menu-page-sync.js",
     "test:page-redirects": "node --test scripts/test-menu-page-sync-redirects.js",
+    "test:admin-export": "node --test scripts/test-admin-export-contracts.js",
     "test:page-editor": "node --test scripts/test-page-editor-contracts.js",
     "test:media-delivery": "node --test scripts/test-media-delivery.js",
     "test:pdf-viewer": "node --test scripts/test-pdf-viewer-contracts.js",

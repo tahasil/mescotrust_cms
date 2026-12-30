@@ -9,7 +9,7 @@ import {
   isContentOwner,
   appendWorkflowHistory,
 } from "@/lib/workflow/workflowEngine";
-import { CONTENT_STATUSES } from "@/lib/workflow/constants";
+import { CONTENT_STATUSES, workflowDoneText } from "@/lib/workflow/constants";
 import { sanitizePlainText } from "@/lib/security/sanitize";
 import { syncMediaUsageForBlog } from "@/lib/media/usageTracker";
 
@@ -280,7 +280,7 @@ export async function POST(req, { params }) {
     return NextResponse.json({
       success: true,
       blog,
-      message: `Action '${action}' executed successfully.`,
+      message: workflowDoneText(action),
     });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import Link from "next/link";
 
 const STORAGE_KEY = "mesco_cookie_consent";
 const CONSENT_EVENT = "mesco:cookie-consent-changed";
@@ -23,6 +24,23 @@ const CONSENT_EVENT = "mesco:cookie-consent-changed";
 export default function CookieConsent() {
   const [visible, setVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const bannerRef = useRef(null);
+
+  // The page gets the banner's height as extra room at the bottom, so the footer
+  // links (Privacy Policy, Cookie Settings) can be scrolled out from under it.
+  useEffect(() => {
+    const banner = bannerRef.current;
+    if (!banner || typeof ResizeObserver === "undefined") return undefined;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty("--mesco-cookie-space", `${banner.offsetHeight + 32}px`),
+    );
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--mesco-cookie-space");
+    };
+  }, [mounted, visible]);
 
   useEffect(() => {
     setMounted(true);
@@ -68,6 +86,7 @@ export default function CookieConsent() {
   return (
     <>
       <div
+        ref={bannerRef}
         role="dialog"
         aria-live="polite"
         aria-label="Cookie consent"
@@ -79,7 +98,8 @@ export default function CookieConsent() {
             your browsing experience and analyse site traffic. By clicking
             &ldquo;Accept All&rdquo;, you consent to our use of cookies. You
             can manage your preferences anytime via the &ldquo;Cookie
-            Settings&rdquo; link in the footer.
+            Settings&rdquo; link in the footer.{" "}
+            <Link href="/privacy-policy">Read our Privacy Policy</Link>
           </div>
           <div className="mesco-cookie-actions">
             <button
@@ -116,6 +136,13 @@ export default function CookieConsent() {
           font-size: 14px;
           line-height: 1.55;
           animation: mescoCookieFadeIn 0.35s ease-out;
+        }
+        body:has(.mesco-cookie-banner) {
+          padding-bottom: var(--mesco-cookie-space, 0px);
+        }
+        .mesco-cookie-text a {
+          color: var(--primary-text-color, #C0322A);
+          text-decoration: underline;
         }
         .mesco-cookie-inner {
           max-width: var(--layout-width, 1200px);

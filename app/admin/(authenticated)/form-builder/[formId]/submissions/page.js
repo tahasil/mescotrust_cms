@@ -608,9 +608,9 @@ export default function FormSubmissionsPage() {
               bordered
               size="small"
               column={1}
-              items={Object.entries(detailItem.payloadByFieldNameSnapshot || {}).map(([key, value]) => ({
+              items={(detailItem.answers || []).map(({ key, label, value }) => ({
                 key,
-                label: key,
+                label,
                 children: renderSubmissionValue(value),
               }))}
             />

@@ -272,12 +272,12 @@ export default function FormBuilderListPage() {
         title: "Updated",
         dataIndex: "updatedAt",
         key: "updatedAt",
-        width: 230,
+        width: 150,
         responsive: ["xl"],
         render: (value, record) => (
           <div>
-            <div style={{ whiteSpace: "nowrap" }}>{formatDateTime(value)}</div>
-            <Typography.Text type="secondary" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+            <div style={{ width: 130 }}>{formatDateTime(value)}</div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               Created {formatDate(record.createdAt)}
             </Typography.Text>
           </div>

@@ -58,7 +58,7 @@ export default function PushNotificationsModule() {
     activeSubscribers: 0,
     totalSubscribers: 0,
     totalSentNotifications: 0,
-    deliveryRate: 100,
+    deliveryRate: null,
   });
 
   // Action states
@@ -509,8 +509,8 @@ export default function PushNotificationsModule() {
           <Card size="small" bordered>
             <Statistic
               title="Delivery Rate"
-              value={stats.deliveryRate || 100}
-              suffix="%"
+              value={stats.deliveryRate ?? "—"}
+              suffix={stats.deliveryRate == null ? "" : "%"}
               prefix={<RiseOutlined style={{ color: "#fa8c16" }} />}
             />
           </Card>

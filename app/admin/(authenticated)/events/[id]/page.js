@@ -38,7 +38,7 @@ import EventApplicationFields from "@/components/admin/events/EventApplicationFi
 import { indiaWallClockToInstant, instantToIndiaWallClock } from "@/lib/events/applications";
 import { ThemeAdminCard } from "@/styles/Theme";
 import { useAdminAuth } from "@/components/admin/AdminAuthContext";
-import { CONTENT_STATUSES, getContentStatusMeta } from "@/lib/workflow/constants";
+import { CONTENT_STATUSES, getContentStatusMeta, statusSwitchOptions } from "@/lib/workflow/constants";
 import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/components/admin/forms/SeoFields";
 import { useSaveFeedback } from "@/components/admin/forms/saveFeedback";
 import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
@@ -227,7 +227,8 @@ export default function AdminEventEditPage() {
     loadEvent();
   }, [id, form, router]);
 
-  const onFinish = async (values, submitForReview = false) => {
+  // Returns the server's answer, or null when the edits couldn't be saved.
+  const saveEdits = async (values, submitForReview = false) => {
     setSaving(true);
     feedback.clear();
     try {
@@ -274,22 +275,37 @@ export default function AdminEventEditPage() {
       });
       if (!res.ok) {
         await feedback.failFromResponse(res, "Could not save the event");
-        return;
+        return null;
       }
       const data = await res.json().catch(() => ({}));
       setDirty(false);
-      message.success(data.message || (submitForReview ? "Submitted for Admin review" : "Saved"));
-      loadEvent();
+      return data;
     } catch (err) {
       feedback.failFromException(err, "Could not save the event");
+      return null;
     } finally {
       setSaving(false);
     }
   };
 
+  const onFinish = async (values, submitForReview = false) => {
+    const data = await saveEdits(values, submitForReview);
+    if (!data) return;
+    message.success(data.message || (submitForReview ? "Submitted for Admin review" : "Saved"));
+    loadEvent();
+  };
+
   const handleWorkflowAction = async (action, comments = "", reason = "") => {
     setActionLoading(true);
     try {
+      // The form reloads after a status change, so edits are saved first.
+      if (dirty) {
+        const values = await form.validateFields().catch((err) => {
+          if (err?.errorFields) feedback.onFinishFailed(err);
+          return null;
+        });
+        if (!values || !(await saveEdits(values))) return;
+      }
       const res = await fetch(`/api/admin/events/${id}/workflow`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -297,17 +313,37 @@ export default function AdminEventEditPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        message.error(data.error || `Failed to execute ${action}`);
+        message.error(data.error || "The status couldn't be changed");
         return;
       }
-      message.success(data.message || "Action completed successfully");
+      message.success(data.message || "Done.");
       loadEvent();
     } catch {
-      message.error("Workflow action failed");
+      message.error("The status couldn't be changed. Please try again.");
     } finally {
       setActionLoading(false);
     }
   };
+
+  const publish = () => {
+    if (form.getFieldValue("eventDateRange")?.[0]) return handleWorkflowAction("publish");
+    return Modal.confirm({
+      title: "Publish without a date?",
+      content: "This event has no date yet. Visitors will see it with the upcoming events, with no date.",
+      okText: "Publish anyway",
+      cancelText: "Add a date first",
+      onOk: () => handleWorkflowAction("publish"),
+    });
+  };
+
+  const confirmUnpublish = () =>
+    Modal.confirm({
+      title: "Take this event off the website?",
+      content: "Visitors won't see it any more. It becomes a draft, and you can publish it again later.",
+      okText: "Unpublish",
+      okButtonProps: { danger: true },
+      onOk: () => handleWorkflowAction("unpublish"),
+    });
 
   const promptRequestChanges = () => {
     let inputComments = "";
@@ -399,15 +435,13 @@ export default function AdminEventEditPage() {
             <Select
               value={eventData.status}
               style={{ width: 160 }}
-              onChange={(val) => handleWorkflowAction(val === "published" ? "publish" : "unpublish")}
-              options={[
-                { value: CONTENT_STATUSES.DRAFT, label: "Draft" },
-                { value: CONTENT_STATUSES.PENDING_REVIEW, label: "Pending Review" },
-                { value: CONTENT_STATUSES.CHANGES_REQUESTED, label: "Changes Requested" },
-                { value: CONTENT_STATUSES.APPROVED, label: "Approved" },
-                { value: CONTENT_STATUSES.PUBLISHED, label: "Published" },
-                { value: CONTENT_STATUSES.REJECTED, label: "Rejected" },
-              ]}
+              aria-label="Status"
+              onChange={(val) => {
+                if (val === CONTENT_STATUSES.PUBLISHED) publish();
+                else if (val === CONTENT_STATUSES.DRAFT && isPublished) confirmUnpublish();
+                else if (val === CONTENT_STATUSES.DRAFT) handleWorkflowAction("unpublish");
+              }}
+              options={statusSwitchOptions(eventData.status)}
             />
           ) : (
             <Tag color={statusMeta.tagColor} style={{ fontSize: 13, padding: "3px 10px" }}>
@@ -514,10 +548,23 @@ export default function AdminEventEditPage() {
           </Col>
 
           <Col xs={24} sm={12} xl={12}>
-            <Form.Item name="eventDateRange" label="Event date & time range">
+            <Form.Item
+              name="eventDateRange"
+              label="Event date & time range"
+              extra="Pick from the calendar, or type for example 20-01-2027 10:00."
+              rules={[
+                {
+                  validator: (_, range) =>
+                    range?.[0] && range?.[1] && range[1].isBefore(range[0])
+                      ? Promise.reject(new Error("The end must be after the start."))
+                      : Promise.resolve(),
+                },
+              ]}
+            >
               <RangePicker
                 showTime={{ format: "HH:mm" }}
-                format="DD-MM-YYYY HH:mm"
+                order={false}
+                format={["DD-MM-YYYY HH:mm", "DD/MM/YYYY HH:mm", "YYYY-MM-DD HH:mm"]}
                 style={{ width: "100%" }}
                 placeholder={["Start date & time", "End date & time"]}
               />
@@ -688,12 +735,12 @@ export default function AdminEventEditPage() {
                         </>
                       )}
 
-                      {eventData.status === CONTENT_STATUSES.APPROVED && (
+                      {[CONTENT_STATUSES.DRAFT, CONTENT_STATUSES.APPROVED].includes(eventData.status) && (
                         <Button
                           type="primary"
                           icon={<GlobalOutlined />}
                           loading={actionLoading}
-                          onClick={() => handleWorkflowAction("publish")}
+                          onClick={publish}
                           style={{ backgroundColor: "#52c41a", borderColor: "#52c41a" }}
                         >
                           Publish Event
@@ -705,7 +752,7 @@ export default function AdminEventEditPage() {
                           type="default"
                           danger
                           loading={actionLoading}
-                          onClick={() => handleWorkflowAction("unpublish")}
+                          onClick={confirmUnpublish}
                         >
                           Unpublish
                         </Button>

@@ -1,3 +1,4 @@
+// Step 5 really sends to every subscriber in the database: run this only against a local copy with none.
 const { test, expect } = require("@playwright/test");
 const { encode } = require("next-auth/jwt");
 const mongoose = require("mongoose");
@@ -132,7 +133,8 @@ test.describe.serial("Push Notifications Module Flow-Wise E2E", () => {
     // Navigate to Admin Dashboard
     await page.goto("/admin", { waitUntil: "domcontentloaded" });
 
-    // Locate Push Notifications in sidebar
+    // Locate Push Notifications in the sidebar, inside the Outreach group
+    await page.locator(".admin-sidebar-menu-wrap").getByText("Outreach", { exact: true }).click();
     const sidebarLink = page.locator('a[href="/admin/push-notifications"]').first();
     await expect(sidebarLink).toBeVisible({ timeout: 15_000 });
 
@@ -147,11 +149,11 @@ test.describe.serial("Push Notifications Module Flow-Wise E2E", () => {
     await expect(page.locator("text=Delivery Rate").first()).toBeVisible();
   });
 
-  test("Step 2b: Admin Card & Bell Icon Settings Drawer Verification", async ({ context, page }) => {
+  test("Step 2b: Admin Card & Bell Icon Settings Verification", async ({ context, page }) => {
     await authenticateAdmin(context);
     await page.goto("/admin/push-notifications", { waitUntil: "networkidle" });
 
-    // Open Card Settings Drawer
+    // Open Card Settings
     const settingsBtn = page.locator('button[data-testid="card-settings-btn"]');
     await expect(settingsBtn).toBeVisible({ timeout: 10_000 });
     const [initialGet] = await Promise.all([
@@ -160,10 +162,10 @@ test.describe.serial("Push Notifications Module Flow-Wise E2E", () => {
     ]);
     expect(initialGet.ok()).toBeTruthy();
 
-    // Verify Drawer opens with 560px and correct title
-    await expect(page.locator(".ant-drawer-title:has-text('Notification Settings')")).toBeVisible({ timeout: 10_000 });
+    // Verify the settings pop-up opens
+    await expect(page.locator(".ant-modal-title:has-text('Notification Settings')")).toBeVisible({ timeout: 10_000 });
 
-    // Verify Show Card on Frontend card is REMOVED from the drawer
+    // Verify Show Card on Frontend card is REMOVED from the pop-up
     await expect(page.locator("text=Show Card on Frontend")).not.toBeVisible();
 
     // Verify Show Bell Icon on Frontend card is present
@@ -171,7 +173,7 @@ test.describe.serial("Push Notifications Module Flow-Wise E2E", () => {
     await expect(page.locator("text=When enabled, a floating bell icon button will appear on the bottom-left")).toBeVisible();
 
     // Ensure switch is ON initially, then toggle OFF
-    const bellSwitch = page.locator('.ant-drawer-open button[data-testid="show-bell-icon-switch"]');
+    const bellSwitch = page.locator('button[data-testid="show-bell-icon-switch"]');
     await expect(bellSwitch).toBeVisible({ timeout: 10_000 });
     await expect(bellSwitch).toBeEnabled({ timeout: 10_000 });
     // If already checked, click to uncheck
@@ -189,24 +191,26 @@ test.describe.serial("Push Notifications Module Flow-Wise E2E", () => {
     ]);
     expect(putResponse.ok()).toBeTruthy();
 
-    // Drawer should close after save
-    await expect(page.locator(".ant-drawer-title:has-text('Notification Settings')")).not.toBeVisible({ timeout: 10_000 });
+    // The pop-up should close after save
+    await expect(page.locator(".ant-modal-title:has-text('Notification Settings')")).not.toBeVisible({ timeout: 10_000 });
 
     const [getSettings] = await Promise.all([
       page.waitForResponse((res) => res.url().includes("/settings") && res.request().method() === "GET" && res.status() === 200),
       settingsBtn.click(),
     ]);
     expect(getSettings.ok()).toBeTruthy();
-    await expect(page.locator(".ant-drawer-title:has-text('Notification Settings')")).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator(".ant-modal-title:has-text('Notification Settings')")).toBeVisible({ timeout: 10_000 });
     await expect(bellSwitch).toBeEnabled({ timeout: 10_000 });
     await expect(bellSwitch).not.toHaveClass(/ant-switch-checked/);
 
-    // Close drawer
-    await page.locator(".ant-drawer-close").first().click();
-    await expect(page.locator(".ant-drawer-title:has-text('Notification Settings')")).not.toBeVisible({ timeout: 10_000 });
+    // Close the pop-up
+    await page.locator(".ant-modal-close:visible").first().click();
+    await expect(page.locator(".ant-modal-title:has-text('Notification Settings')")).not.toBeVisible({ timeout: 10_000 });
 
     // Verify on Frontend: bell button is NOT visible, card IS visible
     const publicPage = await context.newPage();
+    // Headless Chromium reports notifications as blocked, and the card stays away then.
+    await publicPage.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
     await publicPage.goto("/", { waitUntil: "networkidle" });
     await expect(publicPage.locator(".mesco-push-bell-btn")).not.toBeVisible({ timeout: 10_000 });
     await expect(publicPage.locator(".mesco-push-card")).toBeVisible({ timeout: 10_000 });
@@ -223,27 +227,27 @@ test.describe.serial("Push Notifications Module Flow-Wise E2E", () => {
     await expect(createBtn).toBeVisible({ timeout: 15_000 });
     await createBtn.click();
 
-    // Wait for drawer to open
-    await expect(page.locator(".ant-drawer-title:has-text('Create')")).toBeVisible({ timeout: 15_000 });
-    const drawer = page.locator(".push-notification-drawer, .ant-drawer-content").first();
+    // Wait for the pop-up
+    await expect(page.locator(".ant-modal-title:has-text('Create')")).toBeVisible({ timeout: 15_000 });
+    const dialog = page.locator(".ant-modal-content:visible").first();
 
     const testMessage = "This is an automated test push message sent by Playwright.";
 
     // Fill form
-    await drawer.locator("#title").fill(createdTitle);
-    await drawer.locator("#message").fill(testMessage);
+    await dialog.locator("#title").fill(createdTitle);
+    await dialog.locator("#message").fill(testMessage);
 
     // Verify live OS preview reflects input
-    const previewBox = drawer.locator(".ant-card").first();
+    const previewBox = dialog.locator(".ant-card").first();
     await expect(previewBox.locator(`text=${createdTitle}`)).toBeVisible();
     await expect(previewBox.locator(`text=${testMessage}`)).toBeVisible();
 
     // Click Save as Draft
-    const saveDraftBtn = drawer.locator('button[data-testid="save-draft-btn"]');
+    const saveDraftBtn = dialog.locator('button[data-testid="save-draft-btn"]');
     await saveDraftBtn.click();
 
-    // Drawer should close
-    await expect(page.locator(".ant-drawer-title")).not.toBeVisible({ timeout: 15_000 });
+    // The pop-up should close
+    await expect(page.locator(".ant-modal-title")).not.toBeVisible({ timeout: 15_000 });
 
     // Table should show the draft row
     const row = page.locator("tr").filter({ hasText: createdTitle });
@@ -265,13 +269,13 @@ test.describe.serial("Push Notifications Module Flow-Wise E2E", () => {
     await expect(editBtn).toBeVisible({ timeout: 10_000 });
     await editBtn.click();
 
-    // Drawer opens
-    await expect(page.locator(".ant-drawer-title:has-text('Edit')")).toBeVisible({ timeout: 15_000 });
-    const drawer = page.locator(".push-notification-drawer, .ant-drawer-content").first();
+    // The pop-up opens
+    await expect(page.locator(".ant-modal-title:has-text('Edit')")).toBeVisible({ timeout: 15_000 });
+    const dialog = page.locator(".ant-modal-content:visible").first();
 
     // Update message
     const updatedMessage = "This message was updated by Playwright edit flow.";
-    await drawer.locator("#message").fill(updatedMessage);
+    await dialog.locator("#message").fill(updatedMessage);
 
     // Save as Draft
     await Promise.all([
@@ -279,9 +283,9 @@ test.describe.serial("Push Notifications Module Flow-Wise E2E", () => {
         (res) => res.url().includes("/push-notifications") && res.request().method() === "PUT" && res.status() === 200,
         { timeout: 35_000 }
       ),
-      drawer.locator('button[data-testid="save-draft-btn"]').click(),
+      dialog.locator('button[data-testid="save-draft-btn"]').click(),
     ]);
-    await expect(page.locator(".ant-drawer-open")).not.toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".ant-modal-title")).not.toBeVisible({ timeout: 15_000 });
 
     // Check table has updated message snippet
     await expect(page.locator(`text=${updatedMessage}`).first()).toBeVisible({ timeout: 15_000 });

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Table, Button, Space, Tag, Modal, Descriptions, message, Tooltip } from "antd";
-import { CheckOutlined, EyeOutlined, ReloadOutlined } from "@ant-design/icons";
+import { useMemo, useState, useEffect } from "react";
+import { Table, Button, Input, Space, Tag, Modal, Descriptions, message, Tooltip } from "antd";
+import { CheckOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
+import { fetchAllPages } from "@/lib/admin/fetchAllPages";
 import { ThemeAdminCard } from "@/styles/Theme";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
@@ -24,14 +25,22 @@ export default function AdminVolunteerFormPage() {
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewItem, setViewItem] = useState(null);
+  const [search, setSearch] = useState("");
+
+  const shown = useMemo(() => {
+    const wanted = search.trim().toLowerCase();
+    if (!wanted) return list;
+    return list.filter(({ payload = {} }) =>
+      [payload.name, payload.email, payload.phone, payload.subject, payload.message].some((value) =>
+        String(value || "").toLowerCase().includes(wanted),
+      ),
+    );
+  }, [list, search]);
 
   const fetchList = () => {
     setLoading(true);
-    fetch(`/api/admin/contacts?submissionType=volunteer&_ts=${Date.now()}`, {
-      cache: "no-store",
-    })
-      .then((res) => (res.ok ? res.json() : { items: [] }))
-      .then((data) => setList(Array.isArray(data) ? data : data.items || []))
+    fetchAllPages("/api/admin/contacts?submissionType=volunteer")
+      .then(setList)
       .catch(() => message.error("Failed to load"))
       .finally(() => setLoading(false));
   };
@@ -40,15 +49,15 @@ export default function AdminVolunteerFormPage() {
     fetchList();
   }, []);
 
-  const markRead = async (id) => {
+  const setRead = async (id, isRead) => {
     const res = await fetch(`/api/admin/contacts/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isRead: true }),
+      body: JSON.stringify({ isRead }),
     });
     if (!res.ok) return message.error("Failed");
-    message.success("Marked as read");
-    fetchList();
+    message.success(isRead ? "Marked as read" : "Marked as unread");
+    setList((current) => current.map((item) => (item._id === id ? { ...item, isRead } : item)));
   };
 
   return (
@@ -56,9 +65,18 @@ export default function AdminVolunteerFormPage() {
       title="Volunteer form submissions"
       extra={
         <Space wrap>
+          <Input
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="Search name, email, message..."
+            aria-label="Search submissions"
+            style={{ width: 240 }}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
           <AdminExportDropdown
             exportUrl="/api/admin/contacts/export?submissionType=volunteer"
-            filters={{}}
+            filters={{ search }}
             availableColumns={VOLUNTEER_EXPORT_COLUMNS}
             defaultFilename="volunteer-submissions"
           />
@@ -68,30 +86,46 @@ export default function AdminVolunteerFormPage() {
         </Space>
       }
     >
+      <p style={{ color: "#595959", marginBottom: 16 }}>Other messages from the website are under Contact messages.</p>
       <Table
         rowKey="_id"
         loading={adminTableLoading(loading)}
         locale={adminTableLocale(loading)}
-        dataSource={list}
+        dataSource={shown}
+        scroll={{ x: 900 }}
+        pagination={{ pageSize: 20, showSizeChanger: false, showTotal: (total) => `${total} in total` }}
         columns={[
           { title: "Name", dataIndex: ["payload", "name"], key: "name" },
           { title: "Email", dataIndex: ["payload", "email"], key: "email" },
           { title: "Phone", dataIndex: ["payload", "phone"], key: "phone" },
           { title: "Message", dataIndex: ["payload", "message"], key: "message", ellipsis: true },
           {
+            title: "Received",
+            dataIndex: "createdAt",
+            key: "createdAt",
+            width: 170,
+            render: (value) => formatDateTime(value),
+          },
+          {
             title: "Read",
+            width: 130,
             dataIndex: "isRead",
             key: "isRead",
-            render: (read, record) =>
-              read ? <Tag color="green">Read</Tag> : (
-                <Button type="link" size="small" icon={<CheckOutlined />} onClick={() => markRead(record._id)}>
-                  Mark read
-                </Button>
-              ),
+            render: (read, record) => (
+              <Button
+                type="link"
+                size="small"
+                icon={read ? undefined : <CheckOutlined />}
+                onClick={() => setRead(record._id, !read)}
+              >
+                {read ? "Mark unread" : "Mark read"}
+              </Button>
+            ),
           },
           {
             title: "Actions",
             key: "actions",
+            width: 90,
             render: (_, record) => (
               <Space>
                 <Tooltip title="View details"><Button type="link" size="small" icon={<EyeOutlined />} onClick={() => setViewItem(record)} aria-label="View details" /></Tooltip>

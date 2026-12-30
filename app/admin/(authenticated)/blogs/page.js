@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { fetchAllPages } from "@/lib/admin/fetchAllPages";
 import { useRouter } from "next/navigation";
 import {
   Table,
@@ -125,10 +126,10 @@ export default function AdminBlogsPage() {
   };
 
   const fetchBlogs = async () => {
-    const res = await fetch("/api/admin/blogs");
-    if (res.ok) {
-      const data = await res.json();
-      setList(Array.isArray(data) ? data : data.items || []);
+    try {
+      setList(await fetchAllPages("/api/admin/blogs"));
+    } catch (error) {
+      message.error(error.message);
     }
   };
 

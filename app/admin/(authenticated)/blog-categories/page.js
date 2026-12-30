@@ -116,6 +116,7 @@ export default function AdminBlogCategoriesPage() {
         rowKey="_id"
         columns={columns}
         dataSource={list}
+        scroll={{ x: 640 }}
         loading={adminTableLoading(loading)}
         locale={adminTableLocale(loading)}
         pagination={false}

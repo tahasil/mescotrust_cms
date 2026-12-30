@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import Form from "@/models/Form";
 import { canAccessFormBuilder } from "@/lib/forms/access";
-import { validateLifecycleAction } from "@/lib/forms/lifecycle";
+import { getFormPublishProblem, validateLifecycleAction } from "@/lib/forms/lifecycle";
 
 export async function POST(req, { params }) {
   const session = await requireAuth(req);
@@ -19,6 +19,8 @@ export async function POST(req, { params }) {
 
     const transition = validateLifecycleAction(form.status, "publish");
     if (!transition.ok) return NextResponse.json({ error: transition.error }, { status: 400 });
+    const problem = getFormPublishProblem(form);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
     form.status = transition.nextStatus;
     form.updatedBy = String(session?.id || "");

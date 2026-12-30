@@ -12,10 +12,7 @@ import {
   normalizeMenuItems,
 } from "@/lib/menuPageSync";
 import Menu from "@/models/Menu";
-import {
-  filterLayoutValidationErrors,
-  validateLayoutProps,
-} from "@/lib/validateLayout";
+import { getPublishProblem } from "@/lib/validateLayout";
 import { clearUsageForRef, syncMediaUsageForPage } from "@/lib/media/usageTracker";
 import { sanitizeVideoPlayingLayout } from "@/lib/videoPlayingImageValidation";
 import { sanitizePhotoGalleryLayout } from "@/lib/photoGalleryImageValidation";
@@ -93,6 +90,7 @@ export async function PUT(req, { params }) {
     }
 
     const oldSlug = page.slug;
+    const wasPublished = page.status === "published";
     const slugSource =
       rawSlug !== undefined && String(rawSlug).trim() !== ""
         ? rawSlug
@@ -116,15 +114,12 @@ export async function PUT(req, { params }) {
       const safeLayout = sanitizePhotoGalleryLayout(
         sanitizeVideoPlayingLayout(normalizedLayout),
       );
-      const validationErrors = await validateLayoutProps(safeLayout);
-      const blockingValidationErrors = filterLayoutValidationErrors(
-        validationErrors,
-        { nonBlockingBaseComponents: ["PhotoGallery"] },
-      );
-      if (blockingValidationErrors.length > 0) {
-        return NextResponse.json({ error: `Layout validation: ${blockingValidationErrors.join("; ")}` }, { status: 400 });
-      }
       page.layout = safeLayout;
+    }
+    // Also when a draft is published from the Pages list, which sends no layout.
+    if (page.status === "published" && (Array.isArray(layout) || !wasPublished)) {
+      const publishProblem = await getPublishProblem(page.layout);
+      if (publishProblem) return NextResponse.json({ error: publishProblem }, { status: 400 });
     }
     if (meta !== undefined) {
       page.meta = meta && typeof meta === "object" ? {

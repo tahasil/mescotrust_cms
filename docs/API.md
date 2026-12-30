@@ -175,13 +175,13 @@ All admin APIs require authentication via JWT and the operation-specific permiss
 | GET/POST | `/api/admin/forms` | Admin, Editor | List/create Form Builder forms |
 | GET/PUT/DELETE | `/api/admin/forms/[formId]` | Admin, Editor | Read/update/delete form metadata |
 | PUT | `/api/admin/forms/[formId]/schema` | Admin, Editor | Update canonical form schema (sections/questions) |
-| POST | `/api/admin/forms/[formId]/publish` | Admin, Editor | Transition form status `draft -> published` |
+| POST | `/api/admin/forms/[formId]/publish` | Admin, Editor | Transition form status `draft -> published`. 400 while the form is still "Untitled Form" or a question has no text |
 | POST | `/api/admin/forms/[formId]/unpublish` | Admin, Editor | Transition form status `published|archived -> draft` |
 | POST | `/api/admin/forms/[formId]/archive` | Admin, Editor | Transition form status `draft|published -> archived` |
 | GET | `/api/admin/forms/[formId]/submissions` | Admin, Editor | List form submissions with filters (`page`, `limit`, `search`, `isRead`, `dateFrom`, `dateTo`, `sort`) |
 | GET/PATCH | `/api/admin/forms/[formId]/submissions/[submissionId]` | Admin, Editor | Read submission detail or mark `isRead`. DELETE returns 405 `SUBMISSION_DELETE_DISABLED` (see below) |
 | GET | `/api/admin/forms/submissions/unread?limit=10` | Admin, Editor | Latest unread Form Builder submissions across forms |
-| POST | `/api/admin/forms/[formId]/submissions/export` | Roles with `form_builder.export_data` | Export form submissions (`csv_filtered`, `xlsx_all`, `custom`) |
+| POST | `/api/admin/forms/[formId]/submissions/export` | Roles with `form_builder.export_data` | Export form submissions (`csv_filtered`, `xlsx_all`, `custom`). Columns are named after the questions, answers use the option labels, times are local |
 | GET | `/api/admin/contacts` | Admin, Editor | List contact submissions |
 | PATCH | `/api/admin/contacts/[id]` | Admin, Editor | Mark a contact/volunteer submission read or unread (`{ isRead }`). DELETE returns 405 `SUBMISSION_DELETE_DISABLED` |
 | POST | `/api/admin/contacts/export` | Roles with `submissions.export_data` | Export contact/volunteer submissions |
@@ -199,6 +199,8 @@ All admin APIs require authentication via JWT and the operation-specific permiss
 | GET/PUT/DELETE | `/api/admin/rbac/roles/[key]` | User Manager / Role Manager | Read, update, or safely delete a role |
 | PUT | `/api/theme` | Admin only | Update theme configuration |
 | GET/POST/DELETE | `/api/admin/fonts` | Admin, Editor | List/upload/delete custom fonts |
+
+Every export is sent directly in the response, whatever its size. Cells starting with `= + - @` get a `'` in front so they can't run as formulas (plain numbers and phone numbers are left as they are).
 
 ### Submission records can't be deleted
 

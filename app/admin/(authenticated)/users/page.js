@@ -238,7 +238,7 @@ export default function AdminUsersPage() {
           {superAdminEditing ? <p style={{ color: "#8a6d3b" }}>The Super Admin email, role, and status are protected.</p> : null}
           <Form.Item name="name" label="Name" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="email" label="Email" rules={[{ required: true, type: "email" }]}><Input type="email" disabled={superAdminEditing} /></Form.Item>
-          <Form.Item name="password" label={modalMode === "edit" ? "New password (leave blank to keep)" : "Password"} rules={modalMode === "create" ? [{ required: true, min: 6 }] : [{ min: 6 }]}><Input.Password /></Form.Item>
+          <Form.Item name="password" label={modalMode === "edit" ? "New password (leave blank to keep)" : "Password"} rules={modalMode === "create" ? [{ required: true }, { min: 6, message: "Use at least 6 characters" }] : [{ min: 6, message: "Use at least 6 characters" }]}><Input.Password /></Form.Item>
           <Form.Item name="roleKey" label="Role" rules={[{ required: true }]}><Select options={roleOptions} disabled={superAdminEditing} /></Form.Item>
           <Form.Item name="status" label="Status"><Select options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} disabled={superAdminEditing} /></Form.Item>
         </Form>
