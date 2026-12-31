@@ -261,6 +261,41 @@ async function withoutRing() {
   return (window.__stops || []).filter((s) => !s.ring && s.look && s.e.isConnected && s.look === window.__look(s.e)).map((s) => s.name);
 }
 
+/** Sliders that move on by themselves while the keyboard is on them. */
+async function movesOn(wait = 8000) {
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  const sliders = new Set([...document.querySelectorAll('[aria-roledescription="carousel"], .slick-slider')].map((s) => s.closest('[aria-roledescription="carousel"]') || s));
+  const moving = [];
+  for (const slider of sliders) {
+    slider.scrollIntoView({ block: "center", behavior: "instant" });
+    await pause(wait / 5);
+    const stop = [...slider.querySelectorAll("a[href], button")].find(
+      (e) => e.tabIndex >= 0 && !e.disabled && !e.closest("[aria-hidden=true]") && e.getClientRects().length && e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false,
+    );
+    if (!stop) continue;
+    stop.focus({ preventScroll: true });
+    await pause(wait / 5); // a slide that was already on its way
+    const look = () => {
+      const box = slider.getBoundingClientRect();
+      return [...slider.querySelectorAll("a[href], button, h2, h3")].map((e) => {
+        const { left, width } = e.getBoundingClientRect();
+        const middle = left + width / 2;
+        return [!!e.closest("[aria-hidden=true]"), e.ariaSelected, e.ariaCurrent, middle >= box.left && middle <= box.right].join();
+      }).join("|");
+    };
+    const before = look();
+    // Every second, not once: with two slides it's back on the first by then.
+    let moved = false;
+    for (let i = 0; i < 8 && !moved; i += 1) {
+      await pause(wait / 8);
+      moved = look() !== before;
+    }
+    if (moved) moving.push(slider.getAttribute("aria-label") || stop.innerText?.trim().slice(0, 40) || slider.className);
+    stop.blur();
+  }
+  return moving;
+}
+
 /** What someone would notice changing on an element, the boxes around it (a field's frame) and what's in it. */
 function lookOf(e) {
   return [e, e.parentElement, e.parentElement?.parentElement, e.parentElement?.parentElement?.parentElement, e.firstElementChild].filter(Boolean).map((x) => {
@@ -269,4 +304,4 @@ function lookOf(e) {
   }).join("|");
 }
 
-module.exports = { lookAtFocus, lookOf, withoutRing, blankPictures, faintText, mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips };
+module.exports = { lookAtFocus, lookOf, movesOn, withoutRing, blankPictures, faintText, mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { waitForKeyboard } from "@/components/common/useSlideTabOrder";
 import Link from "next/link";
 import { Carousel } from "antd";
 import {
@@ -882,6 +883,7 @@ export default function EventsSlider(props) {
             role="region"
             aria-roledescription="carousel"
             aria-label="Featured events"
+            {...waitForKeyboard(carouselRef)}
           >
             <Carousel
               ref={carouselRef}
@@ -892,7 +894,6 @@ export default function EventsSlider(props) {
               speed={reduceMotion ? 0 : speed}
               draggable={items.length > 1}
               pauseOnHover
-              pauseOnFocus
               afterChange={(idx) => setCurrentSlide(idx)}
             >
               {items.map((ev) => {

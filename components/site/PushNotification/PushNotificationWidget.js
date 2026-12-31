@@ -73,6 +73,7 @@ function cookieChoiceMade() {
 function shouldAutoOpenCard() {
   return (
     typeof window !== "undefined" &&
+    window.innerHeight >= 500 && // on a phone held sideways it covers half the page
     cookieChoiceMade() &&
     typeof Notification !== "undefined" &&
     Notification.permission === "default" &&
@@ -191,6 +192,7 @@ export default function PushNotificationWidget({ initialSettings = null }) {
 
   const [settingsLoaded, setSettingsLoaded] = useState(true);
   const cardRef = useRef(null);
+  const [card, setCard] = useState(null);
   const cameFromRef = useRef(null);
 
   // First visit: the cookie banner comes first, and the card opens once the
@@ -210,6 +212,27 @@ export default function PushNotificationWidget({ initialSettings = null }) {
       window.clearTimeout(timer);
     };
   }, []);
+
+  // The page keeps this much free at the bottom while the card is open, so that whatever Tab reaches
+  // stops above it. The card moves with the cookie banner and the donation bar.
+  useEffect(() => {
+    const root = cardRef.current;
+    if (!card || !root || typeof ResizeObserver === "undefined") return undefined;
+    const page = document.documentElement;
+    const measure = () => page.style.setProperty("--mesco-push-space", `${Math.round(window.innerHeight - card.getBoundingClientRect().top + 16)}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    root.addEventListener("transitionend", measure);
+    root.addEventListener("animationend", measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      root.removeEventListener("transitionend", measure);
+      root.removeEventListener("animationend", measure);
+      window.removeEventListener("resize", measure);
+      page.style.removeProperty("--mesco-push-space");
+    };
+  }, [card]);
 
   const showToast = (msg) => {
     setToastMsg(msg);
@@ -475,6 +498,7 @@ export default function PushNotificationWidget({ initialSettings = null }) {
       {/* Direct Notifications Prompt Card */}
       {cardOpen && (
         <div
+          ref={setCard}
           className="mesco-push-card"
           role="dialog"
           aria-modal="false"
@@ -639,6 +663,14 @@ export default function PushNotificationWidget({ initialSettings = null }) {
 
         :global(body:has(.mesco-cookie-banner)) .mesco-push-root {
           bottom: var(--mesco-cookie-space, 110px);
+        }
+
+        /* On a phone held sideways the card fills the screen, so only what leaves room for the page. */
+        :global(html:has(body .mesco-push-card)) {
+          scroll-padding-bottom: min(var(--mesco-push-space, 0px), max(0px, 100vh - 260px));
+        }
+        :global(html body:has(.mesco-push-card)) {
+          padding-bottom: var(--mesco-push-space, 0px);
         }
 
         .mesco-push-bell-btn {

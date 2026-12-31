@@ -17,7 +17,7 @@ const fs = require("fs");
 const path = require("path");
 const { createRequire } = require("module");
 const { EXTRA_PAGES, publicPages } = require("./pages.js");
-const { lookAtFocus, lookOf, withoutRing, blankPictures, faintText, mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips } = require("./in-page.js");
+const { lookAtFocus, lookOf, movesOn, withoutRing, blankPictures, faintText, mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips } = require("./in-page.js");
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -96,6 +96,7 @@ const RULES = {
   "stop nobody hears": "Tab stops on a link that is hidden from screen readers, usually a slider's copy of a slide.",
   "focus out of sight": "Tab reaches this while it's off the screen or lies under something else.",
   "no focus ring": "Nothing shows that the keyboard is on this.",
+  "slider doesn't wait": "It moves on by itself while the keyboard is on it.",
   "skipped by Tab": "Tab jumps past these until the page has been scrolled to them.",
   "invisible when focused": "Tab reaches this, but nothing shows on the screen, so a keyboard user is lost.",
   "same name on every button": "A screen reader lists several buttons with one name and no way to tell them apart.",
@@ -718,6 +719,7 @@ async function tryTabWalk(context, page, size) {
       for (const kind of stop.wrong) (found[kind] ||= []).push(stop.name);
     }
     for (const name of await tab.evaluate(withoutRing)) (found["no focus ring"] ||= []).push(name);
+    if (size === "desktop") for (const name of await tab.evaluate(movesOn)) (found["slider doesn't wait"] ||= []).push(name);
     for (const [kind, names] of Object.entries(found)) add(page, size, kind, `${names.length}: ${[...new Set(names)].slice(0, 6).join(", ")}`);
   } finally {
     await tab.close();

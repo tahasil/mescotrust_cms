@@ -2016,17 +2016,12 @@ export default function ChatbotWidget() {
             <SendButton
               type="button"
               aria-label="Send"
-              onClick={runSearch}
-              $disabled={
-                !settings.enableSearch ||
-                searching ||
-                !String(query || "").trim()
-              }
-              disabled={
-                !settings.enableSearch ||
-                searching ||
-                !String(query || "").trim()
-              }
+              onClick={(event) => {
+                if (String(query || "").trim()) runSearch();
+                else event.currentTarget.parentElement.querySelector("input")?.focus();
+              }}
+              $disabled={!settings.enableSearch || searching}
+              disabled={!settings.enableSearch || searching}
               $accentColor={accentColor}
               $textColor={sendButtonTextColor}
             >

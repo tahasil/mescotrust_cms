@@ -7,7 +7,7 @@ const path = require("path");
 const { execFile } = require("child_process");
 const { test, before, after } = require("node:test");
 const { JSDOM } = require("jsdom");
-const { lookAtFocus, lookOf, withoutRing, blankPictures, faintText, onlyInTheBrowser, sameIcons, searchNoise, textSlips } = require("./in-page.js");
+const { lookAtFocus, lookOf, movesOn, withoutRing, blankPictures, faintText, onlyInTheBrowser, sameIcons, searchNoise, textSlips } = require("./in-page.js");
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "round-test-"));
 let server, site;
@@ -245,6 +245,30 @@ test("14. tabbing through a page finds stops nobody hears, stops under something
     assert.ok((await lookAtFocus()).seenBefore, "back at the start");
     assert.deepStrictEqual(await withoutRing(), ["No ring"]);
   } finally {
+    Object.assign(global, old);
+  }
+});
+
+test("15. a slider that moves on under the keyboard is found, one that waits isn't", async () => {
+  const slider = (name) => `<div aria-roledescription="carousel" aria-label="${name}"><div class="slide"><a href="/a">One</a></div><div class="slide" aria-hidden="true"><a href="/b">Two</a></div></div>`;
+  const { window } = new JSDOM(`<body>${slider("Moves")}${slider("Waits")}</body>`, { pretendToBeVisual: true });
+  const { document } = window;
+  for (const e of document.querySelectorAll("*")) {
+    e.scrollIntoView = () => {};
+    e.getClientRects = () => [1];
+  }
+  const old = { document: global.document };
+  Object.assign(global, { document });
+  const [moves, waits] = document.querySelectorAll("[aria-label]");
+  const next = (s) => s.querySelectorAll(".slide").forEach((e) => (e.getAttribute("aria-hidden") ? e.removeAttribute("aria-hidden") : e.setAttribute("aria-hidden", "true")));
+  const timer = setInterval(() => {
+    next(moves);
+    if (!waits.contains(document.activeElement)) next(waits);
+  }, 70);
+  try {
+    assert.deepStrictEqual(await movesOn(400), ["Moves"]);
+  } finally {
+    clearInterval(timer);
     Object.assign(global, old);
   }
 });

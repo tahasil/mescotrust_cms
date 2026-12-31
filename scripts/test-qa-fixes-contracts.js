@@ -661,7 +661,22 @@ test("36. keyboard: no loading screen on a jump within the page, sliders wait, c
   pop();
   assert.strictEqual(started, 1, "Back to another page still shows it");
 
-  for (const file of ["components/site/EventsSlider/EventsSlider.js", "components/site/HomeHero/HomeHero.js"]) assert.match(read(file), /\n\s+pauseOnFocus\n/, file);
+  // The Carousel's own pauseOnFocus never hears about a link in a slide (31 Dec: it moved on after 4 seconds).
+  for (const file of ["components/site/EventsSlider/EventsSlider.js", "components/site/HomeHero/HomeHero.js"]) {
+    const source = read(file);
+    assert.match(source, /\{\.\.\.waitForKeyboard\(carouselRef\)\}/, file);
+    assert.match(source, /<Carousel\s+ref=\{carouselRef\}/, file);
+  }
+  const helper = read("components/common/useSlideTabOrder.js");
+  const calls = [];
+  const inner = { onSlideFocus: () => calls.push("wait"), onSlideBlur: () => calls.push("go on") };
+  const keyboard = new Function(`${helper.slice(helper.indexOf("export const waitForKeyboard"), helper.indexOf("});") + 3).replace("export const waitForKeyboard =", "return")}`)()({ current: { innerSlider: inner } });
+  const frame = { contains: (e) => e === "next link" };
+  keyboard.onFocus({ target: { matches: () => false } });
+  keyboard.onFocus({ target: { matches: (s) => s === ":focus-visible" } });
+  keyboard.onBlur({ currentTarget: frame, relatedTarget: "next link" });
+  keyboard.onBlur({ currentTarget: frame, relatedTarget: null });
+  assert.deepStrictEqual(calls, ["wait", "go on"], "not for a mouse, and not between two links in it");
   assert.match(read("components/site/Testimonials/Testimonials.js"), /if \(!autoplay \|\| tipIndex !== null/, "an open quote stays open");
   assert.match(read("components/site/HomeSlider/HomeSlider.js"), /querySelector\(":focus-visible"\)\) goTo/);
   // The bars are thin lines with an invisible edge: "background" would paint the edge as well.
@@ -747,4 +762,14 @@ test("40. nothing on the site takes the ring away from a button the keyboard is 
   for (const file of ["components/site/StoriesSlider/StoriesSlider.js", "components/cms/blocks/Slider.js"]) {
     assert.match(read(file), /onFocus=\{\(event\) => event\.target\.matches\(":focus-visible"\) && setPaused\(true\)\}\s*onBlur=\{\(\) => setPaused\(false\)\}/, file);
   }
+});
+
+test("41. the notifications card leaves room for what Tab reaches", () => {
+  const widget = read("components/site/PushNotification/PushNotificationWidget.js");
+  assert.match(widget, /setProperty\("--mesco-push-space", `\$\{Math\.round\(window\.innerHeight - card\.getBoundingClientRect\(\)\.top/);
+  assert.match(widget, /html:has\(body \.mesco-push-card\)\) \{\s*scroll-padding-bottom: min\(var\(--mesco-push-space/);
+  assert.match(widget, /body:has\(\.mesco-push-card\)\) \{\s*padding-bottom: var\(--mesco-push-space/);
+  assert.match(widget, /window\.innerHeight >= 500 &&/, "not by itself on a phone held sideways");
+  assert.match(widget, /ref=\{setCard\}\s*className="mesco-push-card"/);
+  assert.match(widget, /\}, \[card\]\);/);
 });

@@ -1,6 +1,16 @@
 import { useEffect } from "react";
 
 /**
+ * Makes an Ant Design Carousel wait while the keyboard is on it: spread this on the element around the
+ * slider and its buttons, with the Carousel's ref. The Carousel's own `pauseOnFocus` only notices focus
+ * on the slide itself, never on a link in it.
+ */
+export const waitForKeyboard = (carouselRef) => ({
+  onFocus: (event) => event.target.matches(":focus-visible") && carouselRef.current?.innerSlider?.onSlideFocus(),
+  onBlur: (event) => !event.currentTarget.contains(event.relatedTarget) && carouselRef.current?.innerSlider?.onSlideBlur(),
+});
+
+/**
  * Sliders made with Ant Design's Carousel keep copies of their slides beside the visible one. Screen
  * readers don't get those, but Tab stopped at every link in them, out of sight. Each time Tab is
  * pressed, links in hidden slides leave the Tab order and those in the visible slide come back.

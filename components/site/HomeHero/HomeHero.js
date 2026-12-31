@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { waitForKeyboard } from "@/components/common/useSlideTabOrder";
 import styled from "styled-components";
 import { Carousel } from "antd";
 import { RightCircleFilled, PlayCircleFilled } from "@ant-design/icons";
@@ -278,6 +279,7 @@ export default function HomeHero(props) {
   const [theme, setTheme] = useState(null);
   const [themeResolved, setThemeResolved] = useState(false);
   const [slideAspectRatios, setSlideAspectRatios] = useState({});
+  const carouselRef = useRef(null);
   const fromPage =
     (Array.isArray(props?.homeHeroSlides) && props.homeHeroSlides.length > 0) ||
     (Array.isArray(props?.slides) && props.slides.length > 0);
@@ -437,12 +439,12 @@ export default function HomeHero(props) {
       />
     ) : (
       <Carousel
+        ref={carouselRef}
         arrows={showArrows}
         autoplay={autoplay}
         autoplaySpeed={autoplaySpeed}
         speed={speed}
         dots={showDots}
-        pauseOnFocus
         effect="fade"
       >
         {normalizedSlides.map((slide, i) => {
@@ -467,7 +469,7 @@ export default function HomeHero(props) {
     );
 
   const inner = (
-    <HomeFluidContainer data-component="HomeHero">
+    <HomeFluidContainer data-component="HomeHero" {...waitForKeyboard(carouselRef)}>
       {slideContent}
     </HomeFluidContainer>
   );

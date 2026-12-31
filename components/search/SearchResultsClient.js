@@ -828,7 +828,7 @@ export default function SearchResultsClient({ initialData, initialQuery, initial
           font-weight: 700;
           letter-spacing: 0.08em;
           text-transform: uppercase;
-          color: rgba(5, 5, 5, 0.5);
+          color: rgba(5, 5, 5, 0.68);
           margin-bottom: 12px;
         }
         .search-suggestion-chips {
