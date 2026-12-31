@@ -456,7 +456,7 @@ export default function AdminDonationsPage() {
 
   return (
     <ThemeAdminCard
-      title="Donate Submissions"
+      title="Donations"
       extra={
         <Space wrap style={{ justifyContent: "flex-end" }}>
           <DatePicker.RangePicker

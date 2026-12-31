@@ -30,6 +30,7 @@ export default function FormBuilderListPage() {
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [createName, setCreateName] = useState("");
+  const [createRefused, setCreateRefused] = useState(false);
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
@@ -92,12 +93,16 @@ export default function FormBuilderListPage() {
   }, [search, fetchForms]);
 
   const onCreate = async () => {
+    if (!createName.trim()) {
+      setCreateRefused(true);
+      return;
+    }
     setCreating(true);
     try {
       const res = await fetch("/api/admin/forms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: createName.trim() || "Untitled Form" }),
+        body: JSON.stringify({ name: createName.trim() }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || "Failed to create form");
@@ -160,14 +165,16 @@ export default function FormBuilderListPage() {
         title: "Shortcode",
         dataIndex: "shortcode",
         key: "shortcode",
-        width: 200,
+        width: 190,
         responsive: ["md"],
         render: (shortcode) => {
           const shortCodeValue = String(shortcode || "").trim();
           const snippet = getShortcodeSnippet(shortCodeValue);
           return (
             <Space size={4} style={{ whiteSpace: "nowrap" }}>
-              <Typography.Text code>{shortCodeValue}</Typography.Text>
+              <Typography.Text code ellipsis={{ tooltip: shortCodeValue }} style={{ maxWidth: 150 }}>
+                {shortCodeValue}
+              </Typography.Text>
               <Tooltip title="Copy shortcode">
                 <Button
                   type="text"
@@ -333,6 +340,7 @@ export default function FormBuilderListPage() {
         onCancel={() => {
           if (creating) return;
           setCreateOpen(false);
+          setCreateRefused(false);
         }}
         onOk={onCreate}
         okText="Create"
@@ -340,14 +348,27 @@ export default function FormBuilderListPage() {
       >
         <Space direction="vertical" style={{ width: "100%" }} size={12}>
           <Typography.Text type="secondary">
-            Creates a blank draft form with immutable Form ID and shortcode.
+            You start with an empty draft. You can change the name later, the form's web address and shortcode stay the same.
           </Typography.Text>
           <Input
             placeholder="Form Name"
+            aria-label="Form name"
+            aria-invalid={createRefused || undefined}
+            aria-describedby={createRefused ? "create-form-error" : undefined}
+            status={createRefused ? "error" : undefined}
             value={createName}
             maxLength={120}
-            onChange={(e) => setCreateName(e.target.value)}
+            onPressEnter={onCreate}
+            onChange={(e) => {
+              setCreateName(e.target.value);
+              setCreateRefused(false);
+            }}
           />
+          {createRefused ? (
+            <Typography.Text id="create-form-error" type="danger" role="alert">
+              Enter a name for the form
+            </Typography.Text>
+          ) : null}
         </Space>
       </Modal>
     </ThemeAdminCard>

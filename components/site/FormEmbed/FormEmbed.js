@@ -22,7 +22,7 @@ import {
 } from "antd";
 import { ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { FORM_DEFAULTS } from "@/lib/forms/constants";
-import { isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
+import { isValidPhoneNumber, PHONE_ERROR, wordsRule } from "@/lib/formValidation";
 import { antdCheckOnLeave } from "@/components/common/useCheckOnLeave";
 import { getColor, getSmallButtonFill } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -307,6 +307,8 @@ function getRulesForQuestion(question) {
   } else if (required) {
     rules.push({ required: true, message: `${fieldLabel} is required` });
   }
+
+  if (type === "short_text" || type === "paragraph") rules.push(wordsRule);
 
   if (type === "email") {
     rules.push({

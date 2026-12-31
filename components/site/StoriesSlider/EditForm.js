@@ -10,6 +10,7 @@ import { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/StoriesSlider";
 const PREFIX = "storiesSlider";
@@ -294,7 +295,7 @@ function StoriesSliderEditForm({ source, initialData: initialDataProp, onSaveToP
             children: (
               <>
                 <Form.Item name="storiesSliderViewAllLabel" label="View all label"><Input /></Form.Item>
-                <Form.Item name="storiesSliderViewAllUrl" label="View all URL"><Input /></Form.Item>
+                <Form.Item name="storiesSliderViewAllUrl" rules={[linkRule]} label="View all URL"><Input /></Form.Item>
                 <Form.Item name="storiesSliderViewAllTarget" label="View all target"><Select options={[{ label: "Same Tab (_self)", value: "_self" }, { label: "New Tab (_blank)", value: "_blank" }]} /></Form.Item>
                 <Row gutter={16}><Col span={12}><Form.Item name="storiesSliderPreviousLabel" label="Previous aria label"><Input /></Form.Item></Col><Col span={12}><Form.Item name="storiesSliderNextLabel" label="Next aria label"><Input /></Form.Item></Col></Row>
                 <SwitchSettingsCard items={[{ name: "storiesSliderRevealEnabled", label: "Reveal on scroll", tooltip: "Animate the slider into view while scrolling." }]} />
@@ -402,7 +403,7 @@ function StoriesSliderEditForm({ source, initialData: initialDataProp, onSaveToP
                         </Col>
                         <Col span={12}><Form.Item {...restField} name={[name, "imageAlt"]} label="Image alt text"><Input /></Form.Item></Col>
                         <Col span={12}><Form.Item {...restField} name={[name, "panelStyle"]} label="Panel style"><Select options={[{ label: "Standard", value: "default" }, { label: "Dark", value: "ink" }, { label: "Tinted", value: "tint" }]} /></Form.Item></Col>
-                        <Col span={16}><Form.Item {...restField} name={[name, "link"]} label="Story URL"><Input /></Form.Item></Col>
+                        <Col span={16}><Form.Item {...restField} name={[name, "link"]} rules={[linkRule]} label="Story URL"><Input /></Form.Item></Col>
                         <Col span={8}><Form.Item {...restField} name={[name, "target"]} label="Target"><Select options={[{ label: "_self", value: "_self" }, { label: "_blank", value: "_blank" }]} /></Form.Item></Col>
                       </Row>
                     )}

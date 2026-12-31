@@ -317,6 +317,7 @@ export default function FormSubmissionsPage() {
 
         if (!submission.isRead) {
           await patchReadState(submission._id, true);
+          setDetailItem({ ...data, isRead: true });
           fetchList(page);
         }
       } catch (err) {
@@ -594,13 +595,11 @@ export default function FormSubmissionsPage() {
         ) : (
           <Space direction="vertical" size={16} style={{ width: "100%" }}>
             <Descriptions bordered size="small" column={2}>
-              <Descriptions.Item label="Schema Version">v{detailItem.schemaVersion}</Descriptions.Item>
               <Descriptions.Item label="Status">
                 {detailItem.isRead ? <Tag color="green">Read</Tag> : <Tag color="orange">Unread</Tag>}
               </Descriptions.Item>
               <Descriptions.Item label="Submitted At">{formatDateTime(detailItem.createdAt)}</Descriptions.Item>
-              <Descriptions.Item label="Source">{normalizeText(detailItem.source) || "-"}</Descriptions.Item>
-              <Descriptions.Item label="Page Path">{normalizeText(detailItem.pagePath) || "-"}</Descriptions.Item>
+              <Descriptions.Item label="Filled in on" span={2}>{normalizeText(detailItem.pagePath) || "-"}</Descriptions.Item>
             </Descriptions>
 
             <Descriptions

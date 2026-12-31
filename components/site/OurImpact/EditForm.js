@@ -31,6 +31,7 @@ import {
   getManageSectionInitialValues,
   getManageSectionPayload,
 } from "@/lib/manageSectionFields";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/OurImpact";
 const PREFIX = "ourImpact";
@@ -378,7 +379,7 @@ function OurImpactEditForm(
                 <Form.Item name="ourImpactLinkLabel" label="Report link label">
                   <Input />
                 </Form.Item>
-                <Form.Item name="ourImpactLinkUrl" label="Report link URL">
+                <Form.Item name="ourImpactLinkUrl" rules={[linkRule]} label="Report link URL">
                   <Input />
                 </Form.Item>
                 <Form.Item name="ourImpactLinkTarget" label="Report link target">

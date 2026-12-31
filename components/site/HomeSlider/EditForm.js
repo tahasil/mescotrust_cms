@@ -26,6 +26,7 @@ import {
   HOME_SLIDER_DEFAULT_SLIDES,
   HOME_SLIDER_TYPE_OPTIONS,
 } from "./defaults";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/HomeSlider";
 const PREFIX = "homeSlider";
@@ -300,7 +301,7 @@ function HomeSliderEditForm(
                 <SwitchSettingsCard items={[{ name: "homeSliderBadgeEnabled", label: "Show badge", tooltip: "Display the rotating badge." }]} />
                 <Row gutter={16}>
                 <Col span={24}><Form.Item name="homeSliderBadgeText" label="Circular text"><Input /></Form.Item></Col>
-                <Col span={24}><Form.Item name="homeSliderBadgeUrl" label="Link"><Input /></Form.Item></Col>
+                <Col span={24}><Form.Item name="homeSliderBadgeUrl" rules={[linkRule]} label="Link"><Input /></Form.Item></Col>
                 <Col span={12}><Form.Item name="homeSliderBadgeTarget" label="Target"><Select options={TARGET_OPTIONS} /></Form.Item></Col>
                 <Col span={12}><Form.Item name="homeSliderBadgeAriaLabel" label="Accessible label"><Input /></Form.Item></Col>
                 </Row>
@@ -415,7 +416,7 @@ function HomeSliderEditForm(
                         <Card size="small" title="Hero Content">
                           <Row gutter={16}>
                             <Col span={24}><Form.Item {...restField} name={[name, "smallTitle"]} label="Small title / notice"><Input /></Form.Item></Col>
-                            <Col span={16}><Form.Item {...restField} name={[name, "smallTitleUrl"]} label="Small title link"><Input /></Form.Item></Col>
+                            <Col span={16}><Form.Item {...restField} name={[name, "smallTitleUrl"]} rules={[linkRule]} label="Small title link"><Input /></Form.Item></Col>
                             <Col span={8}><Form.Item {...restField} name={[name, "smallTitleTarget"]} label="Target"><Select options={TARGET_OPTIONS} /></Form.Item></Col>
                             <Col span={24}><Form.Item {...restField} name={[name, "headingLine1"]} label="Main heading — line 1"><Input /></Form.Item></Col>
                             <Col span={12}><Form.Item {...restField} name={[name, "headingLine2"]} label="Main heading — line 2"><Input /></Form.Item></Col>
@@ -427,7 +428,7 @@ function HomeSliderEditForm(
                         <Card size="small" title="Primary Button">
                           <Row gutter={16}>
                             <Col span={24}><Form.Item {...restField} name={[name, "primaryButtonLabel"]} label="Label"><Input /></Form.Item></Col>
-                            <Col span={16}><Form.Item {...restField} name={[name, "primaryButtonUrl"]} label="Link"><Input /></Form.Item></Col>
+                            <Col span={16}><Form.Item {...restField} name={[name, "primaryButtonUrl"]} rules={[linkRule]} label="Link"><Input /></Form.Item></Col>
                             <Col span={8}><Form.Item {...restField} name={[name, "primaryButtonTarget"]} label="Target"><Select options={TARGET_OPTIONS} /></Form.Item></Col>
                           </Row>
                         </Card>
@@ -435,7 +436,7 @@ function HomeSliderEditForm(
                         <Card size="small" title="Secondary Button">
                           <Row gutter={16}>
                             <Col span={24}><Form.Item {...restField} name={[name, "secondaryButtonLabel"]} label="Label"><Input /></Form.Item></Col>
-                            <Col span={16}><Form.Item {...restField} name={[name, "secondaryButtonUrl"]} label="Link"><Input /></Form.Item></Col>
+                            <Col span={16}><Form.Item {...restField} name={[name, "secondaryButtonUrl"]} rules={[linkRule]} label="Link"><Input /></Form.Item></Col>
                             <Col span={8}><Form.Item {...restField} name={[name, "secondaryButtonTarget"]} label="Target"><Select options={TARGET_OPTIONS} /></Form.Item></Col>
                           </Row>
                         </Card>
@@ -444,7 +445,7 @@ function HomeSliderEditForm(
                           <Row gutter={16}>
                             <Col span={24}><Form.Item {...restField} name={[name, "captionTitle"]} label="Title"><Input /></Form.Item></Col>
                             <Col span={24}><Form.Item {...restField} name={[name, "captionButtonLabel"]} label="Link label"><Input /></Form.Item></Col>
-                            <Col span={16}><Form.Item {...restField} name={[name, "captionButtonUrl"]} label="Link"><Input /></Form.Item></Col>
+                            <Col span={16}><Form.Item {...restField} name={[name, "captionButtonUrl"]} rules={[linkRule]} label="Link"><Input /></Form.Item></Col>
                             <Col span={8}><Form.Item {...restField} name={[name, "captionButtonTarget"]} label="Target"><Select options={TARGET_OPTIONS} /></Form.Item></Col>
                           </Row>
                         </Card>

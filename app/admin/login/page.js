@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Alert, Button, Form, Input, message } from "antd";
+import { Alert, Button, Form, Input } from "antd";
 import { UserOutlined, LockOutlined } from "@ant-design/icons";
 import styles from "./page.module.css";
 
@@ -21,6 +21,7 @@ const DEFAULT_LOGIN_IMAGE = "/uploads/1773056632193_slider-1.webp";
 
 export default function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
+  const [refused, setRefused] = useState(false);
   const [theme, setTheme] = useState(DEFAULT_THEME);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -51,6 +52,7 @@ export default function AdminLoginPage() {
 
   const onFinish = async (values) => {
     setLoading(true);
+    setRefused(false);
     try {
       const res = await signIn("credentials", {
         email: values.email,
@@ -58,7 +60,7 @@ export default function AdminLoginPage() {
         redirect: false,
       });
       if (res?.error) {
-        message.error("Invalid email or password");
+        setRefused(true);
         return;
       }
       router.push(callbackUrl);
@@ -120,6 +122,17 @@ export default function AdminLoginPage() {
                 showIcon
                 message="Your account is inactive"
                 description="Contact an administrator if you need access restored."
+                className={styles.alert}
+              />
+            ) : null}
+
+            {refused ? (
+              <Alert
+                type="error"
+                showIcon
+                role="alert"
+                message="Wrong email or password"
+                description="Check both and try again. If you've forgotten your password, ask an administrator to set a new one."
                 className={styles.alert}
               />
             ) : null}

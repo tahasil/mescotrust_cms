@@ -11,6 +11,7 @@ import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import AlbumImagesUploader from "@/components/admin/media/AlbumImagesUploader";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/PhotoGallery";
 const PREFIX = "photoGallery";
@@ -520,7 +521,7 @@ function PhotoGalleryEditForm({ source, initialData: initialDataProp, onSaveToPa
                                 <Col span={24}>
                                   <Form.Item
                                     {...restField}
-                                    name={[name, "linkUrl"]}
+                                    name={[name, "linkUrl"]} rules={[linkRule]}
                                     label="URL / Route"
                                   >
                                     <Input placeholder="/about or https://example.com" size="large" />

@@ -758,7 +758,9 @@ export default function AdminLayoutClient({
 
   // Every screen had the site's name in the browser tab. Next.js puts it back when it changes screens, hence the observer.
   useEffect(() => {
-    const title = adminScreenTitle(pathname);
+    // A slider is edited on a Components screen, opened from Sliders.
+    const fromSliders = new URLSearchParams(window.location.search).get("from") === "sliders";
+    const title = adminScreenTitle(fromSliders ? "/admin/sliders" : pathname);
     const apply = () => {
       if (document.title !== title) document.title = title;
     };
@@ -1137,17 +1139,15 @@ export default function AdminLayoutClient({
         });
         (formSubmissions.items || []).forEach((submission) => {
           const payload = submission?.payloadByFieldNameSnapshot || {};
-          const identity =
-            payload?.name ||
-            payload?.full_name ||
-            payload?.email ||
-            payload?.phone ||
-            "New response";
+          // Whoever the answer is from: the first question about a name, else an email or phone.
+          const answerTo = (words) =>
+            Object.entries(payload).find(([key, value]) => words.test(key) && typeof value === "string" && value.trim())?.[1];
+          const identity = answerTo(/name/i) || answerTo(/mail/i) || answerTo(/phone|mobile/i);
           notifs.push({
             id: submission._id,
             type: "form-submission",
             icon: <FileTextOutlined style={{ color: "#13c2c2" }} />,
-            title: `New form submission (${submission.formId}): ${identity}`,
+            title: `New answer to "${submission.formName || submission.formId}"${identity ? `: ${identity}` : ""}`,
             time: submission.createdAt,
             link: `/admin/form-builder/${encodeURIComponent(submission.formId)}/submissions`,
           });
@@ -1227,14 +1227,11 @@ export default function AdminLayoutClient({
         }}
       >
         <Typography.Text strong>
-          {notifications.length} New Notifications
+          {`${notifications.length} new notification${notifications.length === 1 ? "" : "s"}`}
         </Typography.Text>
-        <Typography.Link
-          onClick={handleClearNotifications}
-          style={{ fontSize: 13 }}
-        >
+        <Button type="link" size="small" onClick={handleClearNotifications} style={{ fontSize: 13 }}>
           Clear all
-        </Typography.Link>
+        </Button>
       </div>
       <Divider style={{ margin: 0 }} />
       <List
@@ -1246,6 +1243,13 @@ export default function AdminLayoutClient({
               padding: "10px 16px",
               cursor: "pointer",
               transition: "background 0.2s",
+            }}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              event.currentTarget.click();
             }}
             onClick={() => {
               setNotifOpen(false);
@@ -1293,15 +1297,17 @@ export default function AdminLayoutClient({
         <>
           <Divider style={{ margin: 0 }} />
           <div style={{ textAlign: "center", padding: "10px 16px" }}>
-            <Typography.Link
+            <Button
+              type="link"
+              size="small"
               onClick={() => {
                 setNotifOpen(false);
-                router.push("/admin/form-builder");
+                router.push("/admin");
               }}
               style={{ fontSize: 13 }}
             >
-              View all
-            </Typography.Link>
+              See everything on the dashboard
+            </Button>
           </div>
         </>
       )}
@@ -1625,6 +1631,15 @@ export default function AdminLayoutClient({
         .ant-popover .ant-picker-focused {
           border-color: ${at.adminCtaBgColor} !important;
           box-shadow: 0 0 0 2px color-mix(in srgb, ${at.adminCtaBgColor} 18%, transparent) !important;
+        }
+
+        /* What was refused stays red: the colours above painted over it, hover and focus included. */
+        :is(.admin-content, .ant-drawer, .ant-modal-root, .ant-popover) .ant-typography-danger:not(#_) {
+          color: #C0322A !important;
+        }
+        :is(.admin-content, .ant-drawer, .ant-modal-root, .ant-popover)
+          :is(.ant-input-status-error, .ant-input-affix-wrapper-status-error, .ant-input-number-status-error, .ant-picker-status-error, .ant-select-status-error .ant-select-selector):not(#_) {
+          border-color: #C0322A !important;
         }
 
         .admin-content .ant-btn:not(.ant-btn-primary):not(.ant-btn-link):not(.ant-btn-text),

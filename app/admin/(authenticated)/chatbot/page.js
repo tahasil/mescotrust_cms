@@ -38,6 +38,7 @@ import { isAdmin as hasAdminRole } from "@/lib/rbac/clientPermissions";
 import { LIST_HEADER_STYLE } from "@/lib/titleAndColorsConfig";
 import useHydrated from "@/components/admin/useHydrated";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
+import { linkRule } from "@/lib/admin/linkRule";
 
 function reorderArray(list, fromIndex, toIndex) {
   const next = [...list];
@@ -1159,7 +1160,7 @@ export default function AdminChatbotPage() {
                                       {...field}
                                       name={[field.name, "url"]}
                                       label="URL"
-                                      rules={[{ required: true, message: "URL is required" }]}
+                                      rules={[linkRule, { required: true, message: "URL is required" }]}
                                     >
                                       <Input />
                                     </Form.Item>

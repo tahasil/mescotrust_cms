@@ -28,6 +28,7 @@ import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/Testimonials";
 
@@ -450,7 +451,7 @@ function TestimonialsEditForm(
                 <Form.Item name="testimonialsViewAllLabel" label="View all label">
                   <Input />
                 </Form.Item>
-                <Form.Item name="testimonialsViewAllUrl" label="View all URL">
+                <Form.Item name="testimonialsViewAllUrl" rules={[linkRule]} label="View all URL">
                   <Input />
                 </Form.Item>
                 <Form.Item name="testimonialsViewAllTarget" label="Target">

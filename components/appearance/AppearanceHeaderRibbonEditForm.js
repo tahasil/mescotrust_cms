@@ -16,6 +16,7 @@ import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import SortableFormList from "@/components/admin/SortableFormList";
 import { LINK_TARGET_OPTIONS, normalizeTarget } from "./editorUtils";
+import { linkRule } from "@/lib/admin/linkRule";
 
 function text(value) {
   return value == null ? "" : String(value).trim();
@@ -413,7 +414,7 @@ export default forwardRef(function AppearanceHeaderRibbonEditForm(
                           {...restField}
                           name={[fieldName, "actionUrl"]}
                           label="URL"
-                          rules={[{ required: true, message: "URL is required" }]}
+                          rules={[linkRule, { required: true, message: "URL is required" }]}
                         >
                           <Input placeholder="/get-involved/notices" />
                         </Form.Item>

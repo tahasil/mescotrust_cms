@@ -445,7 +445,7 @@ test("breakdown: schemes grouped by type with totals, for admin, exports, receip
   ]);
   const old = { donationCategory: "Zakat", schemes: [{ schemeName: "Educational Aid", amount: 2000, subtotal: 2000 }] };
   assert.strictEqual(lineCategory(old.schemes[0], old), "Zakat");
-  assert.strictEqual(categoryTotalsText(old), "");
+  assert.strictEqual(categoryTotalsText(old), "Zakat Rs. 2,000", "exports show it for every donation");
   assert.strictEqual(receiptItems(old)[0].label, "Educational Aid");
   assert.strictEqual(donationCategoryLabel({ zakat: "Yes" }), "Zakat");
   assert.strictEqual(joinCategories(["Non-Zakat", "Zakat", "Zakat"]), "Zakat + Non-Zakat");

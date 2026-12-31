@@ -21,6 +21,7 @@ import {
   menuItemsToNavItems,
   normalizeTarget,
 } from "./editorUtils";
+import { linkRule } from "@/lib/admin/linkRule";
 
 function AppearanceHeaderEditForm(
   { dataEndpoint, themeColorOptions = [], onSuccess, onValuesChange },
@@ -562,7 +563,7 @@ function AppearanceHeaderEditForm(
             children: (
               <>
                 <Form.Item name="headerVolunteerLabel" label="Volunteer label"><Input /></Form.Item>
-                <Form.Item name="headerVolunteerHref" label="Volunteer URL"><Input /></Form.Item>
+                <Form.Item name="headerVolunteerHref" rules={[linkRule]} label="Volunteer URL"><Input /></Form.Item>
                 <Form.Item name="headerVolunteerHrefTarget" label="Volunteer target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item>
                 <Form.Item
                   name="headerVolunteerIconUrl"
@@ -593,7 +594,7 @@ function AppearanceHeaderEditForm(
             children: (
               <>
                 <Form.Item name="headerDonateLabel" label="Donate label"><Input /></Form.Item>
-                <Form.Item name="headerDonateHref" label="Donate URL"><Input /></Form.Item>
+                <Form.Item name="headerDonateHref" rules={[linkRule]} label="Donate URL"><Input /></Form.Item>
                 <Form.Item name="headerDonateHrefTarget" label="Donate target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item>
                 <Form.Item
                   name="headerDonateIconUrl"

@@ -8,6 +8,7 @@ import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/OverviewOfOurWork";
 const PREFIX = "overviewOfOurWork";
@@ -527,7 +528,7 @@ function OverviewOfOurWorkEditForm(
                             </Form.Item>
                           </Col>
                           <Col span={24}>
-                            <Form.Item {...restField} name={[name, "link"]} label="Link URL">
+                            <Form.Item {...restField} name={[name, "link"]} rules={[linkRule]} label="Link URL">
                               <Input placeholder="/page or https://..." />
                             </Form.Item>
                           </Col>

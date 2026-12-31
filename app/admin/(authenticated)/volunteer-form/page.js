@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, useEffect } from "react";
-import { Table, Button, Input, Space, Tag, Modal, Descriptions, message, Tooltip } from "antd";
+import { useSearchParams } from "next/navigation";
+import { Table, Button, Input, Select, Space, Tag, Modal, Descriptions, message, Tooltip } from "antd";
 import { CheckOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
 import { fetchAllPages } from "@/lib/admin/fetchAllPages";
@@ -22,20 +23,27 @@ const VOLUNTEER_EXPORT_COLUMNS = [
 ];
 
 export default function AdminVolunteerFormPage() {
+  const searchParams = useSearchParams();
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewItem, setViewItem] = useState(null);
   const [search, setSearch] = useState("");
+  // "read", "unread" or "" for all. The dashboard's "unread" link opens the list with ?status=unread.
+  const [readFilter, setReadFilter] = useState(() => {
+    const asked = searchParams.get("status");
+    return asked === "read" || asked === "unread" ? asked : "";
+  });
 
   const shown = useMemo(() => {
     const wanted = search.trim().toLowerCase();
-    if (!wanted) return list;
-    return list.filter(({ payload = {} }) =>
+    const inFilter = readFilter ? list.filter((item) => Boolean(item.isRead) === (readFilter === "read")) : list;
+    if (!wanted) return inFilter;
+    return inFilter.filter(({ payload = {} }) =>
       [payload.name, payload.email, payload.phone, payload.subject, payload.message].some((value) =>
         String(value || "").toLowerCase().includes(wanted),
       ),
     );
-  }, [list, search]);
+  }, [list, search, readFilter]);
 
   const fetchList = () => {
     setLoading(true);
@@ -74,9 +82,20 @@ export default function AdminVolunteerFormPage() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
+          <Select
+            aria-label="Read or unread"
+            style={{ width: 120 }}
+            value={readFilter}
+            onChange={setReadFilter}
+            options={[
+              { value: "", label: "All" },
+              { value: "unread", label: "Unread" },
+              { value: "read", label: "Read" },
+            ]}
+          />
           <AdminExportDropdown
             exportUrl="/api/admin/contacts/export?submissionType=volunteer"
-            filters={{ search }}
+            filters={{ search, ...(readFilter ? { isRead: readFilter === "read" } : {}) }}
             availableColumns={VOLUNTEER_EXPORT_COLUMNS}
             defaultFilename="volunteer-submissions"
           />

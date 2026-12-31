@@ -27,6 +27,11 @@ const CONTACT_EXPORT_COLUMNS = [
     accessor: (item) => (item.isRead ? "Read" : "Unread"),
   },
   {
+    key: "type",
+    label: "Type",
+    accessor: (item) => (String(item.source || "").trim().toLowerCase() === "footer-feedback" ? "Feedback" : "Message"),
+  },
+  {
     key: "name",
     label: "Name",
     accessor: (item) => item.payload?.name || "",
@@ -75,10 +80,12 @@ export async function POST(req) {
     const mode = normalizeText(body?.type, "csv_filtered").toLowerCase();
     const format = mode === "xlsx_all" || mode === "custom" ? "xlsx" : normalizeText(body?.format, "csv").toLowerCase();
 
+    // Volunteers share this route, and have no messages to tell from feedback.
+    const columns = CONTACT_EXPORT_COLUMNS.filter((column) => column.key !== "type" || submissionType === "contact");
     const selectedColumns =
       mode === "custom"
-        ? parseRequestedColumns(body?.columns, CONTACT_EXPORT_COLUMNS)
-        : CONTACT_EXPORT_COLUMNS;
+        ? parseRequestedColumns(body?.columns, columns)
+        : columns;
 
     const baseTypeQuery = submissionTypeFilter(submissionType);
     const filter = { ...baseTypeQuery, isDeleted: { $ne: true } };

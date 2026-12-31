@@ -152,7 +152,7 @@ export function SectionBlock({
             variant="borderless"
             className={styles.sectionTitle}
             value={section.title}
-            placeholder="Section title"
+            placeholder="Section title (optional)"
             aria-label={`Section ${index + 1} title`}
             onChange={(event) => onChange({ title: event.target.value })}
           />
@@ -428,7 +428,7 @@ export function QuestionCard({
                     onChange={(event) => onChange({ fieldName: event.target.value })}
                   />
                   <span className={styles.fieldHint}>
-                    Shown beside each answer in Submissions. Lowercase letters, numbers and underscores.
+                    The name the answers are stored under. Lowercase letters, numbers and underscores. Usually left as it is.
                   </span>
                 </label>
               ) : null}

@@ -857,7 +857,7 @@ test("45. saved robots.txt and sitemap follow the site to a new address, and eac
   assert.strictEqual(adminScreenTitle("/admin/pages/6a1b"), "Pages | MESCO admin");
   assert.strictEqual(adminScreenTitle("/admin/forbidden"), "Access denied | MESCO admin");
   assert.strictEqual(adminScreenTitle("/admin/something-else"), "MESCO admin");
-  assert.match(read("components/admin/AdminLayoutClient.js"), /const title = adminScreenTitle\(pathname\);/);
+  assert.match(read("components/admin/AdminLayoutClient.js"), /const title = adminScreenTitle\(fromSliders \? "\/admin\/sliders" : pathname\);/);
 });
 
 test("46. an address or shortcode can be typed with its hyphens, and Publish names sections with sample text", () => {
@@ -922,4 +922,62 @@ test("47. the box over an editor loses each mistake as it's put right, and says 
   assert.match(rsvp, /Capacity must be 1 or more/);
   assert.match(read("app/admin/(authenticated)/events/new/page.js"), /name="featuredImageMobile"/);
   assert.doesNotMatch(read("app/admin/(authenticated)/users/page.js"), /roleOptions\.find\(\(role\) => role\.value === "editor"\)/);
+});
+
+test("48. a link field in the admin refuses what isn't a link", async () => {
+  const { isLink } = await loadEsm("lib/admin/linkRule.js");
+  for (const good of ["", "/get-involved/notices", "https://example.org/a?b=1", "#top", "mailto:a@example.org", "tel:+912224441442", "javascript:void(0)"]) assert.ok(isLink(good), good);
+  for (const bad of ["!!!!", "get-involved/notices", "www.example.org", "https://", "https://nothing", "two words"]) assert.ok(!isLink(bad), bad);
+
+  // Every such field has this rule or one of its own. The map's address is an embed code, checked by its own code.
+  const without = [];
+  const files = ["app/admin", "components"].flatMap((folder) =>
+    fs.readdirSync(path.join(__dirname, "..", folder), { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => `${folder}/${f}`));
+  let seen = 0;
+  for (const file of files) {
+    for (const [tag] of read(file).matchAll(/<Form\.Item\b(?:=>|[^>])*>/g)) {
+      const name = /name=(?:"([^"]+)"|\{[^}]*"([A-Za-z]+)"\]\})/.exec(tag);
+      const field = name && (name[1] || name[2]);
+      if (!field || !/(Url|Link|Href|^url|^link|^href)$/.test(field) || /image|photo|video|pdf|map|youtube|poster|linkedin|icon|logo\w*Url$/i.test(field)) continue;
+      seen += 1;
+      if (!/linkRule|pattern|validator|LINK|type: "url"|rules=\{(?!\[)/.test(tag)) without.push(`${file}: ${field}`);
+    }
+  }
+  assert.ok(seen > 30, `only ${seen} link fields found`);
+  assert.deepStrictEqual(without, []);
+  assert.match(read("app/admin/(authenticated)/menus/page.js"), /const badLink = flatItems\.find/);
+});
+
+test("49. Form Builder: boxes can be emptied, a form needs a name, answers need words, and an opened answer is read", async () => {
+  const editor = read("app/admin/(authenticated)/form-builder/[formId]/edit/page.js");
+  const normalize = editor.slice(editor.indexOf("function normalizeSchema("), editor.indexOf("function ensureUniqueFieldName("));
+  assert.doesNotMatch(normalize, /\?\.(label|title) \|\| `(Question|Option|Section) /, "an emptied box filled itself again: \"Question 1Your full name\"");
+  assert.doesNotMatch(editor, /"Section 1"/, "visitors saw it as a heading");
+  assert.doesNotMatch(editor, /\|\| "Untitled Form";\s*if|formName \|\| ""\)\.trim\(\) \|\|/, "Save doesn't make up a name");
+  assert.match(editor, /Enter a form title before saving/);
+  assert.match(read("app/admin/(authenticated)/form-builder/page.js"), /if \(!createName\.trim\(\)\) \{\s*setCreateRefused\(true\)/);
+  assert.match(read("app/admin/(authenticated)/form-builder/[formId]/submissions/page.js"), /setDetailItem\(\{ \.\.\.data, isRead: true \}\)/);
+  assert.match(read("components/site/FormEmbed/FormEmbed.js"), /type === "paragraph"\) rules\.push\(wordsRule\)/);
+  assert.match(read("lib/forms/runtimeValidation.js"), /!hasWords\(value\)/);
+});
+
+test("50. an emptied text editor counts as empty, and \"unread\" on the dashboard opens the unread ones", () => {
+  const source = read("components/admin/RichTextEditor.js");
+  const pattern = new Function(`return ${/typeof sanitized === "string" && (\/.*?\/i?)\.test\(sanitized\)/.exec(source)[1]}`)();
+  for (const empty of ["", "<p><br></p>", "<p> </p>", "<p></p>"]) assert.ok(pattern.test(empty), empty);
+  for (const kept of ["<p>a</p>", "<p><br></p><p><br></p>", '<p class="ql-align-center"><br></p>', '<p><img src="/a.jpg"></p>']) assert.ok(!pattern.test(kept), kept);
+
+  const dashboard = read("lib/admin/dashboardData.js");
+  for (const [, href, load] of dashboard.matchAll(/href: "([^"]+)",\s*load: \(\) => count\((.*)\),/g)) {
+    if (!/isRead: false|UNREAD_CONTACTS/.test(load) || href === "/admin/form-builder") continue;
+    assert.match(href, /\?status=unread$/, href);
+    const page = read(`app/admin/(authenticated)${href.replace("/admin", "").split("?")[0]}/page.js`);
+    assert.match(page, /\.get\("status"\)/, `${href} reads it`);
+    assert.match(page, /value: "unread"/, `${href} offers it`);
+  }
+  // The admin's own colours painted over the red of a refused box and of error text.
+  const shell = read("components/admin/AdminLayoutClient.js");
+  assert.match(shell, /\.ant-typography-danger:not\(#_\) \{\s*color: #C0322A !important/);
+  assert.match(shell, /\.ant-input-status-error[^{]*\.ant-select-status-error \.ant-select-selector\):not\(#_\) \{\s*border-color: #C0322A !important/);
+  assert.match(read("components/site/CookieConsent/CookieConsent.js"), /\.ant-notification-bottomRight[\s\S]{0,120}bottom: var\(--mesco-cookie-space/);
 });

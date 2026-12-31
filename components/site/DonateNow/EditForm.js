@@ -36,6 +36,7 @@ import {
   PAN_REQUIRED_MIN_AMOUNT,
 } from "@/lib/donateNowConfig";
 import { findTrustedScheme } from "@/lib/donations/trustedSchemePrices";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/DonateNow";
 const PREFIX = "donateNow";
@@ -842,7 +843,7 @@ function DonateNowEditForm(
                   </Col>
                   <Col xs={24} md={10}>
                     <Form.Item
-                      name={["donateNowHistoryLink", "href"]}
+                      name={["donateNowHistoryLink", "href"]} rules={[linkRule]}
                       label="History Page Path"
                       tooltip="Must be a path on this site, starting with /."
                     >

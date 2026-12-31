@@ -15,6 +15,7 @@ import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/HelpingEvents";
 const PREFIX = "helpingEvents";
@@ -259,7 +260,7 @@ function HelpingEventsEditForm(
                   </Form.Item>
                 </Col>
                 <Col span={24}>
-                  <Form.Item name="buttonLink" label="Button Link (URL)">
+                  <Form.Item name="buttonLink" rules={[linkRule]} label="Button Link (URL)">
                     <Input placeholder="e.g. /donate" size="large" />
                   </Form.Item>
                 </Col>

@@ -15,6 +15,7 @@ import SortableFormList from "@/components/admin/SortableFormList";
 import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/InnerPageHero";
 const PREFIX = "innerPageHero";
@@ -310,7 +311,7 @@ function InnerPageHeroEditForm(
                         <Col span={24}>
                           <Form.Item
                             {...restField}
-                            name={[name, "href"]}
+                            name={[name, "href"]} rules={[linkRule]}
                             label="Link URL (leave empty for current page)"
                           >
                             <Input placeholder="e.g. / or /about-us" size="large" />

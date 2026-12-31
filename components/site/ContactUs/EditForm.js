@@ -8,6 +8,7 @@ import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
 import { LINK_TARGET_OPTIONS } from "@/components/appearance/editorUtils";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/ContactUs";
 const PREFIX = "contactUs";
@@ -580,7 +581,7 @@ function ContactUsEditForm({ source, initialData: initialDataProp, onSaveToPage,
                           <Col span={24}>
                             <Form.Item
                               {...restField}
-                              name={[name, "enquiryLink"]}
+                              name={[name, "enquiryLink"]} rules={[linkRule]}
                               label="Enquiry Button / Link"
                               tooltip="Link URL or mailto:. Leave empty to go to the contact form (on a page without the form, it writes to the department's email)."
                             >

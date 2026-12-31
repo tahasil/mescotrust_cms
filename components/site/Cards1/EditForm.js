@@ -23,6 +23,7 @@ import {
 } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
 import { LINK_TARGET_OPTIONS, normalizeTarget } from "@/components/appearance/editorUtils";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/Cards1";
 const PREFIX = "cards1";
@@ -596,7 +597,7 @@ function Cards1EditForm(
                             </Form.Item>
                           </Col>
                           <Col xs={24} sm={12}>
-                            <Form.Item {...restField} name={[name, "buttonLink"]} label="Button link">
+                            <Form.Item {...restField} name={[name, "buttonLink"]} rules={[linkRule]} label="Button link">
                               <Input placeholder="/page-or-url" />
                             </Form.Item>
                           </Col>
@@ -654,7 +655,7 @@ function Cards1EditForm(
                           <Col xs={24} sm={12}>
                             <Form.Item
                               {...restField}
-                              name={[name, "hoverButtonLink"]}
+                              name={[name, "hoverButtonLink"]} rules={[linkRule]}
                               label="Hover button link"
                             >
                               <Input placeholder="Optional hover button link" />

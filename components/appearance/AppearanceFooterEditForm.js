@@ -26,6 +26,7 @@ import {
   normalizeSocialItems,
   normalizeTarget,
 } from "./editorUtils";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const SOCIAL_OPTIONS = [
   "facebook",
@@ -213,7 +214,7 @@ function AppearanceFooterEditForm(
               <Form.Item {...rest} name={[fieldName, "label"]} label="Label" rules={[{ required: true }]}>
                 <Input />
               </Form.Item>
-              <Form.Item {...rest} name={[fieldName, "url"]} label="URL" rules={[{ required: true }]}>
+              <Form.Item {...rest} name={[fieldName, "url"]} label="URL" rules={[linkRule, { required: true }]}>
                 <Input />
               </Form.Item>
               <Form.Item {...rest} name={[fieldName, "target"]} label="Target">
@@ -245,7 +246,7 @@ function AppearanceFooterEditForm(
             children: (
               <>
                 <Form.Item name="footerLogoUrl" label="Logo"><MediaPickerInput /></Form.Item>
-                <Form.Item name="footerLogoHref" label="Logo link URL"><Input /></Form.Item>
+                <Form.Item name="footerLogoHref" label="Logo link URL" rules={[linkRule]}><Input /></Form.Item>
                 <Form.Item name="footerLogoTarget" label="Logo link target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item>
                 <Form.Item name="footerDescription" label="Organisation description"><Input.TextArea rows={4} /></Form.Item>
               </>
@@ -297,7 +298,7 @@ function AppearanceFooterEditForm(
                     renderItemContent={(fieldName, rest) => (
                       <>
                         <Form.Item {...rest} name={[fieldName, "platform"]} label="Platform" rules={[{ required: true }]}><Select options={SOCIAL_OPTIONS} /></Form.Item>
-                        <Form.Item {...rest} name={[fieldName, "url"]} label="URL" rules={[{ required: true }]}><Input /></Form.Item>
+                        <Form.Item {...rest} name={[fieldName, "url"]} label="URL" rules={[linkRule, { required: true }]}><Input /></Form.Item>
                         <Form.Item {...rest} name={[fieldName, "target"]} label="Target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item>
                       </>
                     )}
@@ -315,10 +316,10 @@ function AppearanceFooterEditForm(
                 <Form.Item name="footerCopyrightText" label="Copyright text"><Input /></Form.Item>
                 <Row gutter={16}>
                   <Col span={24}><Form.Item name="footerPrivacyLabel" label="Privacy label"><Input /></Form.Item></Col>
-                  <Col span={24}><Form.Item name="footerPrivacyUrl" label="Privacy URL"><Input /></Form.Item></Col>
+                  <Col span={24}><Form.Item name="footerPrivacyUrl" rules={[linkRule]} label="Privacy URL"><Input /></Form.Item></Col>
                   <Col span={24}><Form.Item name="footerPrivacyTarget" label="Privacy target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item></Col>
                   <Col span={24}><Form.Item name="footerRefundLabel" label="Refund label"><Input /></Form.Item></Col>
-                  <Col span={24}><Form.Item name="footerRefundUrl" label="Refund URL"><Input /></Form.Item></Col>
+                  <Col span={24}><Form.Item name="footerRefundUrl" rules={[linkRule]} label="Refund URL"><Input /></Form.Item></Col>
                   <Col span={24}><Form.Item name="footerRefundTarget" label="Refund target"><Select options={LINK_TARGET_OPTIONS} /></Form.Item></Col>
                   <Col span={24}>
                     <Form.Item

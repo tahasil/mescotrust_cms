@@ -87,9 +87,9 @@ const FORM_COLOR_FIELDS = [
   { key: "errorMessageColor", label: "Error message color" },
 ];
 const SUBMISSION_SWITCH_FIELDS = [
-  { key: "resetOnSuccess", label: "Reset on success" },
-  { key: "notifyOnSuccess", label: "Success notify" },
-  { key: "notifyOnError", label: "Error notify" },
+  { key: "resetOnSuccess", label: "Empty the form after it is sent" },
+  { key: "notifyOnSuccess", label: "Show the thank-you message" },
+  { key: "notifyOnError", label: "Show a message when sending fails" },
 ];
 const SUBMIT_BUTTON_ALIGNMENT_OPTIONS = [
   { value: "left", label: "Left" },
@@ -213,7 +213,7 @@ function normalizeSchema(input) {
     rawSections.length > 0
       ? rawSections.map((section, idx) => ({
           sectionId: String(section?.sectionId || createId()),
-          title: String(section?.title || `Section ${idx + 1}`),
+          title: String(section?.title ?? ""),
           showTitle: section?.showTitle == null ? true : Boolean(section.showTitle),
           description: String(section?.description || ""),
           order: idx,
@@ -221,7 +221,7 @@ function normalizeSchema(input) {
       : [
           {
             sectionId: createId(),
-            title: "Section 1",
+            title: "",
             showTitle: true,
             description: "",
             order: 0,
@@ -236,7 +236,8 @@ function normalizeSchema(input) {
     const sectionId = sectionIds.has(question?.sectionId)
       ? question.sectionId
       : defaultSectionId;
-    const label = String(question?.label || `Question ${idx + 1}`);
+    // ?? and not ||: an emptied box filled itself again while the new text was being typed.
+    const label = String(question?.label ?? `Question ${idx + 1}`);
     const normalizedFieldName =
       type === "divider"
         ? ""
@@ -244,7 +245,7 @@ function normalizeSchema(input) {
     const options = OPTION_TYPE_SET.has(type)
       ? (Array.isArray(question?.options) ? question.options : []).map((option, optIdx) => ({
           key: String(option?.key || normalizeFieldName(option?.label || `option_${optIdx + 1}`) || `option_${optIdx + 1}`),
-          label: String(option?.label || `Option ${optIdx + 1}`),
+          label: String(option?.label ?? `Option ${optIdx + 1}`),
           order: optIdx,
         }))
       : [];
@@ -370,6 +371,7 @@ export default function FormBuilderEditorPage() {
         shortcode: String(data?.shortcode || ""),
         schemaVersion: Number(data?.schemaVersion || 1),
         updatedAt: data?.updatedAt || "",
+        answers: Number(data?.submissionsCount || 0),
       });
       setFormName(nextName);
       setSubmitLabel(nextSubmitLabel);
@@ -453,7 +455,12 @@ export default function FormBuilderEditorPage() {
 
   const saveChanges = async () => {
     if (!formMeta?.formId) return;
-    const nextName = String(formName || "").trim() || "Untitled Form";
+    const nextName = String(formName || "").trim();
+    if (!nextName) {
+      message.error("Enter a form title before saving");
+      setEditDrawerOpen(true);
+      return;
+    }
     const nextSubmitLabel =
       String(submitLabel || "").trim() || FORM_SUBMIT_LABEL_DEFAULT;
     const nextSuccessMessage =
@@ -488,6 +495,9 @@ export default function FormBuilderEditorPage() {
       styleSettingsChanged;
 
     if (!metaChanged && !schemaChanged) {
+      // An emptied button label or thank-you text is back to its standard wording, so show that.
+      setSubmitLabel(nextSubmitLabel);
+      setSuccessMessage(nextSuccessMessage);
       message.info("No changes to save");
       return;
     }
@@ -620,7 +630,7 @@ export default function FormBuilderEditorPage() {
           ...sections,
           {
             sectionId: createId(),
-            title: `Section ${sections.length + 1}`,
+            title: "",
             showTitle: true,
             description: "",
             order: sections.length,
@@ -995,6 +1005,11 @@ export default function FormBuilderEditorPage() {
       )}
     >
       <div className={fbStyles.canvas}>
+        {formMeta?.answers > 0 ? (
+          <Typography.Paragraph type="secondary">
+            {`This form has ${formMeta.answers} answer${formMeta.answers === 1 ? "" : "s"}. If you change a question's text, the answers already sent are shown and exported under the new text. For a different question, add a new one.`}
+          </Typography.Paragraph>
+        ) : null}
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -1111,8 +1126,17 @@ export default function FormBuilderEditorPage() {
               value={formName}
               maxLength={120}
               placeholder="Form title"
+              aria-label="Form title"
+              aria-invalid={!formName.trim() || undefined}
+              aria-describedby={formName.trim() ? undefined : "form-title-error"}
+              status={formName.trim() ? undefined : "error"}
               onChange={(e) => setFormName(e.target.value)}
             />
+            {formName.trim() ? null : (
+              <Typography.Text id="form-title-error" type="danger" role="alert">
+                Enter a form title
+              </Typography.Text>
+            )}
           </Card>
 
           <Card size="small" title="Submission Settings">
@@ -1202,7 +1226,7 @@ export default function FormBuilderEditorPage() {
                 size="small"
                 bordered
                 split
-                dataSource={[{ key: "captchaEnabled", label: "Captcha Activation" }]}
+                dataSource={[{ key: "captchaEnabled", label: "Ask visitors to prove they are not a robot (captcha)" }]}
                 renderItem={(item) => (
                   <List.Item
                     actions={[

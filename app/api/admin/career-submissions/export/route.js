@@ -68,7 +68,12 @@ export const CAREER_EXPORT_COLUMNS = [
   {
     key: "status",
     label: "Status",
-    accessor: (item) => item.status || "new",
+    accessor: (item) => String(item.status || "new").replace(/^./, (letter) => letter.toUpperCase()),
+  },
+  {
+    key: "read",
+    label: "Read",
+    accessor: (item) => (item.isRead ? "Read" : "Unread"),
   },
   {
     key: "resumeName",

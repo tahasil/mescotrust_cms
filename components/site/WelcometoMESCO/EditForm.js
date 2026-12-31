@@ -20,6 +20,7 @@ import {
   getManageSectionInitialValues,
   getManageSectionPayload,
 } from "@/lib/manageSectionFields";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/WelcometoMESCO";
 const PREFIX = "welcometoMESCO";
@@ -418,7 +419,7 @@ function WelcometoMESCOEditForm(
                   <Input />
                 </Form.Item>
                 <Form.Item
-                  name="welcometoMESCOPrimaryButtonLink"
+                  name="welcometoMESCOPrimaryButtonLink" rules={[linkRule]}
                   label="MESCO at a Glance URL"
                 >
                   <Input />
@@ -436,7 +437,7 @@ function WelcometoMESCOEditForm(
                   <Input />
                 </Form.Item>
                 <Form.Item
-                  name="welcometoMESCOSecondaryLinkUrl"
+                  name="welcometoMESCOSecondaryLinkUrl" rules={[linkRule]}
                   label="Zakat Appeal URL"
                 >
                   <Input />

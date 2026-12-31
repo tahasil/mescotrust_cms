@@ -663,7 +663,7 @@ export default function AdminFaqsPage() {
               label="Question"
               rules={[{ required: true, message: "Please enter the question" }]}
             >
-              <Input placeholder="e.g. Does MESCO provide scholarships?" />
+              <Input placeholder="e.g. Does MESCO provide scholarships?" maxLength={300} showCount />
             </Form.Item>
 
             <Row gutter={16}>

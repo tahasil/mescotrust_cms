@@ -292,6 +292,7 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
                         <Form.Item
                           name="shortcode"
                           label="Shortcode"
+                          extra={isEdit ? "Pages use this to show the group. If you change it, change it on those pages too, or the testimonials disappear there." : undefined}
                           rules={[{ required: true, message: "Shortcode is required" }]}
                         >
                           <Input

@@ -121,7 +121,9 @@ export default function RichTextEditor({
       typeof content === "string"
         ? content.replace(/&nbsp;/gi, " ").replace(/\u00A0/g, " ")
         : content;
-    onChange(sanitized, delta, source, editor);
+    // An emptied box holds "<p><br></p>", which got past every "required".
+    const isEmpty = typeof sanitized === "string" && /^(<p>(\s|<br\s*\/?>)?<\/p>)?$/i.test(sanitized);
+    onChange(isEmpty ? "" : sanitized, delta, source, editor);
   };
 
   return (

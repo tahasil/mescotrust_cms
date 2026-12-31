@@ -11,6 +11,12 @@ import {
 } from "@ant-design/icons";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 
+/** Do visitors get it? A draft that was "Enabled" in green looked as if it was on the website. */
+export function PopupOnWebsite({ popup, prefix = "" }) {
+  const why = [popup.status !== "published" && "draft", !popup.enabled && "disabled"].filter(Boolean).join(" and ");
+  return <Tag color={why ? "default" : "green"}>{`${prefix}${why ? `No, ${why}` : "Yes"}`}</Tag>;
+}
+
 export default function PopupsTable({
   rows,
   loading,
@@ -55,13 +61,11 @@ export default function PopupsTable({
       ),
     },
     {
-      // One answer to "do visitors get it?": a draft that was "Enabled" in green looked as if it was on the website.
       title: "On the website",
       key: "status",
       width: 190,
       render: (_, record) => {
-        const why = [record.status !== "published" && "draft", !record.enabled && "disabled"].filter(Boolean).join(" and ");
-        return <Tag color={why ? "default" : "green"}>{why ? `No, ${why}` : "Yes"}</Tag>;
+        return <PopupOnWebsite popup={record} />;
       },
     },
     {

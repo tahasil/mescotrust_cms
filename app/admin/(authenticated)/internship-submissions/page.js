@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button, Descriptions, Input, Modal, Select, Space, Table, Tag, Tooltip, message } from "antd";
 import {
   CheckOutlined,
@@ -28,6 +29,7 @@ const INTERNSHIP_EXPORT_COLUMNS = [
   { key: "startDate", label: "Start Date / Availability" },
   { key: "currentCity", label: "Current City" },
   { key: "status", label: "Status" },
+  { key: "read", label: "Read" },
   { key: "resumeName", label: "Resume Filename" },
   { key: "resumeUrl", label: "Resume URL" },
   { key: "statement", label: "Statement of Interest" },
@@ -36,7 +38,8 @@ const INTERNSHIP_EXPORT_COLUMNS = [
 
 const STATUS_OPTIONS = [
   { label: "All Statuses", value: "all" },
-  { label: "New / Unread", value: "new" },
+  { label: "Unread", value: "unread" },
+  { label: "New", value: "new" },
   { label: "Reviewed", value: "reviewed" },
   { label: "Shortlisted", value: "shortlisted" },
   { label: "Rejected", value: "rejected" },
@@ -44,13 +47,18 @@ const STATUS_OPTIONS = [
 ];
 
 export default function AdminInternshipSubmissionsPage() {
+  const searchParams = useSearchParams();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(() => {
+    // The dashboard's "unread" links open the list on those.
+    const asked = searchParams.get("status");
+    return STATUS_OPTIONS.some(({ value }) => value === asked) ? asked : "all";
+  });
   const [roleFilter, setRoleFilter] = useState("all");
   const [roleOptions, setRoleOptions] = useState([]);
   const [viewItem, setViewItem] = useState(null);

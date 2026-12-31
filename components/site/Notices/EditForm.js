@@ -22,6 +22,7 @@ import {
   PDF_LINK_TARGET_OPTIONS,
   normalizePdfTarget,
 } from "@/components/site/shared/PdfViewerModal";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/Notices";
 const PREFIX = "notices";
@@ -239,7 +240,7 @@ function NoticesEditForm(
           {
             key: "more-link",
             label: "All Notices Link",
-            children: <><Form.Item name="noticesMoreLabel" label="Label"><Input placeholder="e.g. All notices" /></Form.Item><Form.Item name="noticesMoreUrl" label="URL"><Input placeholder="/get-involved/notices" /></Form.Item><Form.Item name="noticesMoreTarget" label="Target"><Select options={[{label:"Same Tab (_self)",value:"_self"},{label:"New Tab (_blank)",value:"_blank"}]} /></Form.Item></>,
+            children: <><Form.Item name="noticesMoreLabel" label="Label"><Input placeholder="e.g. All notices" /></Form.Item><Form.Item name="noticesMoreUrl" rules={[linkRule]} label="URL"><Input placeholder="/get-involved/notices" /></Form.Item><Form.Item name="noticesMoreTarget" label="Target"><Select options={[{label:"Same Tab (_self)",value:"_self"},{label:"New Tab (_blank)",value:"_blank"}]} /></Form.Item></>,
           },
           {
             key: "animation",
@@ -310,7 +311,7 @@ function NoticesEditForm(
                           <Col span={24}>
                             <Form.Item
                               {...restField}
-                              name={[name, "link"]}
+                              name={[name, "link"]} rules={[linkRule]}
                               label="Link / Document"
                               extra="Enter a page URL or select/upload a document from Media."
                             >

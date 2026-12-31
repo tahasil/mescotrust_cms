@@ -107,7 +107,8 @@ export async function GET(req, { params }) {
     await connectDB();
     const form = await Form.findOne({ formId: params.formId }).lean();
     if (!form) return NextResponse.json({ error: "Form not found" }, { status: 404 });
-    return NextResponse.json(toDetail(form));
+    const submissionsCount = await FormSubmission.countDocuments({ formId: params.formId, isDeleted: { $ne: true } });
+    return NextResponse.json({ ...toDetail(form), submissionsCount });
   } catch (err) {
     return NextResponse.json({ error: err.message || "Failed to fetch form" }, { status: 500 });
   }

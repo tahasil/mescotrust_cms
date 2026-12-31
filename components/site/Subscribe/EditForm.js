@@ -6,6 +6,7 @@ import ManageSectionFields from "@/components/admin/ManageSectionFields";
 import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const SUBSCRIBE_COLOR_FIELDS = [
   "subscribeTitleColorKey",
@@ -209,10 +210,10 @@ function SubscribeEditForm({ source, initialData: initialDataProp, onSaveToPage,
                 <Col span={24}>
                   <Form.Item name="subscribePrimaryButtonLabel" label="Primary button label"><Input size="large" /></Form.Item>
                 </Col>
-                <Col span={16}><Form.Item name="subscribePrimaryButtonUrl" label="Primary button URL"><Input size="large" /></Form.Item></Col>
+                <Col span={16}><Form.Item name="subscribePrimaryButtonUrl" rules={[linkRule]} label="Primary button URL"><Input size="large" /></Form.Item></Col>
                 <Col span={8}><Form.Item name="subscribePrimaryButtonTarget" label="Target"><Select options={[{label:"Same Window (_self)",value:"_self"},{label:"New Tab (_blank)",value:"_blank"}]} /></Form.Item></Col>
                 <Col span={24}><Form.Item name="subscribeSecondaryButtonLabel" label="Secondary button label"><Input size="large" /></Form.Item></Col>
-                <Col span={16}><Form.Item name="subscribeSecondaryButtonUrl" label="Secondary button URL"><Input size="large" /></Form.Item></Col>
+                <Col span={16}><Form.Item name="subscribeSecondaryButtonUrl" rules={[linkRule]} label="Secondary button URL"><Input size="large" /></Form.Item></Col>
                 <Col span={8}><Form.Item name="subscribeSecondaryButtonTarget" label="Target"><Select options={[{label:"Same Window (_self)",value:"_self"},{label:"New Tab (_blank)",value:"_blank"}]} /></Form.Item></Col>
                 <Col span={24}>
                   <Form.Item name="subscribePlaceholder" label="Email placeholder">

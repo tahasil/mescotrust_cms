@@ -16,6 +16,7 @@ import {
   VOLUNTEER_MESCO_REQUIRED_IMAGE_TEXT,
   VOLUNTEER_MESCO_REQUIRED_IMAGE_WIDTH,
 } from "./defaults";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/VolunteerMesco";
 const PREFIX = "volunteerMesco";
@@ -220,10 +221,10 @@ function VolunteerMescoEditForm({ source, initialData: initialDataProp, onSaveTo
           label: "Buttons",
           children: <>
             <Form.Item name="volunteerMescoPrimaryButtonText" label="Primary button text"><Input /></Form.Item>
-            <Form.Item name="volunteerMescoPrimaryButtonLink" label="Primary button link"><Input /></Form.Item>
+            <Form.Item name="volunteerMescoPrimaryButtonLink" rules={[linkRule]} label="Primary button link"><Input /></Form.Item>
             <Form.Item name="volunteerMescoPrimaryButtonTarget" label="Primary button target"><Select options={TARGET_OPTIONS} /></Form.Item>
             <Form.Item name="volunteerMescoSecondaryButtonText" label="Secondary button text"><Input /></Form.Item>
-            <Form.Item name="volunteerMescoSecondaryButtonLink" label="Secondary button link"><Input /></Form.Item>
+            <Form.Item name="volunteerMescoSecondaryButtonLink" rules={[linkRule]} label="Secondary button link"><Input /></Form.Item>
             <Form.Item name="volunteerMescoSecondaryButtonTarget" label="Secondary button target"><Select options={TARGET_OPTIONS} /></Form.Item>
           </>,
         },

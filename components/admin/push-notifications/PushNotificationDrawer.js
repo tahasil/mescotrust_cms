@@ -21,6 +21,7 @@ import {
 } from "@ant-design/icons";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const { Text } = Typography;
 
@@ -191,7 +192,7 @@ export default function PushNotificationDrawer({
 
             <Form.Item
               label="Click URL (Destination)"
-              name="clickUrl"
+              name="clickUrl" rules={[linkRule]}
               extra="Relative path or full link"
             >
               <Input placeholder="/events/annual-meet" />

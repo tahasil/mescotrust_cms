@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button, Descriptions, Input, Modal, Select, Space, Table, Tag, Tooltip, message } from "antd";
 import { CheckOutlined, DownloadOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { formatDateTime } from "@/lib/formatDate";
@@ -20,6 +21,7 @@ const CAREER_EXPORT_COLUMNS = [
   { key: "experience", label: "Experience" },
   { key: "currentCity", label: "Current City" },
   { key: "status", label: "Status" },
+  { key: "read", label: "Read" },
   { key: "resumeName", label: "Resume Filename" },
   { key: "resumeUrl", label: "Resume URL" },
   { key: "coverLetter", label: "Cover Letter / Statement" },
@@ -28,7 +30,8 @@ const CAREER_EXPORT_COLUMNS = [
 
 const STATUS_OPTIONS = [
   { label: "All Statuses", value: "all" },
-  { label: "New / Unread", value: "new" },
+  { label: "Unread", value: "unread" },
+  { label: "New", value: "new" },
   { label: "Reviewed", value: "reviewed" },
   { label: "Shortlisted", value: "shortlisted" },
   { label: "Rejected", value: "rejected" },
@@ -36,13 +39,18 @@ const STATUS_OPTIONS = [
 ];
 
 export default function AdminCareerSubmissionsPage() {
+  const searchParams = useSearchParams();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(() => {
+    // The dashboard's "unread" links open the list on those.
+    const asked = searchParams.get("status");
+    return STATUS_OPTIONS.some(({ value }) => value === asked) ? asked : "all";
+  });
   const [positionFilter, setPositionFilter] = useState("all");
   const [positionOptions, setPositionOptions] = useState([]);
   const [viewItem, setViewItem] = useState(null);

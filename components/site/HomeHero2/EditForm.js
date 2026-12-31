@@ -33,6 +33,7 @@ import {
   getManageSectionPayload,
 } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const API_PATH = "/api/theme/HomeHero2";
 const PREFIX = "homeHero2";
@@ -413,7 +414,7 @@ function HomeHero2EditForm(
                 <Form.Item name="buttonText" label="Button text">
                   <Input placeholder="Contact Us" />
                 </Form.Item>
-                <Form.Item name="buttonHref" label="Button link (URL or path)">
+                <Form.Item name="buttonHref" rules={[linkRule]} label="Button link (URL or path)">
                   <Input placeholder="/ or /contact" />
                 </Form.Item>
               </>

@@ -5,6 +5,7 @@ import FormEmbed from "@/components/site/FormEmbed/FormEmbed";
 import { resolvePopupFormShortcode } from "@/lib/popupShortcode";
 
 export default function PopupPreview({
+  componentId = "",
   imageUrl = "",
   title = "",
   description = "",
@@ -33,10 +34,16 @@ export default function PopupPreview({
     () => resolvePopupFormShortcode(formShortcode),
     [formShortcode],
   );
-  const showShortcodePlaceholder = !popupFormShortcodeState.isValid;
-  const shortcodePlaceholderMessage = popupFormShortcodeState.hasValue
+  // The same rule as RoutePopupHost: with a picture or a form, only ModalForm shows the words.
+  const hasText = Boolean(titleText || descriptionText);
+  const showText = hasText && (String(componentId).toLowerCase() === "modalform" ? popupFormShortcodeState.isValid || !hasImageSource : !hasImageSource && !popupFormShortcodeState.isValid);
+  const note = popupFormShortcodeState.hasValue && !popupFormShortcodeState.isValid
     ? 'Invalid Form Builder shortcode. Use format [shortcode="form-name"] to preview the form.'
-    : "No Form Builder shortcode configured for this popup preview.";
+    : hasText && !showText
+      ? `Visitors don't see the title and description next to a ${hasImageSource ? "picture" : "form"}. The title is read out to people who can't see it.`
+      : !hasText && !hasImageSource && !popupFormShortcodeState.isValid
+        ? "This popup is empty, so it won't open. Add a picture, a form or some text."
+        : "";
 
   return (
     <div
@@ -110,7 +117,7 @@ export default function PopupPreview({
             Unable to preview image
           </div>
         ) : null}
-        {titleText || descriptionText ? (
+        {showText ? (
           <div style={{ padding: 16 }}>
             {titleText ? (
               <h3
@@ -145,7 +152,7 @@ export default function PopupPreview({
             />
           </div>
         ) : null}
-        {showShortcodePlaceholder ? (
+        {note ? (
           <div
             style={{
               padding: "14px 16px 16px",
@@ -155,7 +162,7 @@ export default function PopupPreview({
               background: "#fff",
             }}
           >
-            {shortcodePlaceholderMessage}
+            {note}
           </div>
         ) : null}
       </div>

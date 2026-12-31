@@ -7,7 +7,6 @@ import {
   Drawer,
   Empty,
   Spin,
-  Tag,
   Tooltip,
   Typography,
   message,
@@ -22,6 +21,7 @@ import {
 } from "@ant-design/icons";
 import { ThemeAdminCard } from "@/styles/Theme";
 import PopupPreview from "./PopupPreview";
+import { PopupOnWebsite } from "./PopupsTable";
 import PopupSettingsForm from "./PopupSettingsForm";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 import { updateLoadedForm } from "@/components/admin/forms/updateLoadedForm";
@@ -169,12 +169,7 @@ export default function PopupEditorPage({ componentId }) {
       }
       extra={
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <Tag color={popup.status === "published" ? "green" : "default"}>
-            {popup.status === "published" ? "Published" : "Draft"}
-          </Tag>
-          <Tag color={popup.enabled ? "green" : "default"}>
-            {popup.enabled ? "Enabled" : "Disabled"}
-          </Tag>
+          <PopupOnWebsite popup={popup} prefix="On the website: " />
           <Button
             type="default"
             icon={<UploadOutlined />}
@@ -208,6 +203,7 @@ export default function PopupEditorPage({ componentId }) {
       </div>
 
       <PopupPreview
+        componentId={popup.componentId}
         imageUrl={previewData.imageUrl}
         title={previewData.title}
         description={previewData.description}

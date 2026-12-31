@@ -10,6 +10,7 @@ import { SwitchSettingsCard } from "@/components/admin/SettingsCardList";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { getManageSectionInitialValues, getManageSectionPayload } from "@/lib/manageSectionFields";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { linkRule } from "@/lib/admin/linkRule";
 
 const REQUIRED_HOME_HERO_IMAGE_WIDTH = 2560;
 const REQUIRED_HOME_HERO_IMAGE_HEIGHT = 1200;
@@ -442,7 +443,7 @@ function HomeHeroEditForm({ source, initialData: initialDataProp, onSaveToPage, 
                             </Form.Item>
                           </Col>
                           <Col span={24}>
-                            <Form.Item {...restField} name={[name, "buttonLink"]} label="Button link">
+                            <Form.Item {...restField} name={[name, "buttonLink"]} rules={[linkRule]} label="Button link">
                               <Input placeholder="/contact" size="large" />
                             </Form.Item>
                           </Col>

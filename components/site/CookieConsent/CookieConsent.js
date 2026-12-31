@@ -157,6 +157,10 @@ export default function CookieConsent() {
         body:has(.mesco-cookie-banner) {
           padding-bottom: var(--mesco-cookie-space, 0px);
         }
+        /* The thank-you after a form came up behind the banner. */
+        body:has(.mesco-cookie-banner) :is(.ant-notification-bottomRight, .ant-notification-bottomLeft, .ant-notification-bottom) {
+          bottom: var(--mesco-cookie-space, 0px) !important;
+        }
         /* Whatever Tab reaches stops above the banner, not under it. */
         html:has(.mesco-cookie-banner) {
           scroll-padding-bottom: var(--mesco-cookie-space, 0px);

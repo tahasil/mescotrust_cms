@@ -46,6 +46,7 @@ import {
   normalizePdfTarget,
 } from "@/components/site/shared/PdfViewerModal";
 import { ThemeAdminCard } from "@/styles/Theme";
+import { isLink, LINK_ERROR } from "@/lib/admin/linkRule";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
 
@@ -328,7 +329,12 @@ function SortableMenuItem({
                 />
               </Form.Item>
             ) : (
-              <Form.Item label="URL" style={{ marginBottom: 8 }}>
+              <Form.Item
+                label="URL"
+                style={{ marginBottom: 8 }}
+                validateStatus={isLink(item.url) ? undefined : "error"}
+                help={isLink(item.url) ? undefined : LINK_ERROR}
+              >
                 <Input
                   value={item.url}
                   onChange={(e) => {
@@ -570,6 +576,11 @@ export default function AdminMenusPage() {
     const name = (menuName || "").trim();
     if (!name) {
       message.error("Menu name is required");
+      return;
+    }
+    const badLink = flatItems.find((item) => !["page", "modal"].includes(item.type) && !isLink(item.url));
+    if (badLink) {
+      message.error(`"${badLink.label || "Menu item"}": ${LINK_ERROR}`);
       return;
     }
     const invalidModalItem = flatItems.find(
