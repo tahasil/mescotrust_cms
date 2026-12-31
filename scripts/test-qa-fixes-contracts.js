@@ -957,8 +957,13 @@ test("49. Form Builder: boxes can be emptied, a form needs a name, answers need 
   assert.match(editor, /Enter a form title before saving/);
   assert.match(read("app/admin/(authenticated)/form-builder/page.js"), /if \(!createName\.trim\(\)\) \{\s*setCreateRefused\(true\)/);
   assert.match(read("app/admin/(authenticated)/form-builder/[formId]/submissions/page.js"), /setDetailItem\(\{ \.\.\.data, isRead: true \}\)/);
-  assert.match(read("components/site/FormEmbed/FormEmbed.js"), /type === "paragraph"\) rules\.push\(wordsRule\)/);
-  assert.match(read("lib/forms/runtimeValidation.js"), /!hasWords\(value\)/);
+  const { textAnswerError } = await loadEsm("lib/formValidation.js");
+  for (const [label, value] of [["Your comments", "!!!!"], ["Your full name", "123"], ["Name of student", "00000"]]) assert.ok(textAnswerError(label, value), `${label}: ${value}`);
+  for (const [label, value] of [["How many people?", "123"], ["Your full name", "Fatima D’Souza"], ["Name", "फ़ातिमा"], ["School name", "School No. 2"], ["Name", ""]]) assert.strictEqual(textAnswerError(label, value), "", `${label}: ${value}`);
+  const embed = read("components/site/FormEmbed/FormEmbed.js");
+  assert.match(embed, /type === "paragraph"\) \{\s*rules\.push\(\{\s*validator: \(_, value\) => \{\s*const problem = textAnswerError\(fieldLabel, value\)/);
+  assert.match(read("lib/forms/runtimeValidation.js"), /textAnswerError\(question\?\.label, value\)/);
+  assert.match(embed, /getSmallButtonFill\(runtimeStyleSettings\.buttonBgColor \|\| "Primary"\)/, "a form without a colour of its own had the faint button");
 });
 
 test("50. an emptied text editor counts as empty, and \"unread\" on the dashboard opens the unread ones", () => {

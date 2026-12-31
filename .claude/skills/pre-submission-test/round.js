@@ -47,6 +47,7 @@ const JOBS = {
   uploads: "CVs on Careers and Internships, alumni photo, admin media",
   "alumni-signed-in": "Alumni sign-in with the emailed code, profile, post and reply",
   "event-reply": "Event reply, the link that changes it, and the calendar file",
+  "form-page": "A form made in Form Builder, on its own page (/forms/<id>, not in the sitemap): stranger-check.js --pages, then sent and read in the admin",
   iphone: "A real iPhone with the browser's data cleared: Donate up to the payment page, Contact, Careers, menu",
   android: "A real Android phone, the same",
 };

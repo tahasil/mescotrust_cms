@@ -22,7 +22,7 @@ import {
 } from "antd";
 import { ReloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { FORM_DEFAULTS } from "@/lib/forms/constants";
-import { isValidPhoneNumber, PHONE_ERROR, wordsRule } from "@/lib/formValidation";
+import { isValidPhoneNumber, PHONE_ERROR, textAnswerError } from "@/lib/formValidation";
 import { antdCheckOnLeave } from "@/components/common/useCheckOnLeave";
 import { getColor, getSmallButtonFill } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -308,7 +308,14 @@ function getRulesForQuestion(question) {
     rules.push({ required: true, message: `${fieldLabel} is required` });
   }
 
-  if (type === "short_text" || type === "paragraph") rules.push(wordsRule);
+  if (type === "short_text" || type === "paragraph") {
+    rules.push({
+      validator: (_, value) => {
+        const problem = textAnswerError(fieldLabel, value);
+        return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
+      },
+    });
+  }
 
   if (type === "email") {
     rules.push({
@@ -550,8 +557,8 @@ const FormShell = styled.div`
     font-size: 14px;
     font-weight: 700;
     padding-inline: 20px;
-    background: var(--form-button-bg-color, #E03C33) !important;
-    border-color: var(--form-button-bg-color, #E03C33) !important;
+    background: var(--form-button-bg-color, #C0322A) !important;
+    border-color: var(--form-button-bg-color, #C0322A) !important;
     color: var(--form-button-text-color, #ffffff) !important;
   }
 
@@ -826,7 +833,7 @@ export default function FormEmbed(props = {}) {
       inputFocusColor: resolveThemeColorValue(runtimeStyleSettings.inputFocusColor),
       inputErrorColor: resolveThemeColorValue(runtimeStyleSettings.inputErrorColor),
       // White on the brand red is too faint at this size, so it becomes the darker red.
-      buttonBgColor: resolveThemeColorValue(getSmallButtonFill(runtimeStyleSettings.buttonBgColor)),
+      buttonBgColor: resolveThemeColorValue(getSmallButtonFill(runtimeStyleSettings.buttonBgColor || "Primary")),
       buttonHoverColor: resolveThemeColorValue(runtimeStyleSettings.buttonHoverColor),
       buttonFocusColor: resolveThemeColorValue(runtimeStyleSettings.buttonFocusColor),
       buttonTextColor: resolveThemeColorValue(runtimeStyleSettings.buttonTextColor),
