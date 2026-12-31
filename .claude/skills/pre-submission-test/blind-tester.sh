@@ -3,17 +3,17 @@
 # browser, and plays one role from testers/. One at a time, never two side by side.
 #
 #   blind-tester.sh <phone-donor|help-seeker|keyboard-user> <site address> <round folder> [limit in dollars, default 15]
-#   ADMIN_EMAIL=.. ADMIN_PASSWORD=.. blind-tester.sh office-staff http://localhost:3199 <round folder> [limit]
+#   ADMIN_EMAIL=.. ADMIN_PASSWORD=.. blind-tester.sh <office-staff|office-lists> http://localhost:3199 <round folder> [limit]
 #
 # For the first three everything except GET is stopped inside the browser, so they're safe on the live
-# demo: no form, payment, email or chat gets out. office-staff saves and deletes things, so it only runs
+# demo: no form, payment, email or chat gets out. The two office ones save and delete things, so they only run
 # on a localhost copy with made-up people. keyboard-user goes last: it also gets the pages nobody opened.
 #
 # The tester works in a folder of its own outside the project. Its report, screenshots and log are copied
 # to <round folder>/testers/<role>/ every minute, so a restart doesn't lose them, and the pages it really
 # opened are added to the round's list.
 set -euo pipefail
-ROLE=${1:?role: phone-donor, help-seeker, keyboard-user or office-staff}
+ROLE=${1:?role: phone-donor, help-seeker, keyboard-user, office-staff or office-lists}
 SITE=${2:?site address}
 ROUND=${3:?round folder, made with round.js start}
 LIMIT=${4:-15}
@@ -26,10 +26,10 @@ SITE=${SITE%/}
 ROUND=$(cd "$ROUND" && pwd)
 
 STAFF=
-if [ "$ROLE" = office-staff ]; then
+if [[ "$ROLE" = office-* ]]; then
   STAFF=yes
   : "${ADMIN_EMAIL:?ADMIN_EMAIL}" "${ADMIN_PASSWORD:?ADMIN_PASSWORD}"
-  [[ "$SITE" =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$ ]] || { echo "office-staff changes things: localhost only." >&2; exit 2; }
+  [[ "$SITE" =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$ ]] || { echo "$ROLE changes things: localhost only." >&2; exit 2; }
 fi
 setting() { sed -n "/^---\$/q;s/^$1: //p" "$BRIEF"; }
 

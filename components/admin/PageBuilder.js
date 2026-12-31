@@ -81,6 +81,7 @@ import {
   getDefaultManageSectionProps,
   MANAGE_SECTION_PREFIX_BY_COMPONENT_ID,
 } from "@/lib/manageSectionFields";
+import { updateLoadedForm } from "@/components/admin/forms/updateLoadedForm";
 import { getDefaultTitleAndColorsProps } from "@/lib/titleAndColorsConfig";
 import { HOME_SLIDER_DEFAULT_PROPS } from "@/components/site/HomeSlider/defaults";
 import { VOLUNTEER_MESCO_DEFAULT_PROPS } from "@/components/site/VolunteerMesco/defaults";
@@ -3330,14 +3331,8 @@ export default function PageBuilder({
                 <span>
                   {editingBlock.baseComponent === "AwardsRecognition"
                     ? "Overview of Our Work"
-                    : EDITABLE_SITE_COMPONENTS.includes(
-                          editingBlock.baseComponent,
-                        )
-                      ? editingBlock.baseComponent
-                      : fullPalette.find(
-                          (c) =>
-                            c.baseComponent === editingBlock?.baseComponent,
-                        )?.displayName || friendlyComponentName(editingBlock?.baseComponent)}
+                    : fullPalette.find((c) => c.baseComponent === editingBlock.baseComponent)?.displayName ||
+                      friendlyComponentName(editingBlock.baseComponent)}
                 </span>
               </div>
             ) : (
@@ -3422,7 +3417,7 @@ export default function PageBuilder({
                     <Button
                       type="primary"
                       icon={<CheckOutlined />}
-                      onClick={() => siteEditFormRef.current?.update?.()}
+                      onClick={(event) => updateLoadedForm(event, siteEditFormRef)}
                     >
                       Update
                     </Button>

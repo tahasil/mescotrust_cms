@@ -27,8 +27,10 @@ import {
 } from "@ant-design/icons";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 import styled from "styled-components";
+import { updateLoadedForm } from "@/components/admin/forms/updateLoadedForm";
 import PhotoGalleryEditForm from "@/components/site/PhotoGallery/EditForm";
 import VideogalleryEditForm from "@/components/site/Videogallery/EditForm";
+import { addressWhileTyping } from "@/lib/admin/addressWhileTyping";
 
 const PhotoGalleryPreview = dynamic(
   () => import("@/components/site/PhotoGallery/PhotoGallery"),
@@ -239,11 +241,7 @@ export default function AdminGalleryEditPage() {
     }
   };
 
-  const onTriggerSave = () => {
-    if (editFormRef.current?.update) {
-      editFormRef.current.update();
-    }
-  };
+  const onTriggerSave = (event) => updateLoadedForm(event, editFormRef);
 
   const handleSaveShortcode = async () => {
     const clean = slugify(tempShortcode);
@@ -410,7 +408,7 @@ export default function AdminGalleryEditPage() {
           <div style={{ fontWeight: 500, marginBottom: 6 }}>New Shortcode:</div>
           <Input
             value={tempShortcode}
-            onChange={(e) => setTempShortcode(slugify(e.target.value))}
+            onChange={(e) => setTempShortcode(addressWhileTyping(e.target.value))}
             prefix={<span style={{ color: "rgba(0,0,0,0.45)" }}>[shortcode="</span>}
             suffix={<span style={{ color: "rgba(0,0,0,0.45)" }}>"]</span>}
           />

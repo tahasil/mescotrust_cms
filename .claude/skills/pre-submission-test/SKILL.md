@@ -139,6 +139,7 @@ and registrations (with 20 every list looks right):
 ```
 ADMIN_EMAIL=.. ADMIN_PASSWORD=.. node $S/admin-check.js http://localhost:3199 --out $R/admin --try-forms
 ADMIN_EMAIL=.. ADMIN_PASSWORD=.. $S/blind-tester.sh office-staff http://localhost:3199 $R
+ADMIN_EMAIL=.. ADMIN_PASSWORD=.. $S/blind-tester.sh office-lists http://localhost:3199 $R
 ```
 
 Then MESCO's admin points and ours, about 38 of them, each really tried:
@@ -149,7 +150,10 @@ node $S/requirements-admin.js http://localhost:3199 --out $R/requirements-admin 
 
 The first opens every screen on the list at desktop and phone size, tabs through it, saves empty forms and
 lists buttons a laptop shows only after scrolling a table sideways. Look at all its pictures too: a video
-with a PDF icon and a cut-off date column were only seen that way. The second does an office worker's jobs; it adds and deletes things, so it refuses anything but localhost.
+with a PDF icon and a cut-off date column were only seen that way. The two testers do an office worker's jobs, one
+after the other: news, events and pages, then forms, lists and the small content. They add and delete things, so
+they refuse anything but localhost. (Until 31 December one tester had all of it and ran out of time before Form
+Builder, FAQs, team and gallery.)
 "not opened" in the first report means no record was found to open: do that screen by hand.
 
 Then the jobs that need a payment, an emailed code or an upload, start to end:
@@ -165,8 +169,20 @@ It only says whether things arrived, so look at its pictures, every email and th
 stand in for CCAvenue's real page or for real delivery. The fourth check found CVs open to anyone, and an
 email whose logo never loaded, here and nowhere else.
 
-Two jobs belong here: sign in as Editor and as Author and try addresses they have no menu item for, and add
-every section to a draft page and save it, then save every existing page unchanged.
+Two more jobs, each with its own script (both write, so localhost only):
+
+```
+PRIVATE_UPLOADS_DIR=<scratch folder>/site/private-uploads node $S/rights-check.js http://localhost:3199 --out $R/rights
+node $S/saves-check.js http://localhost:3199 --out $R/saves          # --resume after an interruption
+```
+
+The first signs in as Author, Editor and Admin and tries every screen and API they have no menu item for, other
+people's drafts, more rights than they were given, and CVs. What a role may not do is written in the script in
+plain words, not taken from `lib/rbac`, so a new module has to be added there. More than two runs in a minute
+hit the sign-in limit. The second saves every page as it is, presses Update in every section's form without a
+change, adds every section to a draft, and saves a post, an event, the header, the themes, a role and every other
+kind of record: whatever is different afterwards is a fault. (`--only pages`, `sections` or `records` for one part.)
+On 31 December it found Update emptying two sections of the home page, two months after it began.
 
 `admin-check.js` without `--try-forms` only reads, so it can run on the live admin with a login the user
 gives. Its screenshots hold real people's details: delete them afterwards.

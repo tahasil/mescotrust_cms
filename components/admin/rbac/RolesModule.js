@@ -202,9 +202,12 @@ export default function RolesModule() {
             render: (_, role) => (
               <Space>
                 <Button size="small" disabled={role.canEdit === false} onClick={() => openEdit(role)}>Edit</Button>
+                {/* The built-in roles can't be deleted, and a greyed-out Delete looked like a working one. */}
+                {!role.isSystem && (
                 <Popconfirm title="Delete this role?" description="Users must be reassigned first." okText="Delete" okButtonProps={{ danger: true }} disabled={role.canDelete === false} onConfirm={() => deleteRole(role)}>
                   <Button size="small" danger disabled={role.canDelete === false}>Delete</Button>
                 </Popconfirm>
+                )}
               </Space>
             ),
           },

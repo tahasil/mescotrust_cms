@@ -25,9 +25,17 @@ export default function EventRsvpFields() {
             name="rsvpCapacity"
             label="Capacity"
             extra="Yes and Maybe both use a seat. Leave empty for no limit."
+            rules={[
+              // No min on the field: it turned -5 into 1 without a word, an event with a single seat.
+              {
+                validator: (_, value) =>
+                  !enabled || value == null || value === "" || Number(value) >= 1
+                    ? Promise.resolve()
+                    : Promise.reject(new Error("Capacity must be 1 or more. Leave it empty for no limit.")),
+              },
+            ]}
           >
             <InputNumber
-              min={1}
               precision={0}
               disabled={!enabled}
               placeholder="No limit"
@@ -40,6 +48,18 @@ export default function EventRsvpFields() {
             name="rsvpClosesAt"
             label="Close replies on"
             extra="Optional. Replies always close when the event ends."
+            dependencies={["eventDateRange"]}
+            rules={[
+              ({ getFieldValue }) => ({
+                warningOnly: true,
+                validator: (_, value) => {
+                  const end = getFieldValue("eventDateRange")?.[1];
+                  return enabled && value && end && value.isAfter(end)
+                    ? Promise.reject(new Error("That's after the event ends. Replies will close when it ends."))
+                    : Promise.resolve();
+                },
+              }),
+            ]}
           >
             <DatePicker
               showTime={{ format: "HH:mm" }}

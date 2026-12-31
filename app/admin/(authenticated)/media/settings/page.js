@@ -14,6 +14,7 @@ import {
   Switch,
 } from "antd";
 import { ThemeAdminCard } from "@/styles/Theme";
+import LoadFailed from "@/components/admin/loading/LoadFailed";
 
 const DEFAULTS = {
   compressionMode: "glossy",
@@ -31,6 +32,7 @@ export default function AdminMediaSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [forbidden, setForbidden] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [form] = Form.useForm();
 
   const loadSettings = async () => {
@@ -47,6 +49,7 @@ export default function AdminMediaSettingsPage() {
       setForbidden(false);
     } catch (err) {
       message.error(err.message || "Failed to load settings");
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -96,6 +99,8 @@ export default function AdminMediaSettingsPage() {
     );
   }
 
+  if (failed) return <LoadFailed />;
+
   return (
     <ThemeAdminCard
       loading={loading}
@@ -103,7 +108,7 @@ export default function AdminMediaSettingsPage() {
       extra={
         <Space>
           <Button onClick={loadSettings} disabled={loading || saving}>Refresh</Button>
-          <Button type="primary" onClick={() => form.submit()} loading={saving}>
+          <Button type="primary" onClick={() => form.submit()} loading={saving} disabled={loading}>
             Save settings
           </Button>
         </Space>

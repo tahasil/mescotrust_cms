@@ -38,6 +38,8 @@ import {
   MANAGE_SECTION_PREFIX_BY_COMPONENT_ID,
 } from "@/lib/manageSectionFields";
 import AdminPageSkeleton from "@/components/admin/loading/AdminLoading";
+import { updateLoadedForm } from "@/components/admin/forms/updateLoadedForm";
+import SectionContentGate from "@/components/admin/forms/SectionContentGate";
 
 const HeaderPreview = dynamic(() => import("@/components/appearance/AppearanceHeader"), {
   ssr: false,
@@ -1118,10 +1120,10 @@ export default function AdminComponentEditPage() {
                 icon={<CheckOutlined />}
                 loading={drawerUpdateLoading}
                 disabled={drawerUpdateLoading}
-                onClick={async () => {
+                onClick={async (event) => {
                   try {
                     setDrawerUpdateLoading(true);
-                    await componentEditFormRef.current?.update?.();
+                    await updateLoadedForm(event, componentEditFormRef);
                   } catch {
                     // error already shown by EditForm
                   } finally {
@@ -1714,14 +1716,16 @@ export default function AdminComponentEditPage() {
                 message.success(`${record?.displayName || cid} saved`);
               };
               return (
-                <div {...dirtyOnInteraction(markEditorDirty)}>
-                  <EditFormComp
-                    ref={componentEditFormRef}
-                    themeColorOptions={themeColorOptions}
-                    onSuccess={refetchAndClose}
-                    onCancel={() => setComponentDrawerOpen(false)}
-                  />
-                </div>
+                <SectionContentGate componentId={record.componentId}>
+                  <div {...dirtyOnInteraction(markEditorDirty)}>
+                    <EditFormComp
+                      ref={componentEditFormRef}
+                      themeColorOptions={themeColorOptions}
+                      onSuccess={refetchAndClose}
+                      onCancel={() => setComponentDrawerOpen(false)}
+                    />
+                  </div>
+                </SectionContentGate>
               );
             })()}
           </Drawer>

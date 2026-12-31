@@ -245,7 +245,7 @@
 }
 
 .form :global(.ant-btn-primary:hover),
-.form :global(.ant-btn-primary:focus) {
+.form :global(.ant-btn-primary:focus-visible) {
   border-color: var(--login-button-hover) !important;
   color: var(--login-button-hover-text) !important;
   background: var(--login-button-hover) !important;

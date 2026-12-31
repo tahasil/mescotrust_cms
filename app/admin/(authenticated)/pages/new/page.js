@@ -17,6 +17,8 @@ import {
   usePageSaveShortcut,
 } from "@/components/admin/pages/pageEditorBar";
 import { getPublicPagePath } from "@/lib/pagePreviewUrl.mjs";
+import { addressWhileTyping } from "@/lib/admin/addressWhileTyping";
+import { publishQuestion } from "@/lib/admin/sampleText";
 import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
 import useHydrated from "@/components/admin/useHydrated";
 
@@ -168,7 +170,7 @@ export default function AdminPageNewPage() {
     const path = getPublicPagePath(fullSlugFor(values.slug)) || "/";
     Modal.confirm({
       title: "Publish this page?",
-      content: `It will be visible to everyone at ${path}.`,
+      content: publishQuestion(path, layoutRef.current),
       okText: "Publish",
       cancelText: "Cancel",
       onOk: () => handleSave("published"),
@@ -313,7 +315,7 @@ export default function AdminPageNewPage() {
                         maxLength={SLUG_MAX}
                         onChange={(e) => {
                           setSlugManuallyEdited(true);
-                          form.setFieldValue("slug", toUrlSlug(e.target.value));
+                          form.setFieldValue("slug", addressWhileTyping(e.target.value));
                         }}
                         onBlur={(e) => form.setFieldValue("slug", toUrlSlug(e.target.value))}
                       />

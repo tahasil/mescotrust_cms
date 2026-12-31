@@ -19,6 +19,7 @@ import {
   Switch,
   Table,
   Tabs,
+  Typography,
   Tag,
   message,
 } from "antd";
@@ -111,6 +112,7 @@ export default function SocialWallAdminPage() {
   const canAccessSettings = useAdminPermission("social_wall.settings_access");
   const [settingsForm] = Form.useForm();
   const [settingsLoading, setSettingsLoading] = useState(true);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [platformsLoading, setPlatformsLoading] = useState(true);
   const [platformsSaving, setPlatformsSaving] = useState(false);
@@ -174,6 +176,7 @@ export default function SocialWallAdminPage() {
         moderationMode: data?.moderationMode || "manual",
         cardStylePreset: data?.cardStylePreset || "clean",
       });
+      setSettingsLoaded(true);
     } catch (err) {
       message.error(err?.message || "Failed to load settings");
     } finally {
@@ -781,6 +784,7 @@ export default function SocialWallAdminPage() {
               type="primary"
               icon={<SaveOutlined />}
               loading={settingsSaving}
+              disabled={settingsLoading || !settingsLoaded}
               onClick={saveSettings}
             >
               Save Settings
@@ -851,6 +855,7 @@ export default function SocialWallAdminPage() {
               type="primary"
               icon={<SaveOutlined />}
               loading={platformsSaving}
+              disabled={platformsLoading || platformRows.length === 0}
               onClick={savePlatforms}
             >
               Save Platforms
@@ -1275,5 +1280,13 @@ export default function SocialWallAdminPage() {
     },
   ].filter(Boolean);
 
-  return <Tabs defaultActiveKey="dashboard" items={tabs} />;
+  return (
+    <>
+      <Typography.Title level={4} style={{ margin: 0 }}>Social wall</Typography.Title>
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+        Posts from MESCO&apos;s social media pages. Visitors see the approved ones on pages with a Social Wall section.
+      </Typography.Paragraph>
+      <Tabs defaultActiveKey="dashboard" items={tabs} />
+    </>
+  );
 }

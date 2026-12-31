@@ -566,6 +566,10 @@ export default function Volunteer(props = {}) {
     if (motivationVal && !hasMinText(motivationVal, 5)) {
       nextErrors.motivation = errorMotivationMin;
     } else if (motivationVal && !hasWords(motivationVal)) nextErrors.motivation = WORDS_ERROR;
+    for (const field of ["education", "occupation", "experience"]) {
+      const value = normalizeText(formData.get(field));
+      if (value && !hasWords(value)) nextErrors[field] = WORDS_ERROR;
+    }
     return nextErrors;
   };
 
@@ -1097,7 +1101,17 @@ export default function Volunteer(props = {}) {
                           style={sharedInputStyle}
                           name="education"
                           placeholder={educationPlaceholder}
+                          aria-invalid={Boolean(validationErrors.education)}
+                          aria-describedby={validationErrors.education ? `${fieldId}-education-error` : undefined}
+                          onChange={() => {
+                            if (validationErrors.education) setValidationErrors((prev) => ({ ...prev, education: "" }));
+                          }}
                         />
+                        {validationErrors.education ? (
+                          <div className="volunteer-error" id={`${fieldId}-education-error`} role="alert">
+                            {validationErrors.education}
+                          </div>
+                        ) : null}
                       </div>
                     </Col>
 
@@ -1116,7 +1130,17 @@ export default function Volunteer(props = {}) {
                           style={sharedInputStyle}
                           name="occupation"
                           placeholder={occupationPlaceholder}
+                          aria-invalid={Boolean(validationErrors.occupation)}
+                          aria-describedby={validationErrors.occupation ? `${fieldId}-occupation-error` : undefined}
+                          onChange={() => {
+                            if (validationErrors.occupation) setValidationErrors((prev) => ({ ...prev, occupation: "" }));
+                          }}
                         />
+                        {validationErrors.occupation ? (
+                          <div className="volunteer-error" id={`${fieldId}-occupation-error`} role="alert">
+                            {validationErrors.occupation}
+                          </div>
+                        ) : null}
                       </div>
                     </Col>
 
@@ -1208,7 +1232,17 @@ export default function Volunteer(props = {}) {
                           name="experience"
                           rows={experienceRows}
                           placeholder={experiencePlaceholder}
+                          aria-invalid={Boolean(validationErrors.experience)}
+                          aria-describedby={validationErrors.experience ? `${fieldId}-experience-error` : undefined}
+                          onChange={() => {
+                            if (validationErrors.experience) setValidationErrors((prev) => ({ ...prev, experience: "" }));
+                          }}
                         />
+                        {validationErrors.experience ? (
+                          <div className="volunteer-error" id={`${fieldId}-experience-error`} role="alert">
+                            {validationErrors.experience}
+                          </div>
+                        ) : null}
                       </div>
                     </Col>
 

@@ -69,3 +69,4 @@ export { default as AlumniBoard } from "./AlumniBoard/AlumniBoard";
 export { default as AlumniShowcase } from "./AlumniShowcase/AlumniShowcase";
 export { default as CareersUpload } from "./CareersUpload/CareersUpload";
 export { default as InternshipUpload } from "./InternshipUpload/InternshipUpload";
+export { default as LeaveusamessageModal } from "./LeaveusamessageModal/LeaveusamessageModal";

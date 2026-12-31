@@ -31,6 +31,7 @@ import {
 } from "@ant-design/icons";
 import { ThemeColorInput } from "@/components/admin/schemaFormUtils";
 import { ThemeAdminCard } from "@/styles/Theme";
+import LoadFailed from "@/components/admin/loading/LoadFailed";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { isAdmin as hasAdminRole } from "@/lib/rbac/clientPermissions";
@@ -152,6 +153,7 @@ const SETTINGS_ROW_LABEL_STYLE = {
 
 export default function AdminChatbotPage() {
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [savingFaq, setSavingFaq] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [faqItems, setFaqItems] = useState([]);
@@ -291,7 +293,10 @@ export default function AdminChatbotPage() {
         await Promise.all([loadFaqs(), loadSettings(), loadSessionRole()]);
         await loadThemeColorOptions();
       } catch (err) {
-        if (!ignore) message.error(err.message || "Failed to load chatbot module");
+        if (!ignore) {
+          message.error(err.message || "Failed to load chatbot module");
+          setFailed(true);
+        }
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -636,6 +641,8 @@ export default function AdminChatbotPage() {
       <div style={SETTINGS_CARD_BODY_STYLE}>{children}</div>
     </div>
   );
+
+  if (failed) return <LoadFailed />;
 
   return (
     <>

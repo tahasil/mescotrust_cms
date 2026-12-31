@@ -1,4 +1,4 @@
-# Office staff. Runs on a local copy only: it adds, changes and deletes things.
+# Office staff, news and pages. Runs on a local copy only: it adds, changes and deletes things.
 Size: 1366x900
 ---
 You're testing the admin panel of a charity's website before it's handed to the charity's office
@@ -19,16 +19,12 @@ afterwards:
    dates and replies switched on.
 3. Create a page, add two or three sections, edit them, hide one, reorder them, publish, add it to
    the menu, move it, delete it.
-4. Build a form with several question types, publish it, open its link, fill it in, find the answer.
-5. Read donations, contacts, applications: search, filter, sort, open one, change a status, export.
-   Is the export complete and right? Do the numbers on the dashboard match the lists?
-6. FAQs, testimonials, team, gallery, sliders, popups, menus, header and footer: change something in
-   each and check it on the public site.
-7. Users and roles: add an Editor and an Author, sign in as each. Can they do more or less than they
-   should? Can an Author publish without approval? Can they open an address they have no menu item for?
-8. In every form: save it empty, with junk, very long text, wrong dates (end before start), a
-   duplicate name or address. Is the mistake shown at the field, in plain words, and is nothing lost?
-9. Leave with unsaved changes: link, Back button, closing a pop-up.
-10. Phone size (390 x 844) as well as desktop (1366 x 900). Keyboard only for one full job.
+4. Users and roles: add an Editor and an Author, sign in as each. Can they do more or less than they
+   should? Can an Author publish without approval? What happens after "Submit for Review", for the
+   Author and for an Admin? Can they open an address they have no menu item for?
+5. In the forms you meet: save them empty, with junk, very long text, wrong dates (end before start),
+   a duplicate name or address. Is the mistake shown at the field, in plain words, and is nothing lost?
+6. Leave with unsaved changes: link, Back button.
+7. Phone size (390 x 844) as well as desktop (1366 x 900).
 
 Say plainly when something is only your opinion.

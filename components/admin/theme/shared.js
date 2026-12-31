@@ -282,7 +282,8 @@ export async function saveThemeSettings(form, baselineRef, extras = {}) {
 
 export async function loadThemeSettings(form, baselineRef) {
   const res = await fetch("/api/theme");
-  const data = await res.ok ? await res.json() : {};
+  if (!res.ok) throw new Error("Failed to load theme");
+  const data = await res.json();
   baselineRef.current = data || {};
   form.setFieldsValue(mapThemeToFormValues(data));
   return data;

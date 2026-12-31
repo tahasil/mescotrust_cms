@@ -18,6 +18,8 @@ import AppearanceFooterEditForm from "@/components/appearance/AppearanceFooterEd
 import AppearanceHeaderRibbonEditForm from "@/components/appearance/AppearanceHeaderRibbonEditForm";
 import { DESKTOP_HEADER_MEDIA_QUERY } from "@/components/appearance/headerBreakpoint";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
+import { updateLoadedForm } from "@/components/admin/forms/updateLoadedForm";
+import LoadFailed from "@/components/admin/loading/LoadFailed";
 
 function resolveThemeColor(theme, key) {
   const value = String(key || "").trim();
@@ -350,6 +352,7 @@ export default function AppearanceEditor({ moduleKey }) {
   if (loading) {
     return <div style={{ padding: 64, textAlign: "center" }}><Spin size="large" /></div>;
   }
+  if (!record) return <LoadFailed />;
 
   return (
     <ThemeAdminCard
@@ -390,10 +393,10 @@ export default function AppearanceEditor({ moduleKey }) {
             type="primary"
             icon={<CheckOutlined />}
             loading={saving}
-            onClick={async () => {
+            onClick={async (event) => {
               setSaving(true);
               try {
-                await editFormRef.current?.update?.();
+                await updateLoadedForm(event, editFormRef);
               } finally {
                 setSaving(false);
               }

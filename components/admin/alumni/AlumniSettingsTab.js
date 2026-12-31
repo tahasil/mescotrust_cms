@@ -95,7 +95,7 @@ export default function AlumniSettingsTab({ can }) {
   return (
     <Spin spinning={loading}>
       {loadError ? <Alert type="error" showIcon message={loadError} style={{ marginBottom: 16 }} /> : null}
-      <Form form={form} layout="vertical" onFinish={handleSave} disabled={readOnly || loading} style={{ maxWidth: 860 }}>
+      <Form form={form} layout="vertical" onFinish={handleSave} disabled={readOnly || loading || Boolean(loadError)} style={{ maxWidth: 860 }}>
         <Divider orientation="left" orientationMargin={0}>
           Joining
         </Divider>
@@ -229,7 +229,7 @@ export default function AlumniSettingsTab({ can }) {
         </Form.Item>
 
         {readOnly ? null : (
-          <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading}>
+          <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading || Boolean(loadError)}>
             Save settings
           </Button>
         )}

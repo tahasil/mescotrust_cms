@@ -277,12 +277,8 @@ function OurImpactEditForm(
   }, [form, initialDataProp, isPageBlock, providedColors.length]);
 
   const update = useCallback(async () => {
-    let values;
-    try {
-      values = await form.validateFields();
-    } catch {
-      values = form.getFieldsValue(true);
-    }
+    // All values: validateFields() gives only those in the groups that were opened, and the rest was saved empty.
+    const values = form.getFieldsValue(true);
     const rawItems = values.ourImpactItems ?? [];
     const payload = {
       ...values,

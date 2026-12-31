@@ -312,7 +312,7 @@ test("18. closing a pop-up or leaving the menu editor with changes asks first", 
   ]) {
     const src = read(rel);
     assert.match(src, /(onCancel|onClose)=\{ask\.before\(/, rel);
-    assert.match(src, /<div \{\.\.\.ask\.watch\}>/, rel);
+    assert.match(src, /<div [^<>]*\{\.\.\.ask\.watch\}[^<>]*>/, rel);
   }
   const menus = read("app/admin/(authenticated)/menus/page.js");
   assert.match(menus, /useUnsavedChangesGuard\(dirty\)/);

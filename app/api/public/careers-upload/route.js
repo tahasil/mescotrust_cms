@@ -173,7 +173,7 @@ export async function POST(req) {
     if (currentCity && !isValidLocation(currentCity)) {
       return NextResponse.json({ error: "Please enter the name of your city or area" }, { status: 400 });
     }
-    if ([qualification, coverLetter].some((text) => text && !hasWords(text))) {
+    if ([customPosition, qualification, coverLetter].some((text) => text && !hasWords(text))) {
       return NextResponse.json({ error: WORDS_ERROR }, { status: 400 });
     }
 

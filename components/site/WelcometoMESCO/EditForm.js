@@ -236,7 +236,9 @@ function WelcometoMESCOEditForm(
   }, [form, initialDataProp, isPageBlock, providedColors.length]);
 
   const update = async () => {
-    const values = await form.validateFields();
+    await form.validateFields();
+    // All values: validateFields() gives only those in the groups that were opened, and the rest was saved empty.
+    const values = form.getFieldsValue(true);
     const payload = {
       ...values,
       ...getManageSectionPayload(PREFIX, values),

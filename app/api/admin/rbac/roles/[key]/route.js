@@ -117,7 +117,12 @@ export async function PUT(req, { params }) {
       }
     }
 
-    const users = await models.User.find({ roleKey }).select("_id").lean();
+    // Signing everyone with this role out loses what they were typing, so only when it changes what they may do.
+    const sameRights =
+      permissionKeys.length === existing.permissionKeys.length &&
+      permissionKeys.every((key) => existing.permissionKeys.includes(key)) &&
+      ["name", "priority", "isActive"].every((key) => update[key] === undefined || update[key] === existing[key]);
+    const users = sameRights ? [] : await models.User.find({ roleKey }).select("_id").lean();
     if (users.length > 0) {
       await models.User.updateMany(
         { roleKey },

@@ -30,6 +30,7 @@ import Link from "next/link";
 import RichTextEditor from "@/components/admin/RichTextEditor";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { ThemeAdminCard } from "@/styles/Theme";
+import LoadFailed from "@/components/admin/loading/LoadFailed";
 import { useAdminAuth } from "@/components/admin/AdminAuthContext";
 import { CONTENT_STATUSES, getContentStatusMeta, statusSwitchOptions } from "@/lib/workflow/constants";
 import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/components/admin/forms/SeoFields";
@@ -92,6 +93,7 @@ export default function AdminBlogEditPage() {
   const [post, setPost] = useState(null);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [form] = Form.useForm();
@@ -121,6 +123,7 @@ export default function AdminBlogEditPage() {
           router.push("/admin/blogs");
           return;
         }
+        setLoadFailed(true);
         return;
       }
       const postData = await postRes.json();
@@ -148,7 +151,7 @@ export default function AdminBlogEditPage() {
       });
       setDirty(false);
     } catch {
-      message.error("Failed to load post");
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -305,7 +308,7 @@ export default function AdminBlogEditPage() {
   };
 
   if (loading) return <Spin size="large" />;
-  if (!post) return null;
+  if (!post) return loadFailed ? <LoadFailed /> : null;
 
   const statusMeta = getContentStatusMeta(post.status);
   const isLocked = isAuthor && post.status === CONTENT_STATUSES.PENDING_REVIEW;
@@ -430,7 +433,7 @@ export default function AdminBlogEditPage() {
             <Form.Item
               name="slug"
               label="Slug"
-              rules={[{ required: true, whitespace: true, message: "Please enter the slug" }]}
+              rules={[{ required: true, whitespace: true, message: "Type an address with letters and numbers" }]}
               className="mb-0"
             >
               <Input maxLength={SLUG_MAX} />

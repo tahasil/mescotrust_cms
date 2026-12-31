@@ -101,7 +101,7 @@ export default function LeaveusamessageModal(props = {}) {
         }),
       });
       if (res.ok) {
-        message.success("Thank you! Your message has been sent.");
+        message.success({ content: "Thank you! Your message has been sent.", duration: 20 });
         form.resetFields();
         setIsModalOpen(false);
       } else {

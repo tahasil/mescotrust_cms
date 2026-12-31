@@ -7,7 +7,10 @@ import { ArrowLeftOutlined, DownOutlined, SettingOutlined, SaveOutlined } from "
 import Link from "next/link";
 import PageBuilder from "@/components/admin/PageBuilder";
 import { ThemeAdminCard } from "@/styles/Theme";
+import LoadFailed from "@/components/admin/loading/LoadFailed";
 import { getPagePreviewUrl, getPublicPagePath } from "@/lib/pagePreviewUrl.mjs";
+import { addressWhileTyping } from "@/lib/admin/addressWhileTyping";
+import { publishQuestion } from "@/lib/admin/sampleText";
 import SeoFields from "@/components/admin/forms/SeoFields";
 import { SaveErrorAlert, useSaveFeedback } from "@/components/admin/forms/saveFeedback";
 import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
@@ -73,6 +76,7 @@ export default function AdminPageEditPage() {
   const addressChanged = Boolean(page?.slug) && Boolean(watchedSlug) && draftSlug !== page.slug;
 
   const [dirty, setDirty] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [builderEditing, setBuilderEditing] = useState(false);
   const markDirty = useCallback(() => setDirty(true), []);
   useUnsavedChangesGuard(dirty || builderEditing);
@@ -106,6 +110,7 @@ export default function AdminPageEditPage() {
         const res = await fetch(`/api/admin/pages/${id}`);
         if (!res.ok) {
           if (res.status === 404) router.push("/admin/pages");
+          else setLoadFailed(true);
           return;
         }
         const data = await res.json();
@@ -130,7 +135,7 @@ export default function AdminPageEditPage() {
         });
         setSlugManuallyEdited(false);
       } catch (e) {
-        message.error("Failed to load page");
+        setLoadFailed(true);
       } finally {
         setLoading(false);
       }
@@ -291,7 +296,7 @@ export default function AdminPageEditPage() {
       getPublicPagePath(joinSlug(values._parentFolder || selectedParentRef.current || "", values.slug)) || "/";
     Modal.confirm({
       title: "Publish this page?",
-      content: `It will be visible to everyone at ${path}.`,
+      content: publishQuestion(path, layoutRef.current),
       okText: "Publish",
       cancelText: "Cancel",
       onOk: () => handleSave("published"),
@@ -319,6 +324,8 @@ export default function AdminPageEditPage() {
   if (loading) {
     return <AdminPageSkeleton toolbar={false} rows={6} columns={3} />;
   }
+  // Without the page there's nothing to edit: an empty editor would save an empty page.
+  if (!page) return loadFailed ? <LoadFailed /> : null;
 
   return (
     <ThemeAdminCard
@@ -486,7 +493,7 @@ export default function AdminPageEditPage() {
                         maxLength={SLUG_MAX}
                         onChange={(e) => {
                           setSlugManuallyEdited(true);
-                          form.setFieldValue("slug", toUrlSlug(e.target.value));
+                          form.setFieldValue("slug", addressWhileTyping(e.target.value));
                         }}
                         onBlur={(e) => form.setFieldValue("slug", toUrlSlug(e.target.value))}
                       />

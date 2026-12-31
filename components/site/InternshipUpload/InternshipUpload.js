@@ -925,6 +925,7 @@ export default function InternshipUpload(props = {}) {
                                 label="Specify Role / Department"
                                 rules={[
                                   { required: true, message: "Please specify the role or department" },
+                                  wordsRule,
                                   {
                                     validator: (_, val) => {
                                       if (val && !normalizeText(val)) {
@@ -955,6 +956,7 @@ export default function InternshipUpload(props = {}) {
                                 name="skills"
                                 label="Eligibility & Skills"
                                 extra="Your current degree, academic background, technical skills, or relevant experience"
+                                rules={[wordsRule]}
                               >
                                 <Input
                                   size="large"

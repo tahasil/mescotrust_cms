@@ -24,6 +24,7 @@ Admin se **Create component** karne par ye structure API (`app/api/admin/site-co
   - Export: `export { default as {ComponentId}, {ComponentId}EditForm } from "./{ComponentId}/index";`
   - Import: `import {ComponentId}EditForm from "./{ComponentId}/EditForm";`
   - **`EDITABLE_SITE_EDIT_FORMS`** me entry: `{ComponentId}: {ComponentId}EditForm` — **ye zaroori hai**, iske bina Admin edit page par **Edit** button nahi aata.
+- **`components/site/publicComponents.js`**: `export { default as {ComponentId} } from "./{ComponentId}/{ComponentId}";` Iske bina section editor me dikhta hai lekin public site par nahi.
 
 ---
 
@@ -38,6 +39,7 @@ Admin se **Create component** karne par ye structure API (`app/api/admin/site-co
 
 - **Load:** `source === "page"` nahi to `GET /api/theme/{componentId}` + optional `GET /api/theme` for theme color options.
 - **Save:** `PUT /api/theme/{componentId}` with payload; success par `onSuccess?.()`.
+- **Values:** `await form.validateFields()` ke baad values hamesha `form.getFieldsValue(true)` se lein. `validateFields()` sirf wo fields deta hai jinka Collapse section khula tha; baaki content Update par khali ho jata hai.
 - **Page block:** `source === "page"` ho to `initialData` / `onSaveToPage` use karein.
 - **UI:** Loading (Spin), Collapse sections (e.g. Section headings, Items list, Theme colors), Form.List for repeatable items (add/remove/move), theme color dropdowns **sirf custom colors** (admin/theme) se.
 - **Ref:** `useImperativeHandle(ref, () => ({ update: handleUpdate }))` — drawer **Update** button isi `update()` ko call karta hai.

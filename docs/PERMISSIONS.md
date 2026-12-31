@@ -43,7 +43,7 @@ Supported actions are generated per module from: `view`, `create`, `edit`, `dele
 - `app/admin/(authenticated)/layout.js` resolves current database permissions and blocks unauthorized pages.
 - `lib/apiAuth.js` resolves the active user and role before every existing admin API operation.
 - `components/admin/AdminLayoutClient.js` hides sidebar items the current role cannot access.
-- Role or permission changes increment affected users' permission/session versions and require a fresh login.
+- Role or permission changes increment affected users' permission/session versions and require a fresh login. Saving a role without changing its name, priority, status or permissions doesn't.
 
 The special configured Super Admin email remains protected. System roles cannot be deleted or deactivated, custom roles assigned to users cannot be deleted, and non-Super-Admins cannot grant protected permissions or roles at an equal/higher priority.
 

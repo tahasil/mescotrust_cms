@@ -37,6 +37,7 @@ import EventRsvpFields from "@/components/admin/events/EventRsvpFields";
 import EventApplicationFields from "@/components/admin/events/EventApplicationFields";
 import { indiaWallClockToInstant, instantToIndiaWallClock } from "@/lib/events/applications";
 import { ThemeAdminCard } from "@/styles/Theme";
+import LoadFailed from "@/components/admin/loading/LoadFailed";
 import { useAdminAuth } from "@/components/admin/AdminAuthContext";
 import { CONTENT_STATUSES, getContentStatusMeta, statusSwitchOptions } from "@/lib/workflow/constants";
 import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/components/admin/forms/SeoFields";
@@ -148,6 +149,7 @@ export default function AdminEventEditPage() {
 
   const [eventData, setEventData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [form] = Form.useForm();
@@ -175,6 +177,7 @@ export default function AdminEventEditPage() {
           router.push("/admin/events");
           return;
         }
+        setLoadFailed(true);
         return;
       }
       const data = await res.json();
@@ -217,7 +220,7 @@ export default function AdminEventEditPage() {
       });
       setDirty(false);
     } catch {
-      message.error("Failed to load event");
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -406,7 +409,7 @@ export default function AdminEventEditPage() {
   };
 
   if (loading) return <Spin size="large" />;
-  if (!eventData) return null;
+  if (!eventData) return loadFailed ? <LoadFailed /> : null;
 
   const statusMeta = getContentStatusMeta(eventData.status);
   const isLocked = isAuthor && eventData.status === CONTENT_STATUSES.PENDING_REVIEW;
@@ -529,7 +532,7 @@ export default function AdminEventEditPage() {
             <Form.Item
               name="slug"
               label="Slug"
-              rules={[{ required: true, whitespace: true, message: "Please enter the slug" }]}
+              rules={[{ required: true, whitespace: true, message: "Type an address with letters and numbers" }]}
             >
               <Input maxLength={SLUG_MAX} />
             </Form.Item>

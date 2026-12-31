@@ -24,6 +24,7 @@ import { ThemeAdminCard } from "@/styles/Theme";
 import PopupPreview from "./PopupPreview";
 import PopupSettingsForm from "./PopupSettingsForm";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
+import { updateLoadedForm } from "@/components/admin/forms/updateLoadedForm";
 
 export default function PopupEditorPage({ componentId }) {
   const [popup, setPopup] = useState(null);
@@ -232,10 +233,10 @@ export default function PopupEditorPage({ componentId }) {
             icon={<CheckOutlined />}
             loading={drawerSaving}
             disabled={drawerSaving}
-            onClick={async () => {
+            onClick={async (event) => {
               try {
                 setDrawerSaving(true);
-                await formRef.current?.update?.();
+                if ((await updateLoadedForm(event, formRef)) === false) return;
                 await loadPopup();
                 setDrawerOpen(false);
               } catch {

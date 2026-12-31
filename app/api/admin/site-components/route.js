@@ -513,6 +513,14 @@ export { default as ${componentId}EditForm } from "./EditForm";
     }
     writeFileSync(siteIndexPath, siteIndexContent, "utf8");
 
+    // The list the public pages render from. Without it the section is in the editor and not on the site.
+    const publicListPath = path.join(root, "components", "site", "publicComponents.js");
+    const publicList = readFileSync(publicListPath, "utf8");
+    const publicLine = `export { default as ${componentId} } from "./${componentId}/${componentId}";`;
+    if (!publicList.includes(publicLine)) {
+      writeFileSync(publicListPath, `${publicList.trimEnd()}\n${publicLine}\n`, "utf8");
+    }
+
     const metaDoc = await SiteComponentMeta.create({
       componentId,
       displayName,

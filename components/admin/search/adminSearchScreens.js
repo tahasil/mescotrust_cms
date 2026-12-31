@@ -7,6 +7,14 @@
 //
 // When a sidebar item or admin page is added, add it here as well.
 
+/** What the browser tab says: the screen, or for an editor the list it belongs to. */
+export function adminScreenTitle(pathname) {
+  if (pathname === "/admin/forbidden") return "Access denied | MESCO admin"; // not in the list: nobody looks for it
+  const screen = ADMIN_SEARCH_SCREENS.filter(({ href }) => pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  return `${screen ? `${screen.label} | ` : ""}MESCO admin`;
+}
+
 export const ADMIN_SEARCH_SCREENS = Object.freeze([
   { href: "/admin", label: "Dashboard", section: "General", keywords: ["home", "overview", "summary"] },
   { href: "/admin/documentation", label: "Documentation", section: "General", keywords: ["help", "guide", "manual", "how to"] },

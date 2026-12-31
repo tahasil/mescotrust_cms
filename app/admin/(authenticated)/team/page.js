@@ -28,6 +28,7 @@ import { formatDateTime } from "@/lib/formatDate";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
+import { addressWhileTyping } from "@/lib/admin/addressWhileTyping";
 
 const STATUS_COLORS = {
   draft: "default",
@@ -156,7 +157,7 @@ export default function AdminTeamListPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: trimmedName,
-          shortcode: createShortcode.trim() || slugify(trimmedName),
+          shortcode: slugify(createShortcode) || slugify(trimmedName),
           subTitle: createSubTitle.trim(),
           mainTitle: createMainTitle.trim() || trimmedName,
         }),
@@ -400,7 +401,8 @@ export default function AdminTeamListPage() {
               placeholder="e.g. senior-staff"
               value={createShortcode}
               maxLength={80}
-              onChange={(e) => setCreateShortcode(slugify(e.target.value))}
+              onChange={(e) => setCreateShortcode(addressWhileTyping(e.target.value))}
+              onBlur={(e) => setCreateShortcode(slugify(e.target.value))}
               addonBefore='[shortcode="'
               addonAfter='"]'
             />

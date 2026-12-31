@@ -28,6 +28,7 @@ import {
 import { LOCALE_OPTIONS } from "@/lib/localeOptions";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import { ThemeAdminCard } from "@/styles/Theme";
+import LoadFailed from "@/components/admin/loading/LoadFailed";
 import {
   ColorCodeInput,
   FormColor,
@@ -38,13 +39,14 @@ import {
 
 export default function FrontendThemeSettings() {
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
   const baselineRef = useRef({});
 
   useEffect(() => {
     loadThemeSettings(form, baselineRef)
-      .catch(() => message.error("Failed to load theme"))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [form]);
 
@@ -562,6 +564,8 @@ export default function FrontendThemeSettings() {
     },
   ];
 
+  if (failed) return <LoadFailed />;
+
   return (
     <Form
       form={form}
@@ -578,7 +582,7 @@ export default function FrontendThemeSettings() {
           </span>
         }
         extra={
-          <Button type="primary" htmlType="submit" loading={saving}>
+          <Button type="primary" htmlType="submit" loading={saving} disabled={loading}>
             Save
           </Button>
         }

@@ -277,7 +277,8 @@ export default function ComponentRenderer({
           return null;
         }
         if (!Component) {
-          return <UnavailableBlock key={key} baseComponent={baseComponent} />;
+          // Only for the page editor: a visitor can't do anything with it.
+          return showHidden ? <UnavailableBlock key={key} baseComponent={baseComponent} /> : null;
         }
 
         const sectionStyle = {};

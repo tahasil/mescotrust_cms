@@ -148,6 +148,7 @@ export default function AdminEventNewPage() {
           description: values.description || "",
           content: values.content || "",
           featuredImageDesktop: values.featuredImageDesktop || "",
+          featuredImageMobile: values.featuredImageMobile || "",
           startDate: toIsoStringOrNull(startDateValue),
           endDate: toIsoStringOrNull(endDateValue),
           time: timeStr,
@@ -256,7 +257,7 @@ export default function AdminEventNewPage() {
             <Form.Item
               name="slug"
               label="Slug"
-              rules={[{ required: true, whitespace: true, message: "Please enter the slug" }]}
+              rules={[{ required: true, whitespace: true, message: "Type an address with letters and numbers" }]}
               extra="Auto-generated from title."
             >
               <Input maxLength={SLUG_MAX} />
@@ -365,7 +366,7 @@ export default function AdminEventNewPage() {
               <Col xs={24} xl={12}>
                 <Card title="Featured Images" size="small">
                   <Row gutter={[12, 12]}>
-                    <Col xs={24}>
+                    <Col xs={24} md={12}>
                       <Card title="Desktop Image" size="small">
                         <Form.Item
                           name="featuredImageDesktop"
@@ -379,6 +380,17 @@ export default function AdminEventNewPage() {
                             cropWidth={DESKTOP_REQUIRED_WIDTH}
                             cropHeight={DESKTOP_REQUIRED_HEIGHT}
                             hintText={`Required size: ${DESKTOP_REQUIRED_TEXT}`}
+                          />
+                        </Form.Item>
+                      </Card>
+                    </Col>
+                    <Col xs={24} md={12}>
+                      <Card title="Mobile Image" size="small">
+                        <Form.Item name="featuredImageMobile" style={{ marginBottom: 0 }}>
+                          <MediaPickerInput
+                            placeholder="/media/..."
+                            uiVariant="stacked"
+                            hintText="Optional for mobile"
                           />
                         </Form.Item>
                       </Card>

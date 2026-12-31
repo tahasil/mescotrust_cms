@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -27,6 +27,7 @@ import TitleAndColorsSection from "@/components/admin/TitleAndColorsSection";
 import MediaPickerInput from "@/components/admin/media/MediaPickerInput";
 import TeamEmbed from "@/components/site/TeamEmbed/TeamEmbed";
 import { getTitleAndColorsConfig } from "@/lib/titleAndColorsConfig";
+import { showFirstError } from "@/components/admin/forms/saveFeedback";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const PREFIX = "committeeMembers";
@@ -168,6 +169,7 @@ export default function AdminTeamEditPage() {
   const [team, setTeam] = useState(null);
   const [themeColorOptions, setThemeColorOptions] = useState([]);
   const [form] = Form.useForm();
+  const formBoxRef = useRef(null);
   const ask = useAskBeforeClose(drawerOpen);
 
   const [reorderMovedIndex, setReorderMovedIndex] = useState(-1);
@@ -368,7 +370,7 @@ export default function AdminTeamEditPage() {
       setDrawerOpen(false);
     } catch (err) {
       if (err?.errorFields) {
-        message.error("Please fill in all required fields");
+        showFirstError(formBoxRef.current);
       } else {
         message.error(err?.message || "Failed to save team");
       }
@@ -448,7 +450,7 @@ export default function AdminTeamEditPage() {
           </Space>
         }
       >
-        <div {...ask.watch}>
+        <div ref={formBoxRef} {...ask.watch}>
           <Form preserve={true} form={form} layout="vertical">
             <Collapse
               destroyInactivePanel={false}

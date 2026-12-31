@@ -72,6 +72,7 @@ import { roleLabelFromKey } from "@/lib/rbac/constants";
 import { canAccessMenu } from "@/lib/rbac/clientPermissions";
 import { AdminAuthProvider } from "@/components/admin/AdminAuthContext";
 import AdminGlobalSearch from "@/components/admin/search/AdminGlobalSearch";
+import { adminScreenTitle } from "@/components/admin/search/adminSearchScreens";
 import {
   ADMIN_LOADING_STYLE,
   AdminLoadingSpinner,
@@ -753,6 +754,18 @@ export default function AdminLayoutClient({
     lastPathnameRef.current = pathname;
     if (isRecentAdminPopState() || window.location.hash) return;
     window.scrollTo(0, 0);
+  }, [pathname]);
+
+  // Every screen had the site's name in the browser tab. Next.js puts it back when it changes screens, hence the observer.
+  useEffect(() => {
+    const title = adminScreenTitle(pathname);
+    const apply = () => {
+      if (document.title !== title) document.title = title;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
   }, [pathname]);
 
   // Responsive detection
@@ -1700,6 +1713,11 @@ export default function AdminLayoutClient({
           }
           .admin-header .admin-search-input {
             display: none;
+          }
+          /* Tables scroll sideways here, so a shortcode stays on one line
+             instead of breaking into pieces of three letters. */
+          .admin-content .ant-table-cell code {
+            white-space: nowrap;
           }
         }
 

@@ -230,7 +230,7 @@ async function lookAtFocus() {
     last = scrollY;
   }
   const wrong = [];
-  const holder = e.closest("label") || e;
+  const holder = e.closest("label, .ant-select") || e; // a dropdown shows its value over its own search box
   const { pointerEvents } = e.style;
   e.style.pointerEvents = "auto"; // a button that can't be clicked right now is still there to see
   // A link over several lines has a box for each. One of them in sight is enough.

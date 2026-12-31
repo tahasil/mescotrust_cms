@@ -964,6 +964,7 @@ export default function CareersUpload(props = {}) {
                                 label="Specify Role / Position Name"
                                 rules={[
                                   { required: true, message: "Please specify the role or position name" },
+                                  wordsRule,
                                   {
                                     validator: (_, val) => {
                                       if (val && !normalizeText(val)) {

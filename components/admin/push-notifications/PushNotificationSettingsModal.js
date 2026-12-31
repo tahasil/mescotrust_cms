@@ -23,23 +23,21 @@ export default function PushNotificationSettingsModal({ open, onClose }) {
   const ask = useAskBeforeClose(open);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [previewValues, setPreviewValues] = useState({});
 
   useEffect(() => {
     if (open) {
       setLoading(true);
+      setLoaded(false);
       fetch(`/api/admin/push-notifications/settings?t=${Date.now()}`, { cache: "no-store" })
         .then((res) => res.json())
         .then((data) => {
-          if (data?.settings) {
-            const isBell = data.settings.showBellIcon === true;
-            const loaded = {
-              ...data.settings,
-              showBellIcon: isBell,
-            };
-            form.setFieldsValue(loaded);
-            setPreviewValues(loaded);
-          }
+          if (!data?.settings) throw new Error("No settings in the answer");
+          const values = { ...data.settings, showBellIcon: data.settings.showBellIcon === true };
+          form.setFieldsValue(values);
+          setPreviewValues(values);
+          setLoaded(true);
         })
         .catch(() => {
           message.error("Failed to load notification settings.");
@@ -97,6 +95,7 @@ export default function PushNotificationSettingsModal({ open, onClose }) {
             type="primary"
             icon={<SaveOutlined />}
             loading={saving || loading}
+            disabled={!loaded}
             onClick={handleSave}
             data-testid="save-card-settings-btn"
           >

@@ -55,26 +55,14 @@ export default function PopupsTable({
       ),
     },
     {
-      title: "Publish",
-      dataIndex: "status",
+      // One answer to "do visitors get it?": a draft that was "Enabled" in green looked as if it was on the website.
+      title: "On the website",
       key: "status",
-      width: 120,
-      render: (status) => (
-        <Tag color={status === "published" ? "green" : "default"}>
-          {status === "published" ? "Published" : "Draft"}
-        </Tag>
-      ),
-    },
-    {
-      title: "Enabled",
-      dataIndex: "enabled",
-      key: "enabled",
-      width: 120,
-      render: (enabled) => (
-        <Tag color={enabled ? "green" : "default"}>
-          {enabled ? "Enabled" : "Disabled"}
-        </Tag>
-      ),
+      width: 190,
+      render: (_, record) => {
+        const why = [record.status !== "published" && "draft", !record.enabled && "disabled"].filter(Boolean).join(" and ");
+        return <Tag color={why ? "default" : "green"}>{why ? `No, ${why}` : "Yes"}</Tag>;
+      },
     },
     {
       title: "Actions",

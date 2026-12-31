@@ -199,7 +199,7 @@ export default function AdminBlogNewPage() {
             <Form.Item
               name="slug"
               label="Slug"
-              rules={[{ required: true, whitespace: true, message: "Please enter the slug" }]}
+              rules={[{ required: true, whitespace: true, message: "Type an address with letters and numbers" }]}
               extra="Auto-generated from title."
             >
               <Input placeholder="post-slug" maxLength={SLUG_MAX} />

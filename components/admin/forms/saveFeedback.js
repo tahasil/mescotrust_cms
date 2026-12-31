@@ -27,7 +27,7 @@
  * antd Collapse panel holding the first error is opened automatically.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, message } from "antd";
 
 const STATUS_HINTS = {
@@ -146,6 +146,23 @@ export function scrollToFirstError(form, errorFields, revealField, container) {
   }, 0);
 }
 
+/**
+ * Says what's wrong with the first refused field in `container`, opens the closed groups around it and goes there.
+ * For windows and panels: "Please fill in all required fields" was all they said, with the field in a closed group.
+ */
+export function showFirstError(container) {
+  // The errors are on the page one render after validateFields() has refused.
+  setTimeout(() => {
+    const item = container?.querySelector?.(".ant-form-item-has-error");
+    if (!item) return;
+    const label = item.querySelector(".ant-form-item-label label")?.textContent.trim();
+    const text = item.querySelector(".ant-form-item-explain-error")?.textContent.trim() || "Check this field";
+    message.error(label && !text.toLowerCase().includes(label.toLowerCase()) ? `${label}: ${text}` : text, 6);
+    const opened = openCollapsedPanels(item);
+    setTimeout(() => item.scrollIntoView({ behavior: "smooth", block: "center" }), opened ? 320 : 0);
+  }, 100);
+}
+
 export function SaveErrorAlert({ error, onClose, style }) {
   if (!error) return null;
   return (
@@ -174,6 +191,33 @@ export function SaveErrorAlert({ error, onClose, style }) {
   );
 }
 
+function notSavedYet(fields) {
+  return {
+    title: "Not saved yet",
+    detail:
+      fields.length === 1
+        ? "1 field needs fixing before this can be saved."
+        : `${fields.length} fields need fixing before this can be saved.`,
+    items: fields.map((field) => field.text),
+    fields,
+  };
+}
+
+/** A field that isn't on the page (its group was closed) or is still being checked counts as wrong. */
+function stillWrong(form, fields) {
+  const onPage = new Map(form.getFieldsError().map((entry) => [entry.name.join("."), entry.errors]));
+  return fields.filter(({ name }) => {
+    const errors = onPage.get([].concat(name).join("."));
+    return !errors || errors.length > 0 || form.isFieldValidating(name);
+  });
+}
+
+/** The field a server refusal is about, when it's one that is on the page. */
+function refusedField(form, text) {
+  const field = /slug already exists/i.test(text) ? "slug" : null;
+  return field && form.getFieldsError().some((entry) => entry.name.join(".") === field) ? field : null;
+}
+
 export function useSaveFeedback({ form, revealField, labels, containerRef } = {}) {
   const [error, setError] = useState(null);
   const alertRef = useRef(null);
@@ -183,6 +227,17 @@ export function useSaveFeedback({ form, revealField, labels, containerRef } = {}
   labelsRef.current = labels;
 
   const clear = useCallback(() => setError(null), []);
+
+  // Each field put right leaves the list, and the box goes with the last one. It used to stay until the next save.
+  const listed = error?.fields;
+  useEffect(() => {
+    if (!form || !listed?.length) return undefined;
+    const timer = setInterval(() => {
+      const left = stillWrong(form, listed);
+      if (left.length < listed.length) setError(left.length ? notSavedYet(left) : null);
+    }, 400);
+    return () => clearInterval(timer);
+  }, [form, listed]);
 
   const showAlert = useCallback((next, { scroll = true } = {}) => {
     setError(next);
@@ -205,10 +260,19 @@ export function useSaveFeedback({ form, revealField, labels, containerRef } = {}
   const failFromResponse = useCallback(
     async (res, fallback = "Save failed", title) => {
       const text = await readApiError(res, fallback);
+      const field = form ? refusedField(form, text) : null;
+      if (field) {
+        // "Already exists" from the server belongs at the field, not only at the top of the editor.
+        form.setFields([{ name: field, errors: [text] }]);
+        message.error(text, 6);
+        showAlert({ title: title || fallback, detail: text, fields: [{ name: field, text }] }, { scroll: false });
+        scrollToFirstError(form, [{ name: field, errors: [text] }], revealRef.current, containerRef);
+        return text;
+      }
       fail(text, title || fallback);
       return text;
     },
-    [fail],
+    [fail, form, showAlert, containerRef],
   );
 
   const failFromException = useCallback(
@@ -225,19 +289,15 @@ export function useSaveFeedback({ form, revealField, labels, containerRef } = {}
       const errorFields = Array.isArray(info?.errorFields) ? info.errorFields : [];
       if (errorFields.length === 0) return;
       const names = labelsRef.current || {};
-      const items = errorFields.map((f) => {
-        const key = fieldLabel(f);
-        const label = names[key] || "";
-        const msg = Array.isArray(f.errors) && f.errors[0] ? f.errors[0] : "Check this field";
-        return label ? `${label}: ${msg}` : msg;
-      });
-      const count = errorFields.length;
-      const summary =
-        count === 1
-          ? "1 field needs fixing before this can be saved."
-          : `${count} fields need fixing before this can be saved.`;
-      message.error(summary, 5);
-      showAlert({ title: "Not saved yet", detail: summary, items }, { scroll: false });
+      const next = notSavedYet(
+        errorFields.map((f) => {
+          const label = names[fieldLabel(f)] || "";
+          const msg = Array.isArray(f.errors) && f.errors[0] ? f.errors[0] : "Check this field";
+          return { name: f.name, text: label ? `${label}: ${msg}` : msg };
+        }),
+      );
+      message.error(next.detail, 5);
+      showAlert(next, { scroll: false });
       scrollToFirstError(form, errorFields, revealRef.current, containerRef);
     },
     [form, showAlert, containerRef],

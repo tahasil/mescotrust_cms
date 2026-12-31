@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Collapse,
@@ -31,7 +31,9 @@ import { formatDateTime } from "@/lib/formatDate";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
 import TestimonialEntriesTable from "@/components/admin/testimonials/TestimonialEntriesTable";
+import { showFirstError } from "@/components/admin/forms/saveFeedback";
 import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
+import { addressWhileTyping } from "@/lib/admin/addressWhileTyping";
 
 const STATUS_COLORS = {
   draft: "default",
@@ -102,6 +104,7 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
   const isEdit = Boolean(record?._id);
   const [form] = Form.useForm();
   const ask = useAskBeforeClose(open);
+  const formBoxRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -163,7 +166,7 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
       const payload = {
         name: values.name,
         style: values.style,
-        shortcode: values.shortcode,
+        shortcode: String(values.shortcode || "").replace(/-+$/, ""), // saved with Enter, the field is never left
         subTitle: values.subTitle ?? "",
         mainTitle: values.mainTitle ?? "",
         status: values.status,
@@ -189,7 +192,7 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
       onClose();
     } catch (err) {
       if (err?.errorFields) {
-        message.error("Please fill in all required fields");
+        showFirstError(formBoxRef.current);
       } else {
         message.error(err?.message || "Failed to save testimonial");
       }
@@ -225,6 +228,7 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
             type="primary"
             icon={<CheckOutlined />}
             loading={saving}
+            disabled={loadingDetail}
             onClick={handleSave}
           >
             {isEdit ? "Update" : "Create"}
@@ -237,7 +241,7 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
           <Spin size="large" />
         </div>
       ) : (
-        <div {...ask.watch}>
+        <div ref={formBoxRef} {...ask.watch}>
           <Form preserve={true} form={form} layout="vertical" initialValues={{ status: "published", style: "card" }}>
             <Collapse
               destroyInactivePanel={false}
@@ -295,9 +299,8 @@ function TestimonialFormDrawer({ open, record, onClose, onSaved }) {
                             maxLength={80}
                             addonBefore='[shortcode="'
                             addonAfter='"]'
-                            onChange={(e) =>
-                              form.setFieldValue("shortcode", slugify(e.target.value))
-                            }
+                            onChange={(e) => form.setFieldValue("shortcode", addressWhileTyping(e.target.value))}
+                            onBlur={(e) => form.setFieldValue("shortcode", slugify(e.target.value))}
                           />
                         </Form.Item>
                       </Col>

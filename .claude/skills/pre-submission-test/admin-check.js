@@ -126,6 +126,34 @@ async function firstKey(tab, page, size) {
   }
 }
 
+/**
+ * Does Save already work while the screen waits for its content, or after the content couldn't be fetched? The form
+ * then holds built-in values, and saving puts them over the real ones: a whole theme, or a section without its text.
+ */
+async function saveTooEarly(tab, page, size) {
+  if (page.endsWith("/new")) return;
+  const slow = (route) => new Promise((done) => setTimeout(done, 7000)).then(() => route.continue());
+  const down = (route) => route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Test failure"}' });
+  for (const [rule, answer] of [["save works before the screen has loaded", slow], ["save works though loading failed", down]]) {
+    const handler = (route) => (route.request().method() !== "GET" || route.request().url().includes("/api/auth/") ? route.fallback() : answer(route).catch(() => {}));
+    await tab.route("**/api/**", handler);
+    await tab.goto(BASE + page, { waitUntil: "domcontentloaded" });
+    await tab.waitForTimeout(3500);
+    const working = async (where) => {
+      const names = await tab.locator("main button:visible:enabled").filter({ hasText: /^\W*(save|update|publish)\b/i }).allInnerTexts();
+      for (const name of new Set(names)) add(rule, page, size, `"${name.trim()}"${where}`);
+    };
+    await working("");
+    for (const part of (await tab.locator("main [role=tab][aria-selected=false]:visible").all()).slice(0, 6)) {
+      const name = await part.innerText().catch(() => "");
+      await part.click({ timeout: 2000 }).catch(() => {});
+      await tab.waitForTimeout(400);
+      await working(` under ${name.trim()}`);
+    }
+    await tab.unroute("**/api/**", handler);
+  }
+}
+
 /** Look at the screen as it is now. */
 function look() {
   const seen = (e) => {
@@ -267,6 +295,14 @@ async function check(context, page, size, links) {
       covered.push({ page, situation: "keyboard", by: "admin check" });
     }
     if (size === "desktop") await firstKey(tab, page, size);
+    for (const m of new Set(failed)) add("failed request", page, size, m);
+    failed.length = 0;
+    if (size === "desktop") {
+      const before = errors.length;
+      await saveTooEarly(tab, page, size);
+      failed.length = 0; // these were ours
+      errors.length = before;
+    }
     if (TRY) {
       await tab.goto(BASE + page, { waitUntil: "domcontentloaded" });
       await tab.waitForTimeout(2500);

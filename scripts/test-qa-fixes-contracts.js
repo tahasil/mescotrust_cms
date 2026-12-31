@@ -773,3 +773,153 @@ test("41. the notifications card leaves room for what Tab reaches", () => {
   assert.match(widget, /ref=\{setCard\}\s*className="mesco-push-card"/);
   assert.match(widget, /\}, \[card\]\);/);
 });
+
+test("42. Update and Save do nothing before the content is there, or when it couldn't be fetched", async () => {
+  const { JSDOM } = require("jsdom");
+  const { document } = new JSDOM(`<div class="ant-drawer"><button>Update</button><div class="ant-drawer-body"><div class="ant-spin"></div></div></div>`).window;
+  const source = read("components/admin/forms/updateLoadedForm.js").replace(/^"use client";|^import .*$/gm, "").replace("export async function updateLoadedForm", "return async function updateLoadedForm");
+  const told = [];
+  let shown = 0;
+  const updateLoadedForm = new Function("message", "showFirstError", source)({ info: (text) => told.push(text) }, () => { shown += 1; });
+  let updates = 0;
+  const form = { current: { update: () => { updates += 1; return "saved"; } } };
+  const event = { currentTarget: document.querySelector("button") };
+  assert.strictEqual(await updateLoadedForm(event, form), false, "only a spinner in the panel: nothing is saved");
+  assert.deepStrictEqual([updates, told.length], [0, 1]);
+  document.querySelector(".ant-drawer-body").innerHTML = '<form class="ant-form"><div class="ant-form-item"><input></div></form>';
+  assert.strictEqual(await updateLoadedForm(event, form), "saved");
+  assert.strictEqual(updates, 1);
+  // A refused field is named, not only in a closed group nobody sees.
+  form.current.update = () => Promise.reject(new Error("refused"));
+  await assert.rejects(updateLoadedForm(event, form));
+  assert.strictEqual(shown, 2, "looked for a refused field after both");
+
+  // Every panel goes through it. Popups, Appearance, the page editor, Components and Gallery each had their own.
+  const files = ["components/admin", "app/admin"].flatMap((folder) => fs.readdirSync(path.join(__dirname, "..", folder), { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => `${folder}/${f}`));
+  assert.deepStrictEqual(files.filter((f) => !f.endsWith("updateLoadedForm.js") && /\.current\??\.update\b/.test(read(f))), []);
+  assert.strictEqual(files.filter((f) => /updateLoadedForm\(event, /.test(read(f)) && !f.endsWith("updateLoadedForm.js")).length, 5);
+
+  // A failed fetch of the theme is a failure, not an empty theme.
+  assert.match(read("components/admin/theme/shared.js"), /const res = await fetch\("\/api\/theme"\);\s*if \(!res\.ok\) throw/);
+  const screens = ["components/admin/theme/AdminThemeSettings.js", "components/admin/theme/FrontendThemeSettings.js", "components/admin/AppearanceEditor.js", ...["media/settings", "chatbot", "pages/[id]", "blogs/[id]", "events/[id]"].map((s) => `app/admin/(authenticated)/${s}/page.js`)];
+  for (const screen of screens) assert.match(read(screen), /<LoadFailed \/>/, screen);
+  // The section forms fall back to their sample text when their own fetch fails, so Components asks first.
+  assert.match(read("app/admin/(authenticated)/components/[id]/edit/page.js"), /<SectionContentGate componentId=\{record\.componentId\}>\s*<div [^>]*>\s*<EditFormComp/);
+  assert.match(read("components/admin/forms/SectionContentGate.js"), /if \(state === "failed"\) return <LoadFailed \/>/);
+});
+
+test("43. Update keeps what's in the groups of fields nobody opened", () => {
+  // validateFields() answers only with the fields that are on the page, and a closed group isn't until it's opened.
+  // From 20 October to 31 December "Welcome to MESCO" and "Our Impact" lost all their other text this way.
+  const forms = ["components/site", "components/appearance", "components/admin"].flatMap((folder) => fs.readdirSync(path.join(__dirname, "..", folder), { recursive: true }).filter((f) => f.endsWith("Form.js")).map((f) => `${folder}/${f}`));
+  const grouped = forms.filter((f) => /<Collapse|<Tabs/.test(read(f)));
+  assert.ok(grouped.length > 70, "the search still finds the section forms");
+  const partial = grouped.filter((f) => !read(f).includes("getFieldsValue(true)") && !/\.map\(\(item\) => \(\{ \.\.\.item, forceRender: true \}\)\)/.test(read(f)));
+  assert.deepStrictEqual(partial, []);
+  for (const f of grouped.filter((x) => read(x).includes("getFieldsValue(true)"))) assert.doesNotMatch(read(f), /\bvalues = await form\.validateFields\(\)/, f);
+  // Form.useWatch() has no value either while the group is closed. An effect that writes to the form asks the form.
+  const guessing = forms.flatMap((f) => {
+    const src = read(f);
+    const watched = [...src.matchAll(/const (\w+) = Form\.useWatch\("(\w+)", form\)/g)];
+    const effects = src.split(/\n  useEffect\(/).slice(1).map((part) => part.slice(0, part.search(/\n  \}, \[|\n  \}\);/))).filter((body) => /form\.setFields?Values?\(/.test(body));
+    return watched.filter(([, name, field]) => effects.some((body) => new RegExp(`\\b${name}\\b`).test(body) && !body.includes(`form.getFieldValue("${field}")`))).map(([, , field]) => `${f}: ${field}`);
+  });
+  assert.deepStrictEqual(guessing, []);
+  const role = read("app/api/admin/rbac/roles/[key]/route.js");
+  assert.match(role, /const users = sameRights \? \[\] : await/, "saving a role as it is signs nobody out");
+});
+
+test("44. every section in the editor is also on the public site", () => {
+  // Modal was missing from the public list: visitors would have got a grey box "Unavailable block: LeaveusamessageModal".
+  const { SITE_COMPONENT_IDS } = new Function(`${read("lib/siteComponentRegistry.js").replace(/export /g, "")}; return { SITE_COMPONENT_IDS };`)();
+  const publicList = read("components/site/publicComponents.js");
+  assert.ok(SITE_COMPONENT_IDS.length > 60);
+  assert.deepStrictEqual(SITE_COMPONENT_IDS.filter((id) => !publicList.includes(`export { default as ${id} } from "./${id}/${id}";`)), []);
+  assert.match(read("app/api/admin/site-components/route.js"), /writeFileSync\(publicListPath/, "a new section is added to it");
+  assert.match(read("components/cms/ComponentRenderer.js"), /return showHidden \? <UnavailableBlock/, "the grey box is for the page editor only");
+});
+
+test("45. saved robots.txt and sitemap follow the site to a new address, and each admin screen has its own tab title", () => {
+  const source = read("lib/siteFiles.js");
+  const withOwnAddress = new Function(`return ${source.slice(source.indexOf("export function withOwnAddress") + 7, source.indexOf("\nfunction siteFileMode"))}`)();
+  assert.strictEqual(
+    withOwnAddress("robots", "User-agent: *\nDisallow: /admin\n\nSitemap: https://demo.example.org/sitemap.xml\n", "https://mesco.example"),
+    "User-agent: *\nDisallow: /admin\n\nSitemap: https://mesco.example/sitemap.xml\n",
+  );
+  assert.strictEqual(withOwnAddress("robots", "Sitemap: https://news.example.org/news-sitemap.xml", "https://mesco.example"), "Sitemap: https://news.example.org/news-sitemap.xml", "another file is left alone");
+  assert.strictEqual(withOwnAddress("sitemap", "<url><loc>https://demo.example.org/about-us</loc></url>", "https://mesco.example"), "<url><loc>https://mesco.example/about-us</loc></url>");
+  assert.match(source, /content: withOwnAddress\(normalizedType, saved\.content,/);
+
+  const { adminScreenTitle } = new Function(`${read("components/admin/search/adminSearchScreens.js").replace(/^export /gm, "")}; return { adminScreenTitle };`)();
+  assert.strictEqual(adminScreenTitle("/admin"), "Dashboard | MESCO admin");
+  assert.strictEqual(adminScreenTitle("/admin/pages"), "Pages | MESCO admin");
+  assert.strictEqual(adminScreenTitle("/admin/pages/new"), "Add page | MESCO admin");
+  assert.strictEqual(adminScreenTitle("/admin/pages/6a1b"), "Pages | MESCO admin");
+  assert.strictEqual(adminScreenTitle("/admin/forbidden"), "Access denied | MESCO admin");
+  assert.strictEqual(adminScreenTitle("/admin/something-else"), "MESCO admin");
+  assert.match(read("components/admin/AdminLayoutClient.js"), /const title = adminScreenTitle\(pathname\);/);
+});
+
+test("46. an address or shortcode can be typed with its hyphens, and Publish names sections with sample text", () => {
+  const { addressWhileTyping } = require("../lib/admin/addressWhileTyping.js");
+  const type = (text) => [...text].reduce((value, key) => addressWhileTyping(value + key), "");
+  assert.strictEqual(type("about-us"), "about-us", "typed key by key (it became aboutus)");
+  assert.strictEqual(type("About us 2027"), "about-us-2027");
+  assert.strictEqual(type(" - about"), "about");
+
+  // No field may cut off its own last hyphen on every key. Filling the address from the title is fine.
+  const wrong = [];
+  const files = ["app/admin", "components/admin"].flatMap((folder) =>
+    fs.readdirSync(path.join(__dirname, "..", folder), { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => `${folder}/${f}`));
+  for (const file of files) {
+    const source = read(file);
+    for (const [, name, field] of source.matchAll(/name="(slug|shortcode)"([\s\S]*?)<\/Form\.Item>/g)) {
+      if (/onChange=\{[^}]*?(?:slugify|toUrlSlug)\(e\.target\.value\)/.test(field)) wrong.push(`${file}: ${name}`);
+    }
+    for (const [, value, change] of source.matchAll(/value=\{(\w*[sS]hortcode)\}([\s\S]{0,600}?)\/>/g)) {
+      if (/onChange=\{\(e\) => \w+\((?:slugify|toUrlSlug)\(/.test(change)) wrong.push(`${file}: ${value}`);
+    }
+  }
+  assert.deepStrictEqual(wrong, []);
+
+  const { sectionsWithSampleText, publishQuestion } = require("../lib/admin/sampleText.js");
+  const layout = [
+    { baseComponent: "InMedia", props: { items: [{ text: "<p>Lorem&nbsp;<b>ipsum</b> dolor</p>" }] } },
+    { baseComponent: "TextBlock", hidden: true, props: { text: "Lorem ipsum" } },
+    { baseComponent: "Mission", props: { text: "Education for all", image: null } },
+  ];
+  assert.deepStrictEqual(sectionsWithSampleText(layout), ["In Media"]);
+  assert.strictEqual(publishQuestion("/a", layout.slice(2)), "It will be visible to everyone at /a.");
+  assert.match(publishQuestion("/a", layout), /sample text \("Lorem ipsum"\) in: In Media\./);
+  for (const page of ["new", "[id]"]) {
+    assert.match(read(`app/admin/(authenticated)/pages/${page}/page.js`), /content: publishQuestion\(path, layoutRef\.current\)/);
+  }
+  assert.match(read("lib/validateLayout.js"), /it's the sample the section came with/);
+});
+
+test("47. the box over an editor loses each mistake as it's put right, and says a taken address at its field", () => {
+  const source = read("components/admin/forms/saveFeedback.js");
+  const from = source.indexOf("function notSavedYet(");
+  const { notSavedYet, stillWrong, refusedField } = new Function(
+    `${source.slice(from, source.indexOf("export function useSaveFeedback("))}; return { notSavedYet, stillWrong, refusedField };`,
+  )();
+  const form = (errors, checking = []) => ({
+    getFieldsError: () => Object.entries(errors).map(([name, list]) => ({ name: name.split("."), errors: list })),
+    isFieldValidating: (name) => checking.includes([].concat(name).join(".")),
+  });
+  const fields = [{ name: ["title"], text: "Enter a title" }, { name: ["slug"], text: "Enter an address" }];
+  assert.deepStrictEqual(stillWrong(form({ title: [], slug: ["x"] }), fields).map((f) => f.name[0]), ["slug"]);
+  assert.strictEqual(stillWrong(form({ title: [], slug: [] }), fields).length, 0);
+  assert.strictEqual(stillWrong(form({ title: [], slug: [] }, ["slug"]), fields).length, 1, "still being checked");
+  assert.strictEqual(stillWrong(form({ title: [] }), fields).length, 1, "a field in a closed group stays on the list");
+  assert.match(notSavedYet(fields.slice(1)).detail, /^1 field needs/);
+  assert.strictEqual(refusedField(form({ slug: [] }), "A page with this slug already exists"), "slug");
+  assert.strictEqual(refusedField(form({ title: [] }), "A page with this slug already exists"), null);
+  assert.strictEqual(refusedField(form({ slug: [] }), "Server error"), null);
+
+  const rsvp = read("components/admin/events/EventRsvpFields.js");
+  assert.doesNotMatch(rsvp, /min=\{1\}/, "-5 became 1 without a word");
+  assert.match(rsvp, /Capacity must be 1 or more/);
+  assert.match(read("app/admin/(authenticated)/events/new/page.js"), /name="featuredImageMobile"/);
+  assert.doesNotMatch(read("app/admin/(authenticated)/users/page.js"), /roleOptions\.find\(\(role\) => role\.value === "editor"\)/);
+});

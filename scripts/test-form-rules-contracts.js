@@ -179,7 +179,7 @@ test("8. alumni sign-in and reply buttons say what's missing instead of being gr
 test("9. every error message is tied to its field and announced", () => {
   const forms = {
     "components/forms/ContactForm.js": 5,
-    "components/site/Volunteer/Volunteer.js": 6,
+    "components/site/Volunteer/Volunteer.js": 9,
     "components/site/VolunteersFeedback/VolunteersFeedback.js": 4,
     "components/site/EventRegistrationForm/EventRegistrationForm.js": 7,
     "components/blog/BlogComments.js": 3,
@@ -263,12 +263,27 @@ test("13. a text field takes any script and dates, but not only symbols, on ever
     assert.match(read(file), /!hasWords\(/, file);
   }
   for (const [file, fields] of [
-    ["components/site/CareersUpload/CareersUpload.js", ["qualification", "coverLetter"]],
-    ["components/site/InternshipUpload/InternshipUpload.js", ["startDate", "statement"]],
+    ["components/site/CareersUpload/CareersUpload.js", ["customPosition", "qualification", "coverLetter"]],
+    ["components/site/InternshipUpload/InternshipUpload.js", ["customRole", "skills", "startDate", "statement"]],
     ["components/site/LeaveusamessageModal/LeaveusamessageModal.js", ["message"]],
   ]) {
-    for (const field of fields) assert.match(read(file), new RegExp(`name="${field}"[^>]*?rules=\\{\\[[^\\]]*wordsRule\\]\\}`), `${file}: ${field}`);
+    for (const field of fields) assert.match(read(file), new RegExp(`name="${field}"[^>]*?rules=\\{\\[[^\\]]*?wordsRule\\b`), `${file}: ${field}`);
+    // Every box to type in has a rule: a field added later, or missed as "skills" was, fails here.
+    const boxes = [...read(file).matchAll(/<Form\.Item\b((?:(?!<\/Form\.Item>)[\s\S])*?)<(?:Input|Input\.TextArea|TextArea)\b/g)].map((m) => m[1]);
+    for (const box of boxes.filter((b) => /name="/.test(b))) assert.match(box, /rules=\{/, `${file}: ${box.match(/name="(\w+)"/)[1]}`);
   }
+  // Volunteer's optional fields, field by field.
+  const volunteer = read("components/site/Volunteer/Volunteer.js");
+  const getErrors = volunteer.slice(volunteer.indexOf("const getErrors = (formData) => {"), volunteer.indexOf("const checkOnLeave"));
+  const names = [...new Set([...getErrors.matchAll(/\berror[A-Z]\w+/g)].map((m) => m[0]))];
+  const rules = require("../lib/formValidation.js");
+  const helpers = ["normalizeText", "isValidName", "isValidEmail", "isValidPhoneNumber", "isValidAge", "hasMinText", "hasWords", "WORDS_ERROR"];
+  const check = new Function(...names, "MINIMUM_AGE", ...helpers, `${getErrors}; return getErrors;`)(...names, 18, ...helpers.map((h) => rules[h]));
+  const answers = { name: "Asha Rao", email: "a@example.com", phone: "9876543210", age: "30", availability: "10", motivation: "I want to help" };
+  const wrong = (more) => Object.keys(check(new Map(Object.entries({ ...answers, ...more }))));
+  assert.deepStrictEqual(wrong({}), []);
+  assert.deepStrictEqual(wrong({ education: "B.Com", occupation: "Teacher", experience: "2 years" }), []);
+  assert.deepStrictEqual(wrong({ education: "!!!!", occupation: "...", experience: "???" }), ["education", "occupation", "experience"]);
 });
 
 test("14. footer feedback and the message pop-up refuse a name like '123', and a month has at most 744 volunteer hours", () => {

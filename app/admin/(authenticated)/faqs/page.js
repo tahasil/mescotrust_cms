@@ -373,10 +373,10 @@ export default function AdminFaqsPage() {
 
   const columns = [
     {
-      title: "#",
+      title: "Order",
       dataIndex: "order",
       key: "order",
-      width: 65,
+      width: 75,
       align: "center",
       render: (val) => <Text style={{ color: "#888", fontWeight: 600 }}>{val ?? 0}</Text>,
     },

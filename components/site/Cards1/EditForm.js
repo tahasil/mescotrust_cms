@@ -247,7 +247,9 @@ function Cards1EditForm(
   }, [form, isPageBlock, initialDataProp]);
 
   useEffect(() => {
-    const variant = normalizeVariant(selectedVariant);
+    // The watched value is empty until the group with the style is opened. Taken for "style1" then, it switched
+    // the hover effect of the chosen style on again at the next Update.
+    const variant = normalizeVariant(form.getFieldValue("cards1Variant") ?? selectedVariant);
     const rawMap = form.getFieldValue("cards1HoverEnabledByVariant");
     const currentMap = normalizeHoverEnabledByVariant(
       rawMap ?? hoverEnabledByVariant,
