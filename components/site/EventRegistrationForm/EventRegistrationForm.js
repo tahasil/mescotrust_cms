@@ -310,6 +310,7 @@ export default function EventRegistrationForm(props = {}) {
         message: "Success",
         description: successMessage,
         placement: "bottomRight",
+        duration: 20, // the form is empty again, so this is the only sign that it went through
       });
       formRef.current?.reset();
       setErrors({});

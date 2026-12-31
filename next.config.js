@@ -7,18 +7,27 @@ const nextConfig = {
   compiler: {
     styledComponents: true,
   },
+  // Next's own picture resizer (/_next/image) stays off: it fetched and opened pictures from any address
+  // on the internet for anyone who asked, and no page uses it. /media/<id> does the resizing.
   images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "**" },
-    ],
+    unoptimized: true,
   },
   async rewrites() {
-    return [
-      {
-        source: "/media/:id([0-9a-fA-F]{24})",
-        destination: "/api/media/:id",
-      },
-    ];
+    return {
+      // Before the files in public/: CVs and form files open only for staff who are signed in.
+      beforeFiles: [
+        {
+          source: "/uploads/:folder(careers|internships|forms)/:path*",
+          destination: "/api/admin/submission-files/:folder/:path*",
+        },
+      ],
+      afterFiles: [
+        {
+          source: "/media/:id([0-9a-fA-F]{24})",
+          destination: "/api/media/:id",
+        },
+      ],
+    };
   },
   async headers() {
     return [

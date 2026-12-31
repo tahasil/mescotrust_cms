@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Table, Button, Space, Tag, Input, Select, message } from "antd";
+import { Table, Button, Popconfirm, Space, Tag, Input, Select, message } from "antd";
 import { SearchOutlined, MailOutlined, ReloadOutlined } from "@ant-design/icons";
 import { formatDate } from "@/lib/formatDate";
 import { ThemeAdminCard } from "@/styles/Theme";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
+import { useAdminPermission } from "@/components/admin/AdminAuthContext";
 
 const SUBSCRIBERS_SEARCH_STORAGE_KEY = "admin-subscribers-search-query-v1";
 const SUBSCRIBERS_STATUS_STORAGE_KEY = "admin-subscribers-status-filter-v1";
@@ -21,6 +22,7 @@ const SUBSCRIBER_EXPORT_COLUMNS = [
 ];
 
 export default function AdminSubscribersPage() {
+  const canEdit = useAdminPermission("submissions.edit");
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -75,6 +77,21 @@ export default function AdminSubscribersPage() {
     fetchSubscribers(1, search, statusFilter);
     setPage(1);
   }, [statusFilter, search]);
+
+  const changeStatus = async (subscriber, status) => {
+    try {
+      const res = await fetch(`/api/admin/subscribers/${subscriber._id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
+      message.success(status === "active" ? `${subscriber.email} is on the list again` : `${subscriber.email} is off the list`);
+      fetchSubscribers(page, search, statusFilter);
+    } catch (err) {
+      message.error(err?.message || "Could not change the subscriber");
+    }
+  };
 
   return (
     <ThemeAdminCard
@@ -159,6 +176,31 @@ export default function AdminSubscribersPage() {
             key: "date",
             width: 140,
             render: (d) => formatDate(d),
+          },
+          {
+            title: "Actions",
+            key: "actions",
+            width: 130,
+            render: (_, subscriber) =>
+              subscriber.status === "active" ? (
+                <Popconfirm
+                  title={`Take ${subscriber.email} off the list?`}
+                  description="Do this when they ask for it. They can sign up again on the website."
+                  okText="Unsubscribe"
+                  onConfirm={() => changeStatus(subscriber, "unsubscribed")}
+                >
+                  <Button type="link" size="small" style={{ padding: 0 }} disabled={!canEdit}>Unsubscribe</Button>
+                </Popconfirm>
+              ) : (
+                <Popconfirm
+                  title={`Put ${subscriber.email} back on the list?`}
+                  description="Only if they were taken off by mistake or asked to be put back."
+                  okText="Put back"
+                  onConfirm={() => changeStatus(subscriber, "active")}
+                >
+                  <Button type="link" size="small" style={{ padding: 0 }} disabled={!canEdit}>Put back</Button>
+                </Popconfirm>
+              ),
           },
         ]}
       />

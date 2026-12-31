@@ -435,7 +435,7 @@ function normalizeSlide(s) {
   };
 }
 
-export async function GET() {
+export async function GET(req) {
   const headers = { "Cache-Control": "no-store, no-cache, must-revalidate" };
   try {
     await connectDB();
@@ -486,6 +486,11 @@ export async function GET() {
     for (const k of SUBSCRIBE_KEYS) {
       normalized[k] = plain[k] != null ? String(plain[k]).trim() : "";
     }
+    // The admin's editors read every section's saved settings from here. Anyone
+    // else (the login page, the comments switch) gets the theme's own only.
+    const signedIn = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+    if (!signedIn) return NextResponse.json(normalized, { headers });
+
     // Merge non-theme-owned props from registered site components.
     const comps = await Component.find({
       baseComponent: { $in: getRegistryIdsFromDisk() },

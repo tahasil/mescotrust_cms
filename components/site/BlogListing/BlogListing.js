@@ -7,13 +7,9 @@ import styled, { keyframes } from "styled-components";
 import { FullWidthBackground, getColor, getTextColor, MainTitle, PageContainer } from "@/styles/Theme";
 import BlogSidebarFull from "@/components/blog/BlogSidebarFull";
 import MediaImage from "@/components/shared/MediaImage";
-import { getBlogImageSources } from "@/components/blog/blogDisplay";
+import { formatPostDate, getBlogImageSources } from "@/components/blog/blogDisplay";
 import { getBlogSectionStyles } from "@/components/blog/blogSectionStyles";
-
-const MONTHS = [
-  "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
-  "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
-];
+import { blogListingPageSize } from "@/lib/blogs/listingQuery";
 
 const revealBlogCard = keyframes`
   from {
@@ -165,13 +161,6 @@ function color(value, fallback) {
   return key ? getColor(key) : fallback;
 }
 
-function formatDate(dateStr) {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return "";
-  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}, ${date.getUTCFullYear()}`;
-}
-
 function queryFromSearchParams(input) {
   const params = new URLSearchParams(input || "");
   return {
@@ -181,19 +170,35 @@ function queryFromSearchParams(input) {
   };
 }
 
+const EMPTY_LIST = { items: [], total: 0, totalPages: 1 };
+
+function toList(response) {
+  return {
+    items: Array.isArray(response?.items) ? response.items : [],
+    total: Number(response?.total) || 0,
+    totalPages: Math.max(1, Number(response?.totalPages) || 1),
+  };
+}
+
 export default function BlogListing(props) {
   const pathname = usePathname() || "/blog";
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryString = searchParams?.toString() || "";
-  const [query, setQuery] = useState({ q: "", category: "", page: 1 });
-  const [categories, setCategories] = useState([]);
-  const [commentsEnabled, setCommentsEnabled] = useState(true);
-  const [data, setData] = useState({ items: [], total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState(() => queryFromSearchParams(queryString));
+  // Page 1, the categories and the comments switch, loaded on the server
+  // (lib/serverBlockData.js) so the posts are in the first HTML. A search, a
+  // category or another page is fetched here as before.
+  const initial = props?._initialBlogs || null;
+  const initialList = initial && !query.q && !query.category && query.page === 1 ? initial : null;
+  const [categories, setCategories] = useState(initial?.categories || []);
+  const [commentsEnabled, setCommentsEnabled] = useState(initial?.commentsEnabled !== false);
+  const [data, setData] = useState(initialList ? toList(initialList) : EMPTY_LIST);
+  const [loading, setLoading] = useState(!initialList);
   const [error, setError] = useState("");
+  const hasInitial = Boolean(initial);
 
-  const pageSize = clamp(props?.blogListingPageSize, 1, 50, 6);
+  const pageSize = blogListingPageSize(props);
   const showSidebar = props?.blogListingShowSidebar !== false;
   const showComments = props?.blogListingShowCommentLink !== false;
   const showCategories = props?.blogListingShowCategories !== false;
@@ -212,6 +217,7 @@ export default function BlogListing(props) {
   }, [queryString]);
 
   useEffect(() => {
+    if (hasInitial) return undefined;
     const controller = new AbortController();
     Promise.all([
       fetch("/api/public/blog-categories", { cache: "no-store", signal: controller.signal })
@@ -227,26 +233,27 @@ export default function BlogListing(props) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [hasInitial]);
 
   useEffect(() => {
+    setError("");
+    if (initialList) {
+      setData(toList(initialList));
+      setLoading(false);
+      return undefined;
+    }
     const controller = new AbortController();
     const selectedCategory = categories.find((item) => item?.slug === query.category);
     const params = new URLSearchParams({ page: String(query.page), limit: String(pageSize) });
     if (query.q) params.set("search", query.q);
     if (selectedCategory?._id) params.set("category", selectedCategory._id);
     setLoading(true);
-    setError("");
     fetch(`/api/public/blogs?${params.toString()}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Blog posts could not be loaded.");
         return response.json();
       })
-      .then((response) => setData({
-        items: Array.isArray(response?.items) ? response.items : [],
-        total: Number(response?.total) || 0,
-        totalPages: Math.max(1, Number(response?.totalPages) || 1),
-      }))
+      .then((response) => setData(toList(response)))
       .catch((requestError) => {
         if (requestError?.name !== "AbortError") {
           setError(requestError?.message || "Blog posts could not be loaded.");
@@ -254,7 +261,7 @@ export default function BlogListing(props) {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [categories, pageSize, query.category, query.page, query.q]);
+  }, [categories, initialList, pageSize, query.category, query.page, query.q]);
 
   const updatePage = (page) => {
     const next = { ...query, page: Math.max(1, Number(page) || 1) };
@@ -338,7 +345,7 @@ export default function BlogListing(props) {
                       {showExcerpt && post.excerpt ? <p className="blog-list-excerpt">{post.excerpt}</p> : null}
                       <div className="blog-list-meta" style={{ justifyContent: showComments && commentsEnabled ? "space-between" : "flex-end" }}>
                         {showComments && commentsEnabled ? <Link className="blog-list-comment" href={`/blog/${post.slug}#comments`}>{labels.comment}</Link> : null}
-                        <span className="blog-list-date">{formatDate(post.publishedAt)}</span>
+                        <span className="blog-list-date">{formatPostDate(post.publishedAt)}</span>
                       </div>
                     </div>
                   </article>

@@ -251,6 +251,10 @@ export default function AppearanceFooter({
         .footer-feedback-done { display: grid; gap: 16px; }
         .footer-feedback-done p { margin: 0; font-size: 16px; }
         @media (max-width: 520px) { .footer-feedback-row { grid-template-columns: 1fr; } }
+        /* The chat button floats in this corner and can't be scrolled away from the last line. */
+        @media (min-width: 768px) and (max-width: 1439px) {
+          .appearance-footer .footer-legal { padding-right: 64px; }
+        }
         @media (max-width: 1023px) {
           .appearance-footer .footer-grid { grid-template-columns: 1fr 1fr; }
         }

@@ -291,14 +291,18 @@ function MarqueeRow({ images, direction, pauseOnHover }) {
 
 export default function LatestImageGallery(inputProps) {
   const props = { ...LATEST_IMAGE_GALLERY_DEFAULT_PROPS, ...(inputProps || {}) };
-  const [images, setImages] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Loaded on the server (lib/serverBlockData.js), so the photos are in the first HTML.
+  const initialImages = Array.isArray(props._initialImages) ? props._initialImages : null;
+  const [images, setImages] = useState(initialImages || []);
+  const [loading, setLoading] = useState(!initialImages);
+  const hasInitialImages = Boolean(initialImages);
 
   // T3-11: "featured" shows photos starred Featured in Admin > Gallery;
   // "latest" shows the newest photos from every album automatically.
   const photoSource = props.latestImageGallerySource === "latest" ? "latest" : "featured";
 
   useEffect(() => {
+    if (hasInitialImages) return undefined;
     const controller = new AbortController();
     fetch(`/api/public/latest-image-gallery?source=${photoSource}`, {
       cache: "no-store",
@@ -311,7 +315,7 @@ export default function LatestImageGallery(inputProps) {
       })
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, [photoSource]);
+  }, [photoSource, hasInitialImages]);
 
   const rows = useMemo(
     () => ({ first: images.slice(0, 8), second: images.slice(8, 16) }),

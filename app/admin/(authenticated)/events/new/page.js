@@ -95,6 +95,7 @@ async function validateDesktopImageDimensions(_, value) {
 
 import { useAdminAuth } from "@/components/admin/AdminAuthContext";
 import { Tag } from "antd";
+import { EVENT_LINK_ERROR, EVENT_LINK_PATTERN } from "@/lib/formValidation";
 
 export default function AdminEventNewPage() {
   const auth = useAdminAuth();
@@ -244,6 +245,7 @@ export default function AdminEventNewPage() {
             >
               <Input
                 maxLength={CONTENT_TITLE_MAX}
+                showCount
                 onChange={(e) => {
                   form.setFieldValue("slug", slugify(e.target.value));
                 }}
@@ -266,8 +268,8 @@ export default function AdminEventNewPage() {
               label="Event / registration link"
               rules={[
                 {
-                  pattern: /^\s*(https?:\/\/[^\s/]+\.[^\s]+|\/\S*)?\s*$/i,
-                  message: "Enter a full address starting with https://, or a page on this website starting with /.",
+                  pattern: EVENT_LINK_PATTERN,
+                  message: EVENT_LINK_ERROR,
                 },
               ]}
             >

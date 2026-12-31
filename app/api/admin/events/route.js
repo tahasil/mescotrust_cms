@@ -16,6 +16,7 @@ function parseOptionalDate(v) {
 
 import { isContentAdmin, isContentAuthor, appendWorkflowHistory } from "@/lib/workflow/workflowEngine";
 import { CONTENT_STATUSES } from "@/lib/workflow/constants";
+import { EVENT_LINK_ERROR, EVENT_LINK_PATTERN } from "@/lib/formValidation";
 
 export async function GET(req) {
   const session = await requireAuth(req);
@@ -111,7 +112,10 @@ export async function POST(req) {
     if (!cleanTitle) {
       return NextResponse.json({ error: "Event title is required." }, { status: 400 });
     }
-    const result = normalizeSlug(rawSlug || cleanTitle);
+    if (!EVENT_LINK_PATTERN.test(String(eventLink || ""))) {
+      return NextResponse.json({ error: EVENT_LINK_ERROR }, { status: 400 });
+    }
+    const result = normalizeSlug(rawSlug || cleanTitle, { folders: false });
     if (!result.valid) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }

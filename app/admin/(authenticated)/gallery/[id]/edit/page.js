@@ -25,6 +25,7 @@ import {
   UnlockOutlined,
   VideoCameraOutlined,
 } from "@ant-design/icons";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 import styled from "styled-components";
 import PhotoGalleryEditForm from "@/components/site/PhotoGallery/EditForm";
 import VideogalleryEditForm from "@/components/site/Videogallery/EditForm";
@@ -127,6 +128,13 @@ export default function AdminGalleryEditPage() {
   const [tempShortcode, setTempShortcode] = useState("");
 
   const editFormRef = useRef(null);
+  const ask = useAskBeforeClose(drawerOpen);
+  // The form stays mounted while the pop-up is closed, so closing without saving starts it afresh.
+  const [formRound, setFormRound] = useState(0);
+  const closeEditor = () => {
+    setDrawerOpen(false);
+    setFormRound((round) => round + 1);
+  };
 
   const fetchGallery = useCallback(async () => {
     if (!id) return;
@@ -345,12 +353,12 @@ export default function AdminGalleryEditPage() {
           body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
         }}
         open={drawerOpen}
-        onCancel={() => setDrawerOpen(false)}
+        onCancel={ask.before(closeEditor)}
         destroyOnClose={false}
         forceRender
         footer={
           <Space wrap style={{ justifyContent: "flex-end" }}>
-            <Button onClick={() => setDrawerOpen(false)}>Cancel</Button>
+            <Button onClick={ask.before(closeEditor)}>Cancel</Button>
             <Button
               type="primary"
               icon={<SaveOutlined />}
@@ -362,21 +370,23 @@ export default function AdminGalleryEditPage() {
           </Space>
         }
       >
-        {galleryType === "image" ? (
-          <PhotoGalleryEditForm
-            ref={editFormRef}
-            source="page"
-            initialData={adaptedData}
-            onSaveToPage={handleSaveToPage}
-          />
-        ) : (
-          <VideogalleryEditForm
-            ref={editFormRef}
-            source="page"
-            initialData={adaptedData}
-            onSaveToPage={handleSaveToPage}
-          />
-        )}
+        <div key={formRound} {...ask.watch}>
+          {galleryType === "image" ? (
+            <PhotoGalleryEditForm
+              ref={editFormRef}
+              source="page"
+              initialData={adaptedData}
+              onSaveToPage={handleSaveToPage}
+            />
+          ) : (
+            <VideogalleryEditForm
+              ref={editFormRef}
+              source="page"
+              initialData={adaptedData}
+              onSaveToPage={handleSaveToPage}
+            />
+          )}
+        </div>
       </Modal>
 
       {/* Shortcode Warning & Edit Modal */}

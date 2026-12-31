@@ -14,7 +14,8 @@ import { dirtyOnInteraction } from "./useUnsavedChangesGuard";
  *     <div {...ask.watch}> <Form ... /> </div>
  *   </Modal>
  *
- * After a successful save call `onClose` itself, not `ask.before(onClose)`.
+ * After a successful save call `onClose` itself, not `ask.before(onClose)`. A window that stays open
+ * after saving calls `ask.saved()`.
  */
 export function useAskBeforeClose(open) {
   const editedRef = useRef(false);
@@ -48,7 +49,11 @@ export function useAskBeforeClose(open) {
     });
   };
 
-  return { watch: watchRef.current, before };
+  const saved = () => {
+    editedRef.current = false;
+  };
+
+  return { watch: watchRef.current, before, saved };
 }
 
 export default useAskBeforeClose;

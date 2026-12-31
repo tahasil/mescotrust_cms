@@ -693,6 +693,7 @@ export default function InternshipUpload(props = {}) {
         message: "Application Submitted",
         description: "Your internship application has been received.",
         placement: "bottomRight",
+        duration: 20, // the form is empty again, so this is the only sign that it went through
       });
 
       setSubmittedRef(out.reference || "SUBMITTED");

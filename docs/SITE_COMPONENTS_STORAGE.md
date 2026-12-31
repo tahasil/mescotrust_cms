@@ -45,7 +45,7 @@ The Appearance drawers are design-specific rather than legacy component-schema f
 
 ## "Show on all pages" (global) and PageBuilder
 
-- When a site component has **Show on all pages = Yes** (`global: true` in `sitecomponentmetas`), it is **automatically** rendered on every page via the layout: `getLayoutData()` returns `globalBefore` / `globalAfter` (componentIds with `global: true`), and `PublicShell` renders them with `renderGlobalComponent(id)`. No need to add them in the page builder.
+- When a site component has **Show on all pages = Yes** (`global: true` in `sitecomponentmetas`), it is **automatically** rendered on every page via the layout: `getLayoutData()` returns `globalBefore` / `globalAfter` (componentIds with `global: true`), and `PublicShell` renders them with `renderGlobalComponent(id)`, using that section's own saved settings plus the theme's (`globalComponentProps`). Other sections' settings aren't sent to the page. No need to add them in the page builder.
 - PageBuilder **Add Component** list excludes `global === true` components, so they do not appear in the palette. Editing global components is done in **Admin → Components → [id]/edit**; their content is stored in the components collection and used by the layout on all pages.
 
 ## DB backup

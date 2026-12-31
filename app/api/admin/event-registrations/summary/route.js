@@ -22,7 +22,8 @@ export async function GET(req) {
   try {
     await connectDB();
     const groups = await EventRegistration.aggregate([
-      { $match: { attendance: { $exists: true } } },
+      // A cancelled reply says nothing about who is coming.
+      { $match: { attendance: { $exists: true }, status: { $ne: "cancelled" } } },
       {
         $group: {
           _id: "$eventId",

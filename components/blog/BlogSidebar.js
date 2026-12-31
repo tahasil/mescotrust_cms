@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import styled from "styled-components";
 import Link from "next/link";
 import MediaImage from "@/components/shared/MediaImage";
-import { getBlogImageSources } from "@/components/blog/blogDisplay";
+import { formatPostDate, getBlogImageSources } from "@/components/blog/blogDisplay";
 
 const SidebarWrap = styled.aside`
   @media (max-width: 992px) {
@@ -77,15 +77,6 @@ const RecentPostItem = styled.div`
   }
 `;
 
-const MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
-
-function formatDate(dateStr) {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return "";
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
-}
-
 /**
  * Reusable blog sidebar — fetches and shows "Recent Posts".
  * @param {string} currentSlug - slug to exclude (current post on detail page)
@@ -134,7 +125,7 @@ export default function BlogSidebar({ currentSlug, commentCounts }) {
                 <Link href={`/blog/${post.slug}`}>{post.title}</Link>
               </div>
               <div className="rp-meta">
-                {post.publishedAt ? formatDate(post.publishedAt) : ""}
+                {post.publishedAt ? formatPostDate(post.publishedAt) : ""}
                 {commentCounts && ` / ${commentCounts[post._id] || 0} COMMENTS`}
               </div>
             </div>

@@ -8,6 +8,7 @@ import { isValidPersonName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formVa
 import { sanitizePlainText } from "@/lib/security/sanitize";
 import {
   formatEventDateRange,
+  formatEventTimeText,
   formatLocationLine,
   getEventEndAt,
 } from "@/components/events/eventDisplay";
@@ -78,6 +79,7 @@ async function emailReply(kind, registration, event, key) {
         attendance: registration.attendance,
         eventTitle: event.title,
         eventDate: registration.eventDate,
+        eventTime: formatEventTimeText(event),
         venue: event.isOnline ? "Online" : formatLocationLine(event),
         changeUrl: token
           ? `${siteUrl}/events/${event.slug}?rsvp=${encodeURIComponent(token)}`

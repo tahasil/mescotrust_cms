@@ -1,16 +1,15 @@
-import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import InternshipSubmission from "@/models/InternshipSubmission";
+import { savePrivateUpload } from "@/lib/privateUploads";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
 import { isValidLocation, isValidPersonName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
 
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 8 });
 export const dynamic = "force-dynamic";
 
-const INTERNSHIP_UPLOAD_DIR = path.join(process.cwd(), "public", "uploads", "internships");
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -125,21 +124,17 @@ export async function POST(req) {
           );
         }
 
-        await fs.mkdir(INTERNSHIP_UPLOAD_DIR, { recursive: true });
         const cleanBase = sanitizeBaseFilename(path.basename(originalName, ext));
         const safeFilename = `${cleanBase}-${Date.now()}-${randomUUID().slice(0, 8)}${ext}`;
-        const targetPath = path.join(INTERNSHIP_UPLOAD_DIR, safeFilename);
-
-        const buffer = Buffer.from(await file.arrayBuffer());
-        await fs.writeFile(targetPath, buffer);
+        const url = await savePrivateUpload(`internships/${safeFilename}`, Buffer.from(await file.arrayBuffer()));
 
         resumeMeta = {
           filename: safeFilename,
           originalName,
           mimeType,
           size: file.size,
-          storagePath: `/uploads/internships/${safeFilename}`,
-          url: `/uploads/internships/${safeFilename}`,
+          storagePath: url,
+          url,
         };
       }
     } else {

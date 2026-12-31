@@ -159,13 +159,29 @@ test("14. Every status an application can have can be filtered on", () => {
 test("12. Search lists a notice once and mends words the PDF split", () => {
   const src = read("lib/search/unifiedSearch.js");
   const pick = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
-  const { titleKey, joinSplitWords } = new Function(
-    `${pick("const titleKey", "// PDF text")}${pick("function joinSplitWords", "function extractStringsFromProps")}return { titleKey, joinSplitWords };`,
+  const { titleKey, joinSplitWords, wordsOf, readText } = new Function(
+    `${pick("function stripHtml", "// Template pages")}${pick("/** True for strings", "/**\n * ")}return { titleKey, joinSplitWords, wordsOf, readText: extractStringsFromProps };`,
   )();
   assert.strictEqual(titleKey("Selected Students \u2014 School 2026-27"), titleKey("Selected Students \u2013 School 2026-27"));
   assert.notStrictEqual(titleKey("School Scholarship 2025-26"), titleKey("School Scholarship 2026-27"));
   assert.strictEqual(joinSplitWords("E ducational Aid, Hi gh Cost. educational, high"), "Educational Aid, High Cost. educational, high");
   assert.strictEqual(joinSplitWords("Class X students. A nice day"), "Class X students. A nice day");
+  assert.strictEqual(joinSplitWords("S hort Term. A long day", wordsOf("short along long")), "Short Term. A long day");
+  // Settings, sample headings and switched-off titles aren't on the page, so search doesn't show them.
+  assert.deepStrictEqual(
+    readText({ mainTitle: "Section Title", subTitle: "Subtitle", heading: "What is Lorem Ipsum?", revealStart: "top 86%", errorNameRequired: "Full name is required", fieldConfig: { zakat: { label: "Donation Category" } }, xTitle: "Hidden", xTitleEnabled: false, text: "Free clinics" }),
+    ["Free clinics"],
+  );
+  const pdf = read("lib/pdf/extractor.js");
+  const extractSnippet = new Function(`${pdf.slice(pdf.indexOf("function extractSnippet"), pdf.indexOf("/**", pdf.indexOf("function extractSnippet")))}return extractSnippet;`)();
+  const text = "MESCO opened a second dispensary to better serve the community in every ward of the city, and join the professionals who turn donations into scholarships, treatment and second chances. Alumni have studied with support since 1968 and return to mentor students coming up behind them.";
+  const whole = text.split(" ");
+  for (const word of new Set(text.match(/[A-Za-z]{4,}/g))) {
+    for (const size of [40, 60, 90, 170]) {
+      const first = extractSnippet(text, word, size).replace(/^\.\.\. /, "").split(" ")[0];
+      assert.ok(whole.includes(first), `searching "${word}": an excerpt starts with a whole word, not "${first}"`);
+    }
+  }
 });
 
 test("13. Clearing a header button's label falls back to its name, and a popup without a picture shows its words", () => {
@@ -177,4 +193,225 @@ test("13. Clearing a header button's label falls back to its name, and a popup w
   assert.match(popup, /if \(!hasSomethingToShow\(props\)\) return false;/);
   assert.match(popup, /const showPopupHeader = hasPopupText && \(isModalFormPopup \|\| isTextOnly\);/);
   assert.match(read("components/site/FormEmbed/FormEmbed.js"), /event\.key === "Enter" && event\.target\.closest\?\.\("\.ant-picker"\)/);
+});
+
+test("15. The blog post, blog list, events list and teams are in the first HTML, not only after a browser fetch", async () => {
+  const { blogListingQuery, blogListingPageSize } = await loadEsm("lib/blogs/listingQuery.js");
+  assert.deepStrictEqual(blogListingQuery({}), { page: "1", limit: "6" });
+  assert.deepStrictEqual([null, "", 0, "x", 4, "12", 500].map((size) => blogListingPageSize({ blogListingPageSize: size })), [6, 6, 6, 6, 4, 12, 50]);
+  const { eventsListingQuery, eventsListingPageSize } = await loadEsm("lib/events/listingQuery.js");
+  assert.deepStrictEqual(eventsListingQuery({}), { visibility: "all", page: "1", limit: "9", sort: "grouped" });
+  assert.deepStrictEqual([null, 3, 100].map((size) => eventsListingPageSize({ eventsListingActivePageSize: size })), [9, 3, 24]);
+
+  const server = read("lib/serverBlockData.js");
+  assert.match(server, /_initialBlogs: list/);
+  assert.match(server, /_initialEvents: list/);
+  assert.match(server, /_shortcodeTeam: team/);
+  assert.match(read("components/site/ShortCode/ShortCode.js"), /useState\(serverTeam\)/);
+
+  // What the server sent is shown from the first render, not after an effect.
+  const post = read("components/site/BlogDetails/BlogDetails.js");
+  assert.match(post, /useState\(initialPost\)/);
+  assert.match(post, /useState\(!initialPost\)/);
+  for (const file of ["components/site/BlogListing/BlogListing.js", "components/site/EventsListing/EventsListing.js"]) {
+    const list = read(file);
+    assert.match(list, /useState\(initialList \? toList\(initialList\) : EMPTY_LIST\)/, file);
+    assert.match(list, /useState\(!initialList\)/, file);
+    // The address is read before the first render, so /events?view=past never
+    // shows every event for a moment first.
+    assert.match(list, /const \[query, setQuery\] = useState\(\(\) => queryFrom/, file);
+  }
+});
+
+test("16. A page is only sent the settings of sections it shows, not every section's", () => {
+  // The public shell runs in the browser, so its props are in the page source.
+  // Handing it the merged theme sent 1,400 settings (and sample text) with every page.
+  const layout = read("app/(site)/layout.js");
+  assert.doesNotMatch(layout, /=\{theme\}/);
+  assert.match(layout, /globalComponentProps=\{data\?\.globalComponentProps \|\| \{\}\}/);
+  assert.match(read("components/layout/PublicShell.js"), /<Comp key=\{key \?\? id\} \{\.\.\.globalComponentProps\[id\]\} \/>/);
+  const data = read("lib/layoutData.js");
+  const pick = data.slice(data.indexOf("function getGlobalComponentProps"), data.indexOf("function menuItemsToNavItems"));
+  assert.match(pick, /if \(!sections\.length\) return \{\};/);
+  assert.match(pick, /!key\.startsWith\("admin"\)/);
+
+  // The public theme address leaves them out too, before they're even loaded.
+  const route = read("app/api/theme/route.js");
+  const get = route.slice(route.indexOf("export async function GET"), route.indexOf("export async function PUT"));
+  const stop = get.indexOf("if (!signedIn) return");
+  assert.ok(stop > 0 && stop < get.indexOf("Component.find("));
+});
+
+test("17. A draft gallery, team or testimonial group isn't on the public site, and leaves no error box", () => {
+  const hidden = /doc\.status === "draft" \|\| doc\.status === "archived"/;
+  for (const file of ["lib/galleries/publicGallery.js", "lib/teams/publicTeams.js", "lib/testimonials/publicTestimonials.js"]) assert.match(read(file), hidden, file);
+  assert.match(read("lib/galleries/latestImages.js"), /status: \{ \$nin: \["draft", "archived"\] \}/);
+  assert.match(read("lib/shortcodeServerProps.js"), /live\(item\) \? item\[0\] : "hidden"/);
+  const block = read("components/site/ShortCode/ShortCode.js");
+  assert.match(block, /if \(isHidden \|\| resolvingDynamic\) return null;/);
+  // No other public route or loader lets drafts through.
+  const files = (folder) => fs.readdirSync(path.join(__dirname, "..", folder), { recursive: true }).filter((name) => /\.js$/.test(name)).map((name) => `${folder}/${name}`);
+  for (const file of [...files("app/api/public"), ...files("lib")]) assert.doesNotMatch(read(file), /\$in: \["published", "draft"\]|\$ne: "archived"/, file);
+  assert.doesNotMatch(read("lib/documentation/adminGuidesData.js"), /neither hides it|Draft doesn.t hide/);
+});
+
+test("18. The home page's photos and the galleries' titles are in the first HTML", () => {
+  assert.match(read("lib/serverBlockData.js"), /_shortcodeGallery: gallery/);
+  assert.match(read("components/site/ShortCode/ShortCode.js"), /useState\(serverGallery\)/);
+  assert.match(read("app/(site)/events/[slug]/page.js"), /initialRelated: newestEvents/);
+  assert.match(read("lib/serverBlockData.js"), /_initialImages: photos/);
+  const section = read("components/site/LatestImageGallery/LatestImageGallery.js");
+  assert.match(section, /useState\(initialImages \|\| \[\]\)/);
+  assert.match(section, /useState\(!initialImages\)/);
+});
+
+test("19. Floating buttons and bars stay under the header, so menus, viewers and pop-ups cover them", () => {
+  const header = Number(read("components/appearance/AppearanceHeader.js").match(/\.appearance-header \{[^}]*?z-index: ?(\d+)/)?.[1] || 100);
+  const donate = read("components/site/DonateNow/DonateNow.js");
+  const layer = (source, from) => Number(source.slice(source.indexOf(from)).match(/z-index: ?(\d+)/)[1]);
+  const layers = {
+    "chat button": layer(read("components/site/ChatbotWidget.js"), "const LauncherButton"),
+    "back to top": layer(read("components/site/ScrollToTop.js"), ".scroll-to-top-btn {"),
+    "notifications card": layer(read("components/site/PushNotification/PushNotificationWidget.js"), "        .mesco-push-root {"),
+    "Donate bar": layer(donate, "const MobileStickyCartBar"),
+    "chat button on Donate": layer(donate, "      [data-chatbot-launcher] {"),
+    "back to top on Donate": layer(donate, "      .scroll-to-top-btn {"),
+    "notifications card on Donate": layer(donate, "      .mesco-push-root {"),
+  };
+  for (const [name, z] of Object.entries(layers)) assert.ok(z > 0 && z < header, `${name} is at ${z}, the header at ${header}`);
+});
+
+test("20. Every admin window with a form asks before it closes with something typed in it", () => {
+  // One name or choice, or nothing to lose.
+  const fine = [
+    "blogs/page.js", "events/page.js", "career-submissions/page.js", "internship-submissions/page.js", "contacts/page.js",
+    "volunteer-form/page.js", "volunteers-feedback/page.js", "donations/page.js", "event-registrations/page.js", "blog-comments/page.js",
+    "form-builder/page.js", "gallery/page.js", "submissions/page.js", "(authenticated)/components/page.js", "Popups/PopupCreateModal.js",
+    "AdminExportDropdown.js", "alumniAdminShared.js", "AdminMediaLibrary.js", "AlbumImagesUploader.js", "MediaPickerInput.js",
+    "RasterCropConfirmModal.js", "AdminGlobalSearch.js",
+    // Asks in its own words, or belongs to an editor that warns when the page is left.
+    "PageBuilder.js", "pages/[id]/page.js", "pages/new/page.js", "[formId]/edit/page.js", "components/[id]/edit/page.js",
+  ];
+  const files = ["components/admin", "app/admin"].flatMap((folder) =>
+    fs.readdirSync(path.join(__dirname, "..", folder), { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => `${folder}/${f}`),
+  );
+  const silent = files.filter((file) => {
+    const source = read(file);
+    return /<(Modal|Drawer)\b/.test(source) && /<Form\b|<Input|<Select/.test(source) && !/useAskBeforeClose/.test(source) && !fine.some((f) => file.endsWith(f));
+  });
+  assert.deepStrictEqual(silent, []);
+});
+
+test("21. PDF text can be read in a production build, and an event link is checked by the server too", () => {
+  assert.match(read("lib/pdf/extractor.js"), /globalThis\.pdfjsWorker = await import\("pdfjs-dist\/legacy\/build\/pdf\.worker\.mjs"\)/);
+  for (const route of ["app/api/admin/events/route.js", "app/api/admin/events/[id]/route.js"]) assert.match(read(route), /EVENT_LINK_PATTERN\.test/);
+});
+
+test("22. Next.js is at least 14.2.25, where the middleware can no longer be skipped with a header", () => {
+  const [major, minor, patch] = JSON.parse(read("package.json")).dependencies.next.split(".").map(Number);
+  assert.ok(major > 14 || (major === 14 && minor === 2 && patch >= 35), `next ${major}.${minor}.${patch}`);
+});
+
+test("23. CVs and form files are kept out of public/ and open only for signed-in staff", () => {
+  // Whatever writes files itself: the site's own code, fonts, the theme file, and the two storage helpers.
+  const mayWrite = [/^app\/api\/admin\/(site-components|fonts)\//, /^app\/api\/theme\//, /^lib\/(storage\/localStorage|privateUploads)\.js$/];
+  const files = ["app", "lib"].flatMap((folder) =>
+    fs.readdirSync(path.join(__dirname, "..", folder), { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => `${folder}/${f}`),
+  );
+  const writers = files.filter((file) => /writeFile(Sync)?\(|createWriteStream\(/.test(read(file)) && !mayWrite.some((ok) => ok.test(file)));
+  assert.deepStrictEqual(writers, []);
+  for (const route of ["careers-upload", "internship-upload", "forms/[formId]/upload"]) assert.match(read(`app/api/public/${route}/route.js`), /await savePrivateUpload\(/);
+
+  // One left in public/ still opens when its address is written another way (/uploads/%63areers/...).
+  for (const folder of ["careers", "internships", "forms"]) {
+    assert.ok(!fs.existsSync(path.join(__dirname, "../public/uploads", folder)), `move public/uploads/${folder} to private-uploads/`);
+  }
+
+  const { rewrites } = require("../next.config.js");
+  return rewrites().then(({ beforeFiles }) => {
+    assert.strictEqual(beforeFiles[0].destination, "/api/admin/submission-files/:folder/:path*");
+    for (const folder of ["careers", "internships", "forms"]) assert.match(beforeFiles[0].source, new RegExp(folder));
+    assert.match(read("app/api/admin/submission-files/[...path]/route.js"), /await requirePermission\(req, permission\)/);
+    assert.match(read("app/uploads/[...path]/route.js"), /isPrivateUpload\(address\)/);
+    assert.match(read("app/api/public/notices/pdf/route.js"), /!isPrivateUpload\(pathname\)/);
+  });
+});
+
+test("24. Emails after a form: no broken pictures, the office can call and reply, the event reply has the time", () => {
+  const { renderEventRegistrationEmail, renderOfficeMessage, renderVisitorReply } = require("../lib/emailTemplates/formMessages.js");
+  const { renderEventRsvpEmail } = require("../lib/emailTemplates/eventRsvp.js");
+  const payload = { name: "Asha <b>Khan</b>\r\nBcc: x@example.com", email: "asha@example.com", phone: "9876543210", subject: "Scholarship", message: "First line\nSecond line" };
+  const contact = renderOfficeMessage({ payload });
+  assert.match(contact.text, /Phone: 9876543210/);
+  assert.match(contact.text, /Subject: Scholarship/);
+  assert.match(contact.text, /First line\nSecond line/);
+  assert.match(renderOfficeMessage({ kind: "volunteer", payload }).subject, /^Volunteer application: Asha/);
+  const all = [contact, renderVisitorReply({ name: payload.name }), renderEventRegistrationEmail({ payload, eventTitle: "Gala" }), renderEventRegistrationEmail({ payload, eventTitle: "Gala", forOffice: true })];
+  for (const { subject, html } of all) {
+    assert.doesNotMatch(subject, /[\r\n]/);
+    assert.doesNotMatch(html, /<img|<b>Khan/);
+  }
+  assert.match(renderEventRsvpEmail({ attendance: "yes", eventTitle: "Gala", eventDate: "16 January 2027", eventTime: "14:00 - 17:00" }).text, /Time: 14:00 - 17:00/);
+  const email = read("lib/email.js");
+  assert.match(email, /replyTo: payload\.email/);
+  assert.match(email, /timeZone: "Asia\/Kolkata"/);
+  const { isVolunteerSubmission } = require("../lib/contacts/submissionType.js");
+  assert.strictEqual(isVolunteerSubmission({ page: "/about-us/volunteer", source: "footer-feedback" }), false);
+  assert.strictEqual(isVolunteerSubmission({ page: "Volunteer" }), true);
+});
+
+test("25. The server doesn't fetch or open pictures from other addresses, and the picture library has its fixes", () => {
+  const config = require("../next.config.js");
+  assert.equal(config.images?.unoptimized, true, "/_next/image must stay off: it opened any picture on the internet for anyone");
+  assert.equal(config.images?.remotePatterns, undefined);
+
+  const lock = JSON.parse(read("package-lock.json")).packages;
+  const atLeast = (version, minimum) => {
+    const [a, b] = [version, minimum].map((text) => text.split(".").map(Number));
+    for (let i = 0; i < 3; i += 1) if (a[i] !== b[i]) return a[i] > b[i];
+    return true;
+  };
+  assert.ok(atLeast(lock["node_modules/sharp"].version, "0.35.5"), "sharp before 0.35.5: GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w");
+  assert.ok(atLeast(lock["node_modules/next"].version, "14.2.35"));
+  // A Mac install must not drop the files the Linux server and a Windows server need.
+  for (const os of ["linux-x64", "win32-x64"]) assert.ok(lock[`node_modules/@img/sharp-${os}`], `package-lock.json lacks sharp for ${os}`);
+});
+
+test("26. The first key typed in a section panel isn't thrown away, and Tab leaves the text editor", async () => {
+  // Marking the panel as changed during the key press redrew it before the field had taken the key.
+  const source = read("components/admin/forms/useUnsavedChangesGuard.js").match(/export function dirtyOnInteraction[\s\S]*?\n}\n/)[0].replace("export ", "");
+  const dirtyOnInteraction = new Function("DIRTY_CLICK_SELECTOR", `${source}; return dirtyOnInteraction;`)(".ant-switch");
+  let marked = 0;
+  const props = dirtyOnInteraction(() => { marked += 1; });
+  props.onInputCapture();
+  props.onClickCapture({ target: { closest: () => true } });
+  await Promise.resolve();
+  assert.equal(marked, 0, "marked during the event");
+  await new Promise((done) => setTimeout(done, 5));
+  assert.equal(marked, 2);
+  assert.match(read("components/admin/RichTextEditor.js"), /keyboard: \{ bindings: \{ tab: false \} \}/);
+});
+
+test("27. Posts and events: no '/' in the address, and an old address leads to the new one", () => {
+  const { normalizeSlug } = require("../lib/slug.js");
+  const one = (text) => normalizeSlug(text, { folders: false }).slug;
+  assert.equal(one("Test Post!!!! /../x"), "test-post-x");
+  assert.equal(one("Events"), "events");
+  assert.equal(normalizeSlug("about-us/At Glance").slug, "about-us/at-glance");
+  assert.equal(normalizeSlug("events").valid, false);
+  for (const [folder, address] of [["blogs", "blog"], ["events", "events"]]) {
+    for (const file of [`app/api/admin/${folder}/route.js`, `app/api/admin/${folder}/[id]/route.js`]) assert.match(read(file), /normalizeSlug\([^;]*\{ folders: false \}\)/);
+    for (const file of [`app/api/admin/${folder}/[id]/route.js`, `app/api/admin/${folder}/[id]/workflow/route.js`]) assert.match(read(file), new RegExp(`await keepOldAddress\\("${address}", oldSlug, `));
+    assert.match(read(`app/(site)/${address}/[slug]/page.js`), new RegExp(`await movedAddress\\("${address}", params\\.slug\\)`));
+  }
+});
+
+test("28. Posts carry the Indian date, and someone who asks can be taken off the newsletter list", () => {
+  const { formatPostDate } = require("../components/blog/blogDisplay.js");
+  assert.equal(formatPostDate("2026-12-30T19:46:00Z"), "December 31, 2026");
+  assert.equal(formatPostDate("2026-12-31T18:00:00Z"), "December 31, 2026");
+  assert.equal(formatPostDate(""), "");
+  for (const file of ["components/blog/BlogSidebar.js", "components/blog/BlogArchives.js", "components/site/BlogListing/BlogListing.js", "components/site/BlogDetails/BlogDetails.js"]) assert.doesNotMatch(read(file), /getUTC/);
+  assert.match(read("lib/rbac/catalog.js"), /subscribers: "submissions"/);
+  assert.match(read("app/api/admin/subscribers/[id]/route.js"), /await requireAuth\(req\)/);
 });

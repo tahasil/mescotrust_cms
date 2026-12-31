@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import Blog from "@/models/Blog";
 import { normalizeSlug } from "@/lib/slug";
+import { keepOldAddress } from "@/lib/contentRedirects";
 import { clearUsageForRef, syncMediaUsageForBlog } from "@/lib/media/usageTracker";
 import { validateBlogImages } from "@/lib/blogImageValidation";
 import { sanitizeHtml, sanitizePlainText } from "@/lib/security/sanitize";
@@ -86,6 +87,7 @@ export async function PUT(req, { params }) {
     await connectDB();
     const blog = await Blog.findById(id);
     if (!blog) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const oldSlug = blog.slug;
 
     const isAdminUser = isContentAdmin(session);
     const isAuthorUser = isContentAuthor(session);
@@ -110,7 +112,7 @@ export async function PUT(req, { params }) {
     // Cleaned fields
     let cleanSlug = blog.slug;
     if (rawSlug !== undefined) {
-      const result = normalizeSlug(rawSlug);
+      const result = normalizeSlug(rawSlug, { folders: false });
       if (!result.valid) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }
@@ -227,6 +229,7 @@ export async function PUT(req, { params }) {
     }
 
     await blog.save();
+    await keepOldAddress("blog", oldSlug, blog);
     await syncMediaUsageForBlog(blog);
     return NextResponse.json(blog);
   } catch (err) {

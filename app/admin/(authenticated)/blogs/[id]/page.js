@@ -423,7 +423,7 @@ export default function AdminBlogEditPage() {
               rules={[{ required: true, whitespace: true, message: "Please enter the post title" }]}
               className="mb-0"
             >
-              <Input maxLength={CONTENT_TITLE_MAX} />
+              <Input maxLength={CONTENT_TITLE_MAX} showCount />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={6}>

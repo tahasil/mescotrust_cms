@@ -620,7 +620,7 @@ export default function PushNotificationWidget({ initialSettings = null }) {
           position: fixed;
           bottom: 24px;
           left: 24px;
-          z-index: 9995;
+          z-index: 88;
           font-family: var(--font-family, system-ui, -apple-system, sans-serif);
           transition: bottom 0.3s ease;
         }

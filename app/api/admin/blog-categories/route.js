@@ -27,7 +27,7 @@ export async function POST(req) {
     const { name, slug: rawSlug, description, order } = body;
 
     const cleanName = sanitizePlainText(name) || "Unnamed";
-    const result = normalizeSlug(rawSlug || cleanName);
+    const result = normalizeSlug(rawSlug || cleanName, { folders: false });
     if (!result.valid) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }

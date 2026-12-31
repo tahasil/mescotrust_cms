@@ -188,8 +188,9 @@ export default function AdminVolunteersFeedbackPage() {
         loading={adminTableLoading(loading)}
         locale={adminTableLocale(loading)}
         dataSource={items}
-        // Without this the Message column had no width at all on a laptop.
-        scroll={{ x: 1350 }}
+        // Without this the Message column had no width at all on a laptop. No wider than the space
+        // beside the menu there, or the buttons at the end are out of view.
+        scroll={{ x: 1000 }}
         pagination={{
           current: page,
           total,
@@ -202,35 +203,29 @@ export default function AdminVolunteersFeedbackPage() {
         }}
         columns={[
           {
-            title: "Name",
-            dataIndex: ["payload", "name"],
+            title: "From",
             key: "name",
-            width: 180,
-          },
-          {
-            title: "Email",
-            dataIndex: ["payload", "email"],
-            key: "email",
-            width: 220,
-          },
-          {
-            title: "Phone",
-            dataIndex: ["payload", "phone"],
-            key: "phone",
-            width: 150,
+            width: 230,
+            render: (_, record) => (
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{record.payload?.name || "-"}</div>
+                {[record.payload?.email, record.payload?.phone].filter(Boolean).map((line) => (
+                  <div key={line} style={{ fontSize: 12, color: "rgba(42, 40, 62, 0.72)", overflowWrap: "anywhere" }}>{line}</div>
+                ))}
+              </div>
+            ),
           },
           {
             title: "Message",
             dataIndex: ["payload", "message"],
             key: "message",
-            width: 245,
             ellipsis: true,
           },
           {
             title: "Source",
             dataIndex: "source",
             key: "source",
-            width: 170,
+            width: 150,
             render: (value) => value || "-",
           },
           {
@@ -256,13 +251,13 @@ export default function AdminVolunteersFeedbackPage() {
             title: "Submitted",
             dataIndex: "createdAt",
             key: "createdAt",
-            width: 170,
+            width: 165,
             render: (dateValue) => formatDateTime(dateValue),
           },
           {
             title: "Actions",
             key: "actions",
-            width: 95,
+            width: 85,
             render: (_, record) => (
               <Space>
                 <Tooltip title="View details">

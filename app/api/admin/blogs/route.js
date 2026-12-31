@@ -82,7 +82,7 @@ export async function POST(req) {
     if (!cleanTitle) {
       return NextResponse.json({ error: "Blog title is required." }, { status: 400 });
     }
-    const result = normalizeSlug(rawSlug || cleanTitle);
+    const result = normalizeSlug(rawSlug || cleanTitle, { folders: false });
     if (!result.valid) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }

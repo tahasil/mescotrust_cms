@@ -97,9 +97,6 @@ export async function POST(req) {
             siteTitle: theme.siteTitle,
             footerEmail: theme.footerEmail,
             footerPhone: theme.footerPhone,
-            footerAddress: theme.footerAddress,
-            logoLightUrl: theme.logoLightUrl,
-            logoImageUrl: theme.logoImageUrl,
           }
         : {};
       await sendEventRegistrationAck(registration.toObject(), orgInfo);

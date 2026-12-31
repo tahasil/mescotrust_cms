@@ -1,10 +1,6 @@
-# Brief for the blind tester of the admin panel
-
-Used by `blind-tester.sh` when ADMIN_EMAIL and ADMIN_PASSWORD are set. Everything below the line is
-sent to a Claude session that knows nothing about the project.
-
+# Office staff. Runs on a local copy only: it adds, changes and deletes things.
+Size: 1366x900
 ---
-
 You're testing the admin panel of a charity's website before it's handed to the charity's office
 staff. They aren't technical: they add news, events, photos and pages, read donations and messages,
 and download lists. You know nothing about how it was built. Your job is to find what's wrong before
@@ -35,6 +31,4 @@ afterwards:
 9. Leave with unsaved changes: link, Back button, closing a pop-up.
 10. Phone size (390 x 844) as well as desktop (1366 x 900). Keyboard only for one full job.
 
-For each problem: where, the steps, what happened, what should happen, how serious (High, Medium,
-Low) and a screenshot. Say plainly when something is only your opinion. At the end list what you
-couldn't test.
+Say plainly when something is only your opinion.

@@ -141,7 +141,7 @@ const footerThemeProps = (props) => ({
 });
 
 export default function PublicShell({
-  globalTheme = {},
+  globalComponentProps = {},
   appearanceHeader = null,
   appearanceHeaderRibbon = null,
   appearanceFooter = null,
@@ -430,7 +430,7 @@ export default function PublicShell({
     }
     const Comp = SiteComponents[id];
     if (!Comp) return null;
-    return <Comp key={key ?? id} {...globalTheme} />;
+    return <Comp key={key ?? id} {...globalComponentProps[id]} />;
   };
 
   const beforeGlobalIds = Array.isArray(globalBefore) ? globalBefore : [];

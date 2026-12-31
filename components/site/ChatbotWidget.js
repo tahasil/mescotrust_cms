@@ -472,7 +472,8 @@ const LauncherButton = styled.button`
   bottom: ${(p) => p.$anchorGap || 16}px;
   right: ${(p) => (p.$position === "left" ? "auto" : `${p.$anchorGap || 16}px`)};
   left: ${(p) => (p.$position === "left" ? `${p.$anchorGap || 16}px` : "auto")};
-  z-index: 3000;
+  /* Under the header (100) and so under every menu, search, viewer and pop-up. */
+  z-index: 85;
   width: 62px;
   height: 62px;
   border-radius: 50%;

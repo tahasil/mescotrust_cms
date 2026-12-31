@@ -735,6 +735,7 @@ export default function CareersUpload(props = {}) {
         message: "Success",
         description: successMessage,
         placement: "bottomRight",
+        duration: 20, // the form is empty again, so this is the only sign that it went through
       });
 
       setSubmittedRef(out?.id || "CAREER-" + Date.now().toString().slice(-6));

@@ -188,7 +188,7 @@ export default function ScrollToTop() {
           display: flex;
           align-items: center;
           justify-content: center;
-          z-index: 2999;
+          z-index: 84;
           box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12),
             0 2px 6px rgba(0, 0, 0, 0.08);
           opacity: 0;

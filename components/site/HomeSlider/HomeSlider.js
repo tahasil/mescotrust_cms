@@ -423,7 +423,7 @@ export default function HomeSlider(props) {
         .home-slider-rail button::after { content: ""; position: absolute; inset: auto 0 0; height: 0; background: var(--home-slider-rail); }
         .home-slider-rail button.is-active { background: rgba(255,255,255,.45); }
         .home-slider-rail button.is-active::after { animation: homeSliderRailFill var(--home-slider-autoplay) linear forwards; }
-        .home-slider-badge { position: absolute; right: clamp(20px,4vw,56px); bottom: 22px; z-index: 5; width: 108px; height: 108px; display: grid; place-items: center; color: #fbfaf7 !important; -webkit-text-fill-color: #fbfaf7 !important; text-decoration: none !important; transition: transform .3s cubic-bezier(.16,1,.3,1); }
+        .home-slider-badge { position: absolute; right: 96px; bottom: 22px; z-index: 5; width: 108px; height: 108px; display: grid; place-items: center; color: #fbfaf7 !important; -webkit-text-fill-color: #fbfaf7 !important; text-decoration: none !important; transition: transform .3s cubic-bezier(.16,1,.3,1); }
         .home-slider-badge:hover { color: #f2867f !important; -webkit-text-fill-color: #f2867f !important; transform: scale(1.08); }
         .home-slider-badge > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; animation: homeSliderSpin 16s linear infinite; }
         .home-slider-badge text { fill: currentColor; font-family: var(--home-slider-body); font-size: 11.5px; font-weight: 700; letter-spacing: .18em; }

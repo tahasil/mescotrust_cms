@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ClockCircleOutlined,
   EnvironmentOutlined,
@@ -26,6 +26,7 @@ import {
   getEventImageSources,
   formatEventTimeText,
 } from "@/components/events/eventDisplay";
+import { eventsListingPageSize } from "@/lib/events/listingQuery";
 
 const FILTERS = ["all", "live", "past"];
 
@@ -467,9 +468,18 @@ function themeColor(key, fallback) {
   return getColor(safeText(key) || fallback);
 }
 
-function initialQuery() {
-  if (typeof window === "undefined") return { q: "", page: 1, view: "all" };
-  const params = new URLSearchParams(window.location.search);
+const EMPTY_LIST = { items: [], total: 0, totalPages: 1 };
+
+function toList(response) {
+  return {
+    items: Array.isArray(response?.items) ? response.items : [],
+    total: Number(response?.total) || 0,
+    totalPages: Math.max(1, Number(response?.totalPages) || 1),
+  };
+}
+
+function queryFromSearch(search) {
+  const params = new URLSearchParams(search || "");
   const view = FILTERS.includes(params.get("view")) ? params.get("view") : "all";
   return {
     q: safeText(params.get("q")),
@@ -565,13 +575,19 @@ function buildSectionStyles(props) {
 export default function EventsListing(props) {
   const pathname = usePathname() || "/events";
   const router = useRouter();
-  const [query, setQuery] = useState({ q: "", page: 1, view: "all" });
-  const [searchText, setSearchText] = useState("");
-  const [data, setData] = useState({ items: [], total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(true);
+  const searchParams = useSearchParams();
+  const [query, setQuery] = useState(() => queryFromSearch(searchParams?.toString()));
+  const [searchText, setSearchText] = useState(query.q);
+  // The first page of all events, loaded on the server (lib/serverBlockData.js)
+  // so it's in the first HTML. A search, a filter or another page is fetched
+  // here as before.
+  const initialList =
+    props?._initialEvents && !query.q && query.page === 1 && query.view === "all" ? props._initialEvents : null;
+  const [data, setData] = useState(initialList ? toList(initialList) : EMPTY_LIST);
+  const [loading, setLoading] = useState(!initialList);
   const [error, setError] = useState("");
 
-  const pageSize = clamp(props?.eventsListingActivePageSize, 1, 24, 9);
+  const pageSize = eventsListingPageSize(props);
   const columns = clamp(props?.eventsListingActiveColumns, 1, 3, 3);
   const gap = clamp(props?.eventsListingCardGap, 8, 64, 22);
   const radius = clamp(props?.eventsListingCardRadius, 0, 40, 14);
@@ -597,11 +613,10 @@ export default function EventsListing(props) {
 
   useEffect(() => {
     const sync = () => {
-      const next = initialQuery();
+      const next = queryFromSearch(window.location.search);
       setQuery(next);
       setSearchText(next.q);
     };
-    sync();
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
@@ -622,6 +637,12 @@ export default function EventsListing(props) {
   };
 
   useEffect(() => {
+    setError("");
+    if (initialList) {
+      setData(toList(initialList));
+      setLoading(false);
+      return undefined;
+    }
     const controller = new AbortController();
     const params = new URLSearchParams({
       visibility: query.view,
@@ -631,23 +652,18 @@ export default function EventsListing(props) {
     });
     if (query.q) params.set("search", query.q);
     setLoading(true);
-    setError("");
     fetch(`/api/events?${params.toString()}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("Events could not be loaded.");
         return response.json();
       })
-      .then((response) => setData({
-        items: Array.isArray(response?.items) ? response.items : [],
-        total: Number(response?.total) || 0,
-        totalPages: Math.max(1, Number(response?.totalPages) || 1),
-      }))
+      .then((response) => setData(toList(response)))
       .catch((requestError) => {
         if (requestError?.name !== "AbortError") setError(requestError?.message || "Events could not be loaded.");
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [query.q, query.page, query.view, pageSize]);
+  }, [initialList, query.q, query.page, query.view, pageSize]);
 
   const { sectionBgClassName, sectionBgStyle, pageContainerBgStyle } = buildSectionStyles(props);
   const style = {

@@ -45,8 +45,8 @@ export async function GET(req) {
 }
 
 // Submission records are kept permanently (UAT ADM-05 / T3-17), so this
-// endpoint refuses to delete. Subscribers can still opt out themselves through
-// the public unsubscribe flow.
+// endpoint refuses to delete. Someone who asks to be taken off the list is set to
+// Unsubscribed instead (PUT /api/admin/subscribers/<id>).
 export async function DELETE(req) {
   const session = await requireAuth(req);
   if (session instanceof NextResponse) return session;

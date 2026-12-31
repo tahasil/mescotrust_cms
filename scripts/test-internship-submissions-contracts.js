@@ -144,7 +144,8 @@ test("7. Public upload API handles multipart submission, honeypot, validation, a
   assert.match(source, /checkRateLimit/);
   assert.match(source, /honeypot/);
   assert.match(source, /InternshipSubmission\.create/);
-  assert.match(source, /uploads[\\\/]+internships/);
+  // Kept out of public/, where anyone with the link could open a CV.
+  assert.match(source, /savePrivateUpload\(`internships\//);
   assert.match(source, /MAX_FILE_SIZE_BYTES/);
   assert.match(source, /ALLOWED_EXTENSIONS/);
   assert.match(source, /INT-/);

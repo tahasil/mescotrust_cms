@@ -46,7 +46,7 @@ Admin se **Create component** karne par ye structure API (`app/api/admin/site-co
 
 ## 5. Main component JS — content from props
 
-- Sab editable content **props** se aana chahiye (e.g. a component-specific subtitle and items field). Layout `getLayoutData()` sab site components ke `defaultProps` theme me merge karta hai, to PublicShell `theme` as props pass karta hai.
+- Sab editable content **props** se aana chahiye (e.g. a component-specific subtitle and items field). Har page par dikhne wale (global) component ko `getLayoutData()` uske apne `defaultProps` aur theme settings deta hai (`globalComponentProps`).
 - Default/fallback values component me hi define karein jab prop missing ho.
 - Colors: component-specific theme color **keys** use karein aur `getColor(key)` se resolve karein (admin custom colors + fallbacks).
 
@@ -68,7 +68,7 @@ Naye editable component ke liye **Edit** button aur preview ke liye ye steps fol
 ## 7. Components collection (DB)
 
 - Naya component create hone par **`Component`** model me doc bhi create hota hai (`baseComponent: componentId`, `defaultProps: {}`) — create-component API ye karta hai.
-- `getLayoutData()` aur `GET /api/theme` sab registry components ke `defaultProps` theme me merge karte hain, isliye public site par content dikhta hai.
+- `GET /api/theme` sirf signed-in admin ko sab registry components ke `defaultProps` merge karke deta hai. Public site par global component ka content `getLayoutData()` ke `globalComponentProps` se aata hai.
 
 ---
 

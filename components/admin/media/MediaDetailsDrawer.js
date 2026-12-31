@@ -19,7 +19,6 @@ import {
   CopyOutlined,
   DeleteOutlined,
   DownloadOutlined,
-  FilePdfOutlined,
   ReloadOutlined,
   SaveOutlined,
   SwapOutlined,
@@ -38,6 +37,8 @@ import {
   previewUrl,
   publicMediaUrl,
 } from "./mediaUtils";
+import MediaFileIcon from "./MediaFileIcon";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 import styles from "./AdminMediaLibrary.module.css";
 
 export default function MediaDetailsDrawer({
@@ -60,6 +61,7 @@ export default function MediaDetailsDrawer({
 }) {
   const mimeType = String(item?.mimeType || "").toLowerCase();
   const isAnimatedGif = mimeType === "image/gif";
+  const ask = useAskBeforeClose(open);
 
   return (
     // Shown as a centred pop-up (T3-19); the name is kept to avoid churn in callers.
@@ -71,14 +73,14 @@ export default function MediaDetailsDrawer({
         body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden", paddingRight: 4 },
       }}
       open={open}
-      onCancel={onClose}
+      onCancel={ask.before(onClose)}
       footer={
         <Space wrap style={{ justifyContent: "flex-end" }}>
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={ask.before(onClose)}>Close</Button>
           <Button onClick={onRefresh} icon={<ReloadOutlined />}>
             Refresh
           </Button>
-          <Button type="primary" icon={<SaveOutlined />} onClick={onSave} loading={saving}>
+          <Button type="primary" icon={<SaveOutlined />} onClick={async () => (await onSave()) && ask.saved()} loading={saving}>
             Save
           </Button>
         </Space>
@@ -98,7 +100,7 @@ export default function MediaDetailsDrawer({
                 className={styles.drawerPreviewImage}
               />
             ) : (
-              <FilePdfOutlined className={styles.drawerPdfIcon} />
+              <MediaFileIcon item={item} className={styles.drawerPdfIcon} />
             )}
           </div>
 
@@ -111,7 +113,7 @@ export default function MediaDetailsDrawer({
             <Descriptions.Item label="Upload date">{formatDate(item.createdAt)}</Descriptions.Item>
           </Descriptions>
 
-          <Form form={form} layout="vertical">
+          <Form form={form} layout="vertical" {...ask.watch}>
             <Form.Item label="Title" name="title">
               <Input maxLength={200} />
             </Form.Item>

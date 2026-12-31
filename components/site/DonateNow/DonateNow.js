@@ -4311,7 +4311,8 @@ const MobileStickyCartBar = styled.aside`
     bottom: 0;
     left: 0;
     right: 0;
-    z-index: 9999;
+    /* Under the header (100), so the open phone menu covers it. */
+    z-index: 86;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -4780,11 +4781,11 @@ const DonatePageMobileOverrides = createGlobalStyle`
         padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
       }
 
-      /* 2. Chat Launcher - position cleanly above the sticky cart bar with higher z-index */
+      /* 2. Chat Launcher - position cleanly above the sticky cart bar, still under the header */
       [data-chatbot-launcher] {
         bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
         right: 16px !important;
-        z-index: 10002 !important;
+        z-index: 87 !important;
         transition: bottom 0.2s ease, opacity 0.2s ease, transform 0.2s ease !important;
       }
 
@@ -4792,7 +4793,7 @@ const DonatePageMobileOverrides = createGlobalStyle`
       .scroll-to-top-btn {
         bottom: calc(140px + env(safe-area-inset-bottom, 0px)) !important;
         right: 16px !important;
-        z-index: 10002 !important;
+        z-index: 87 !important;
         transition: bottom 0.2s ease, opacity 0.2s ease, transform 0.2s ease !important;
       }
 
@@ -4808,7 +4809,7 @@ const DonatePageMobileOverrides = createGlobalStyle`
          clear of the chat and scroll-to-top buttons) */
       .mesco-push-root {
         bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
-        z-index: 10003 !important;
+        z-index: 88 !important;
       }
 
       /* 3c. Notices (e.g. previous schemes not added) - above the bar

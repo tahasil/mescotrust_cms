@@ -316,7 +316,7 @@ export default function AlumniMembersTab({ status, onStatusChange, can, headerAc
     {
       title: "School and batch",
       key: "institution",
-      width: 190,
+      width: 165,
       render: (_, record) => (
         <div>
           <div>{record.institution || "-"}</div>
@@ -327,7 +327,7 @@ export default function AlumniMembersTab({ status, onStatusChange, can, headerAc
     {
       title: "Location",
       key: "country",
-      width: 140,
+      width: 115,
       render: (_, record) => (
         <div>
           <div>{record.country || "-"}</div>
@@ -335,19 +335,19 @@ export default function AlumniMembersTab({ status, onStatusChange, can, headerAc
         </div>
       ),
     },
-    { title: "Profession", dataIndex: "profession", key: "profession", width: 150, render: (value) => value || "-" },
+    { title: "Profession", dataIndex: "profession", key: "profession", width: 125, render: (value) => value || "-" },
     {
       title: "Status",
       dataIndex: "status",
       key: "status",
-      width: 175,
+      width: 165,
       render: (value) => <StatusTag status={value} labels={PROFILE_STATUS_LABELS} />,
     },
     {
       title: "Joined",
       dataIndex: "submittedAt",
       key: "submittedAt",
-      width: 120,
+      width: 115,
       render: (value) => <ShortDate value={value} />,
     },
     {
@@ -443,7 +443,8 @@ export default function AlumniMembersTab({ status, onStatusChange, can, headerAc
         loading={adminTableLoading(loading)}
         locale={adminTableLocale(loading, "No alumni members found")}
         tableLayout="fixed"
-        scroll={{ x: 1120 }}
+        // Fits a laptop screen beside the menu, so Approve is in view without scrolling sideways.
+        scroll={{ x: 1040 }}
         pagination={{
           current: page,
           pageSize,

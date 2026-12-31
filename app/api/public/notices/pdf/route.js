@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import Media from "@/models/Media";
 import mediaDelivery from "@/lib/media/delivery";
+import { isPrivateUpload } from "@/lib/privateUploads";
 import { toAbsolutePath } from "@/lib/storage/localStorage";
 import { fileToWebStream } from "@/lib/media/fileStream";
 
@@ -178,6 +179,7 @@ function getSafeSource(req, requestOrigin) {
   const pathname = sourceUrl.pathname;
   const isUploadedPdf =
     isLocal &&
+    !isPrivateUpload(pathname) &&
     pathname.toLowerCase().startsWith("/uploads/") &&
     pathname.toLowerCase().endsWith(".pdf");
   const isMediaDocument = isLocal && MEDIA_PATH_PATTERN.test(pathname);

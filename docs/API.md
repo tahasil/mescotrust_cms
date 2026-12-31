@@ -30,7 +30,7 @@ All API routes live under `/api/`. The convention is:
 | GET | `/api/public/search?q=term` | Search pages and posts by title/slug/excerpt |
 | GET | `/api/public/latest-image-gallery?source=featured\|latest` | Photos for the Latest Image Gallery section, at most 16: `{ images: [{ url, alt }], source }`. `featured` (default, also used for any other value) returns only album photos marked Featured (`feature = 1`) in Admin > Gallery, most recently updated first; `latest` returns the newest photos from every album, starred or not. Reads the most recently updated image gallery (published or draft), falling back to the PhotoGallery component. Not cached. On error: 200 `{ images: [] }`. |
 | GET | `/api/public/internship-upload/openings` | Internship openings the Careers section can list next to its jobs (Careers "Also show internship openings" switch). Taken from the most recently updated published page that has an `InternshipUpload` block: its Careers cards with opening type Internship when the page has a Careers section, otherwise the roles saved on the form block. `{ path, openings: [{ title, kind: "internship", department, location, type }] }`, where `path` is that page's address (`/` for `home`). No such page: `{ path: "", openings: [] }`. Not cached. 500 with the same empty shape on error. |
-| GET | `/api/theme` | Active theme configuration |
+| GET | `/api/theme` | Active theme configuration. Signed in, it also has every section's saved settings, for the admin editors |
 | GET | `/media/[id]?size=original&format=auto` | Stable media delivery endpoint (`format=auto` prefers WebP, then AVIF, then original/JPG). Legacy size names are accepted and resolved to original. |
 | GET | `/api/health` | Database connectivity check (200 or 503) |
 
@@ -218,7 +218,7 @@ Submission records are kept permanently (UAT ADM-05 / T3-17). These DELETE handl
 | `/api/admin/internship-submissions/[id]` | `GET, PATCH` |
 | `/api/admin/event-registrations/[id]` | `GET, PATCH` |
 | `/api/admin/volunteers-feedback/[id]` | `GET, PATCH` |
-| `/api/admin/subscribers?id=...` | `GET` |
+| `/api/admin/subscribers?id=...` | `GET` (and `PUT /api/admin/subscribers/[id]` `{ "status": "active" \| "unsubscribed" }`, `submissions.edit`) |
 | `/api/admin/forms/[formId]/submissions/[submissionId]` | `GET, PATCH` |
 
 The `error` text names the record type; `code` is always `SUBMISSION_DELETE_DISABLED`. The admin screens no longer show delete buttons for these records.

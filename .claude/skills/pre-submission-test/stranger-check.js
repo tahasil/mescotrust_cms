@@ -4,16 +4,20 @@
  * cookie choice made, no popup dismissed) at phone and desktop size, and writes
  * down what a careful tester would report.
  *
- *   node stranger-check.js <site address> --out <folder> [--all | --pages /a,/b] [--sizes phone,desktop]
+ *   node stranger-check.js <site address> --out <folder> [--all | --pages /a,/b] [--sizes phone,desktop] [--resume]
  *
  * Run it from the project folder: it uses the project's own Playwright and axe.
  * Safe on a live site: everything except GET is stopped inside the browser, so
  * no form, payment or email is ever sent. Results: <folder>/report.md,
- * findings.json and a screenshot per page and size.
+ * findings.json, two pictures per page and size (on opening, and the whole page), and coverage.json, which says what
+ * was really looked at on each page (round.js adds those up). --resume goes on in the
+ * same folder with the pages an interrupted run didn't reach. --pictures only takes the pictures and reads the wording.
  */
 const fs = require("fs");
 const path = require("path");
 const { createRequire } = require("module");
+const { EXTRA_PAGES, publicPages } = require("./pages.js");
+const { mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips } = require("./in-page.js");
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -23,7 +27,7 @@ const option = (name, fallback) => {
 const BASE = (args[0] || "").replace(/\/$/, "");
 const OUT = option("out", "");
 if (!/^https?:\/\//.test(BASE) || !OUT) {
-  console.error("Usage: node stranger-check.js <site address> --out <folder> [--all | --pages /a,/b] [--sizes phone,desktop]");
+  console.error("Usage: node stranger-check.js <site address> --out <folder> [--all | --pages /a,/b] [--sizes phone,desktop] [--resume]");
   process.exit(2);
 }
 const ORIGIN = new URL(BASE).origin;
@@ -36,9 +40,12 @@ const ALL_SIZES = {
   desktop: { viewport: { width: 1280, height: 800 } },
 };
 const SIZES = option("sizes", "phone,desktop").split(",");
-const PAGES_AT_ONCE = 3;
-// Pages a sitemap leaves out.
-const EXTRA_PAGES = ["/", "/donate-now", "/my-donations", "/alumni/account", "/search?q=scholarship"];
+// One page at a time, so the computer stays usable and slow loads aren't of our own making.
+const PAGES_AT_ONCE = Number(option("at-once", "1"));
+// A card's choice: a button inside the card, or the card itself.
+const choice = (chosen) => ["[data-scheme-card] [aria-pressed]", "[role=button][aria-pressed]"].map((e) => `main ${e.replace("aria-pressed", `aria-pressed=${chosen}`)}`).join(", ");
+// Everyday words, and words that only settings and messages use.
+const SEARCHES = ["scholarship", "zakat", "medical", "notice", "section", "title", "error", "button", "required", "enabled"];
 
 // Typed into every field, one round each.
 const JUNK = ["0000000000", "00000", "123", "!!!!", "999999999999"];
@@ -73,11 +80,15 @@ const RULES = {
   "real details refused": "An ordinary answer was turned away.",
   "typing changed": "What stayed in the field isn't what was typed, and nothing said so.",
   "error not announced": "Nothing ties the message to its field or reads it out, so a screen reader user misses it.",
+  "only in the browser": "The visitor reads this, but the server never sends it: search engines and link previews don't get it.",
+  "search results": "Search shows something that isn't meant for visitors, or the same thing twice.",
   "sent without signing in": "The server sent this to someone who hasn't signed in. Check that each one is meant to be public.",
   "disabled with no reason": "A greyed-out button that doesn't say what's missing.",
   "same icon on every card": "Cards that should look different share one icon.",
+  "slip in the text": "HTML shown as text, the same button twice, or a sentence that starts in the middle.",
   keyboard: "Pressing a key does something else than a click would.",
   "phone menu": "Links in the phone menu that can't be seen once their group is opened.",
+  "over a pop-up": "A floating button or bar stays on top of an open menu, viewer or pop-up and can cover its controls.",
   "mouse only": "It can be clicked but not reached with Tab, so a keyboard user can't open it.",
   "skipped by Tab": "Tab jumps past these until the page has been scrolled to them.",
   "invisible when focused": "Tab reaches this, but nothing shows on the screen, so a keyboard user is lost.",
@@ -97,9 +108,14 @@ const PUBLIC_APIS = /chatbot|popups|theme|galler|media|menus|appearance/;
 
 const findings = [];
 const add = (page, size, rule, message) => {
+  if (!RULES[rule]) throw new Error(`No description for the rule "${rule}", so the report would leave it out`);
   if (findings.some((f) => f.page === page && f.size === size && f.rule === rule && f.message === message)) return;
   findings.push({ page, size, rule, message });
 };
+// What was really looked at, for round.js. A page that failed is left out, so it shows as a gap.
+const covered = [];
+const cover = (page, situation) => covered.push({ page, situation, by: "page check" });
+const finished = [];
 const fileName = (page) => page.replace(/\W+/g, "_").replace(/^_|_$/g, "") || "home";
 
 /* ---- run inside the page ---- */
@@ -141,6 +157,33 @@ function coveredControls() {
   return [...out];
 }
 
+/**
+ * Links partly under a floating button. At the very end of the page the visitor can't scroll them free. On
+ * opening, only what was put there on purpose counts (a round badge on the first picture), not running text.
+ */
+function underFloating(when) {
+  const floating = (e) => {
+    for (let n = e; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).position === "fixed") return n;
+    return null;
+  };
+  const out = new Set();
+  for (const e of document.querySelectorAll("a[href],button,input")) {
+    const r = e.getBoundingClientRect();
+    if (r.width < 8 || r.bottom <= 0 || r.top >= innerHeight || floating(e) || getComputedStyle(e).visibility === "hidden") continue;
+    if (when === "on opening" && (getComputedStyle(e).position !== "absolute" || r.width < 40 || r.height < 40)) continue;
+    const places = [0.1, 0.5, 0.9].flatMap((x) => [0.1, 0.5, 0.9].map((y) => [r.left + r.width * x, r.top + r.height * y]));
+    for (const [x, y] of places) {
+      const over = floating(document.elementFromPoint(x, y));
+      // A card or banner can be closed, and what's under the header can be scrolled free.
+      if (over && over.getBoundingClientRect().top > innerHeight / 2 && !over.matches("[role=dialog]") && !over.querySelector("[role=dialog]")) {
+        const what = over.querySelector("button")?.getAttribute("aria-label") || over.getAttribute("aria-label") || over.innerText || over.className;
+        out.add(`"${(e.innerText || e.getAttribute("aria-label") || "").trim().slice(0, 40)}" is partly under "${String(what).trim().slice(0, 40)}" ${when}`);
+      }
+    }
+  }
+  return [...out];
+}
+
 function overlappingPopups() {
   const open = [];
   for (const e of document.querySelectorAll("body *")) {
@@ -176,22 +219,7 @@ function firstLook() {
     .filter((e) => shown(e) && getComputedStyle(e).opacity !== "0" && !e.title && !e.getAttribute("aria-describedby"))
     .map((e) => (text(e) || e.getAttribute("aria-label") || "").slice(0, 50))
     .filter((label) => label.length > 2);
-  // Only an icon above the heading stands for the card. Icons after it mark
-  // rows (person, email, phone) and are meant to repeat.
-  const icons = new Map();
-  for (const h of document.querySelectorAll("h3,h4,h5")) {
-    const card = h.closest("[role=button],article,li,[class*=card i]");
-    if (!card) continue;
-    const before = (e) => e && !e.contains(h) && h.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING;
-    const first = card.firstElementChild;
-    const icon =
-      [...card.querySelectorAll("svg,img")].find(before) || (before(first) && !first.innerText?.trim() ? first : null);
-    if (!icon || !shown(icon)) continue;
-    const key = icon.tagName === "IMG" ? icon.src : (icon.className?.baseVal ?? icon.className) + icon.innerHTML;
-    icons.set(key, (icons.get(key) || new Set()).add(h.innerText.trim()));
-  }
-  const sameIcon = [...icons.values()].filter((s) => s.size >= 4).map((s) => `${s.size} cards (${[...s].slice(0, 2).join(", ")}...)`);
-  return { chosen, disabled, sameIcon };
+  return { chosen, disabled };
 }
 
 /** Numbers the forms and their typed fields, and remembers the text around each field. */
@@ -287,6 +315,29 @@ async function scrollAndLook(tab, page, size, when) {
   await tab.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
 }
 
+/**
+ * The whole page in one picture, for a person to look at: the one taken on opening shows only the first
+ * screen, a third of it under the cookie banner. Sections fade in as they're reached (axe skips what
+ * isn't showing yet), so go through the page first.
+ */
+async function pictureOfAll(tab, page, size) {
+  const height = await tab.evaluate(() => document.body.scrollHeight);
+  for (let y = 0; y < height; y += 350) {
+    await tab.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
+    await tab.waitForTimeout(150);
+  }
+  // From the top, or the sticky header is drawn across the middle of the picture.
+  await tab.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await tab.waitForTimeout(1200);
+  await tab.screenshot({ path: path.join(OUT, `${size}-${fileName(page)}-whole.jpg`), fullPage: true, type: "jpeg", quality: 60 });
+}
+
+/** After the whole page was scrolled, so late pictures count too. */
+async function wording(tab, page, size) {
+  for (const m of await tab.evaluate(sameIcons)) add(page, size, "same icon on every card", m);
+  for (const m of await tab.evaluate(textSlips)) add(page, size, "slip in the text", m);
+}
+
 async function lookAround(tab, page, size, seen) {
   for (const m of await tab.evaluate(overlappingPopups)) add(page, size, "popups on top of each other", m);
   await tab.screenshot({ path: path.join(OUT, `${size}-${fileName(page)}.png`) });
@@ -296,7 +347,6 @@ async function lookAround(tab, page, size, seen) {
   if (new Set(names).size < names.length) add(page, size, "site name twice", title);
   for (const m of look.chosen) add(page, size, "already chosen on opening", m);
   for (const m of look.disabled) add(page, size, "disabled with no reason", m);
-  for (const m of look.sameIcon) add(page, size, "same icon on every card", m);
 
   await scrollAndLook(tab, page, size, "nothing dismissed");
   const accept = tab.getByRole("button", { name: /accept all/i }).first();
@@ -304,6 +354,12 @@ async function lookAround(tab, page, size, seen) {
     await accept.click({ timeout: 4000 }).catch(() => add(page, size, "covered control", "the cookie banner's Accept can't be pressed"));
     await tab.waitForTimeout(2000);
     await scrollAndLook(tab, page, size, "after accepting cookies");
+    await tab.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await tab.waitForTimeout(700);
+    for (const m of await tab.evaluate(underFloating, "at the end of the page")) add(page, size, "covered control", m);
+    await tab.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await tab.waitForTimeout(500);
+    for (const m of await tab.evaluate(underFloating, "on opening")) add(page, size, "covered control", m);
   }
   for (const m of await tab.evaluate(() =>
     [...document.querySelectorAll("body *")]
@@ -317,13 +373,8 @@ async function lookAround(tab, page, size, seen) {
   const wider = await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   if (wider > 2) add(page, size, "sideways scroll", `${wider}px`);
   for (const m of new Set(seen.failed)) add(page, size, "failed request", m);
-  // Sections fade in as they're reached, and axe skips what isn't showing yet.
-  const height = await tab.evaluate(() => document.body.scrollHeight);
-  for (let y = 0; y < height; y += 350) {
-    await tab.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
-    await tab.waitForTimeout(150);
-  }
-  await tab.waitForTimeout(1200);
+  await pictureOfAll(tab, page, size);
+  await wording(tab, page, size);
   // Read before axe runs: axe itself trips the site's content security policy.
   for (const m of new Set(seen.errors)) add(page, size, "page error", m);
   await tab.evaluate(AXE);
@@ -348,9 +399,9 @@ async function lookAround(tab, page, size, seen) {
 
 /** Tab to a control inside something clickable and press it: the outer one mustn't react. */
 async function tryKeyboard(tab, page, size) {
-  const outer = tab.locator("main [aria-pressed=false][role=button]").first();
+  const outer = tab.locator(choice(false)).first();
   if (!(await outer.count())) return;
-  const pressed = () => tab.locator("main [aria-pressed=true][role=button]").count();
+  const pressed = () => tab.locator(choice(true)).count();
   const before = await pressed();
   await outer.focus({ timeout: 2000 }).catch(() => {});
   await tab.keyboard.press("Enter");
@@ -358,6 +409,7 @@ async function tryKeyboard(tab, page, size) {
   if ((await pressed()) !== before + 1) return add(page, size, "keyboard", "Enter on a card doesn't choose it");
   await tab.keyboard.press("Tab");
   const inner = await tab.evaluate(() => document.activeElement?.getAttribute("aria-label") || document.activeElement?.innerText?.trim().slice(0, 40) || "");
+  if (page === "/donate-now" && !/increase|decrease|quantity/i.test(inner)) add(page, size, "check failed", `the key after choosing a card went to "${inner}", so + and - weren't tried`);
   if (/increase|decrease|quantity/i.test(inner)) {
     await tab.keyboard.press("Enter");
     await tab.waitForTimeout(500);
@@ -529,20 +581,31 @@ function whatTheServerSent(page, size, seen) {
   for (const url in sent) add(page, size, "sent without signing in", `${url}: ${[...sent[url]].slice(0, 12).join(", ")}`);
 }
 
-/** Things that open on a click but can't be reached with Tab: a plain box with a click on it. */
-function mouseOnly() {
-  const KEYS = 'a[href], button, input, select, textarea, label, summary, iframe, video, [contenteditable=true], [tabindex]:not([tabindex="-1"])';
-  const out = new Set();
-  for (const e of document.querySelectorAll("header *, main *, footer *")) {
-    const style = getComputedStyle(e);
-    if (style.cursor !== "pointer" || style.visibility === "hidden") continue;
-    if (e.parentElement && getComputedStyle(e.parentElement).cursor === "pointer") continue; // only the outermost one
-    const box = e.getBoundingClientRect();
-    if (box.width < 12 || box.height < 12 || e.closest(KEYS) || e.closest("[aria-hidden=true]") || e.querySelector(KEYS)) continue;
-    const text = (e.getAttribute("aria-label") || e.innerText || e.querySelector("img")?.alt || "").replace(/\s+/g, " ").trim();
-    out.add(`"${text.slice(0, 50) || String(e.className).slice(0, 50)}"`);
+/** Compare the page as the server sends it with what the visitor ends up reading. */
+async function tryWithoutScripts(tab, page, size) {
+  const answer = await tab.request.get(BASE + page);
+  const { loading, total, missing } = await tab.evaluate(onlyInTheBrowser, await answer.text());
+  if (loading) add(page, size, "only in the browser", `the server sends "${loading}"`);
+  if (missing.length >= 3 && missing.length / total > 0.15) add(page, size, "only in the browser", `${missing.length} of ${total} texts, such as ${missing.slice(0, 3).map((t) => `"${t.slice(0, 50)}"`).join(", ")}`);
+}
+
+/** Look at what search answers, for ordinary words and for words only settings use. */
+async function trySearch(tab, page, size) {
+  for (const word of SEARCHES) {
+    const answer = await tab.request.get(`${BASE}/api/public/search?limit=50&q=${word}`);
+    if (!answer.ok()) {
+      add(page, size, "check failed", `searching "${word}" answered ${answer.status()}`);
+      continue;
+    }
+    const seen = {};
+    for (const item of (await answer.json()).items) {
+      const noise = searchNoise(item);
+      if (noise) add(page, size, "search results", `${noise} in "${item.title.slice(0, 50)}" for "${word}": ${String(item.excerpt).slice(0, 90)}`);
+      const title = item.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      if (seen[title]) add(page, size, "search results", `"${item.title.slice(0, 60)}" twice for "${word}"`);
+      seen[title] = true;
+    }
   }
-  return [...out];
 }
 
 /** On a page nobody has scrolled yet, controls that Tab skips and that only appear on scrolling. */
@@ -645,6 +708,61 @@ async function tryFocus(tab, page, size) {
   for (const m of found.repeated) add(page, size, "same name on every button", m);
 }
 
+/**
+ * Opens the phone menu, the search, and one of each kind of thing that opens a viewer or pop-up, and looks
+ * for floating buttons left on top. In a tab of its own; anything but GET is stopped there too.
+ */
+async function tryPopups(context, page, size) {
+  const tab = await context.newPage();
+  const start = async () => {
+    await tab.goto(BASE + page, { waitUntil: "load" });
+    await tab.waitForTimeout(1500);
+    await tab.getByRole("button", { name: /^(reject|accept)/i }).first().click({ timeout: 1500 }).catch(() => {});
+    // With something chosen, Donate shows its bar at the bottom of a phone.
+    await tab.locator(choice(false)).first().click({ timeout: 1500 }).catch(() => {});
+    await tab.waitForTimeout(400);
+  };
+  const look = async (what) => {
+    await tab.waitForTimeout(1200);
+    const { open, over } = await tab.evaluate(overPopup);
+    if (over.length) add(page, size, "over a pop-up", `${over.map((name) => `"${name}"`).join(", ")} over ${what}`);
+    return open;
+  };
+  try {
+    await start();
+    if (size === "phone") {
+      await tab.locator('header button[aria-label*="menu" i]:visible').first().click({ timeout: 3000 });
+      await look("the open menu");
+      await start();
+    }
+    const kinds = await tab.evaluate(() => {
+      const kinds = new Map();
+      for (const e of document.querySelectorAll("header button[aria-label*=search i], main button, main [role=button], main [aria-haspopup=dialog]")) {
+        const words = (e.getAttribute("aria-label") || e.innerText || "").trim();
+        if (e.closest("form,[aria-hidden=true]") || !e.getClientRects().length || e.disabled || e.hasAttribute("aria-expanded")) continue;
+        if (!e.querySelector("img") && !e.matches("[aria-haspopup=dialog]") && !/^(view|read|open|play|watch|see|search|send|message|write|leave)\b/i.test(words)) continue;
+        const kind = `${e.className} ${words.split(" ")[0]}`;
+        if (!kinds.has(kind) && kinds.size < 6) kinds.set(kind, e.setAttribute("data-opens", kinds.size) || words.slice(0, 40));
+      }
+      return [...kinds.values()];
+    });
+    for (const [i, words] of kinds.entries()) {
+      const opener = tab.locator(`[data-opens="${i}"]`);
+      if (!(await opener.count())) continue;
+      await opener.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+      await tab.waitForTimeout(700);
+      if (!(await opener.click({ timeout: 3000 }).then(() => true, () => false))) continue;
+      const open = await look(`what "${words}" opens`);
+      await tab.keyboard.press("Escape");
+      await tab.waitForTimeout(600);
+      if (new URL(tab.url()).pathname !== new URL(BASE + page).pathname) break;
+      if (open && (await tab.evaluate(overPopup)).open) break; // it doesn't close with Esc, so what's behind can't be tried
+    }
+  } finally {
+    await tab.close();
+  }
+}
+
 let menuTried = false; // the menu is the same on every page
 
 async function checkPage(browser, size, page) {
@@ -652,16 +770,32 @@ async function checkPage(browser, size, page) {
   try {
     session = await open(browser, size, page);
     const { tab, seen } = session;
+    if (args.includes("--popups")) return await tryPopups(session.context, page, size);
+    if (args.includes("--pictures")) {
+      await tab.getByRole("button", { name: /accept all/i }).first().click({ timeout: 4000 }).catch(() => {});
+      await pictureOfAll(tab, page, size);
+      await wording(tab, page, size);
+      return;
+    }
     await lookAround(tab, page, size, seen);
+    if (size === "desktop") {
+      await tryWithoutScripts(tab, page, size);
+      cover(page, "google");
+      if (page.startsWith("/search")) await trySearch(tab, page, size);
+    }
     for (const m of await tab.evaluate(mouseOnly)) add(page, size, "mouse only", m);
     if (size === "phone" && !menuTried) {
       menuTried = true;
       await tryPhoneMenu(session.context, page, size);
     }
+    await tryPopups(session.context, page, size);
     if (size === "desktop") await trySkipped(session.context, page, size);
     await tryFocus(tab, page, size);
+    if (size === "desktop") cover(page, "keyboard");
     const isDonate = await tab.locator(".ant-select").filter({ hasText: "Select donor type" }).count();
-    if (await tab.locator("main [aria-pressed=false][role=button]").count()) {
+    const cards = await tab.locator(choice(false)).count();
+    if (isDonate && !cards) add(page, size, "check failed", "no scheme cards found, so choosing one with the keyboard wasn't tried");
+    if (cards) {
       await tryKeyboard(tab, page, size);
       await tab.goto(BASE + page);
       await tab.waitForTimeout(3000);
@@ -678,25 +812,17 @@ async function checkPage(browser, size, page) {
         await tryForm(tab, page, size, seen, form);
       }
     }
+    // Only up to the emailed code. What comes after it is a job of its own in round.js.
+    if (isDonate || page === "/my-donations") cover(page, "returning");
     whatTheServerSent(page, size, seen);
+    cover(page, size === "phone" ? "phone" : "computer");
+    finished.push(`${size} ${page}`);
   } catch (e) {
     add(page, size, "check failed", e.message.split("\n")[0].slice(0, 200));
+  } finally {
+    await session?.context.close();
   }
-  await session?.context.close();
   console.log(`${size} ${page}: ${findings.filter((f) => f.page === page && f.size === size && !["field ok", "free text"].includes(f.rule)).length} to look at`);
-}
-
-/** Every page in the sitemap, but only two of each long list (posts, events). */
-async function allPages() {
-  const xml = await (await fetch(`${BASE}/sitemap.xml`)).text();
-  const paths = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => new URL(m[1]).pathname);
-  const perList = {};
-  return paths.filter((p) => {
-    const list = /^\/(blog|events|alumni\/posts)\/./.exec(p)?.[1];
-    if (!list) return true;
-    perList[list] = (perList[list] || 0) + 1;
-    return perList[list] <= 2;
-  });
 }
 
 function report(pages) {
@@ -718,20 +844,33 @@ function report(pages) {
   }
   fs.writeFileSync(path.join(OUT, "report.md"), lines.join("\n"));
   fs.writeFileSync(path.join(OUT, "findings.json"), JSON.stringify(findings, null, 1));
+  fs.writeFileSync(path.join(OUT, "coverage.json"), JSON.stringify(covered, null, 1));
+  fs.writeFileSync(path.join(OUT, "finished.json"), JSON.stringify(finished));
 }
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const listed = option("pages", "");
-  const pages = [...new Set(listed ? listed.split(",") : args.includes("--all") ? [...EXTRA_PAGES, ...(await allPages())] : EXTRA_PAGES)];
-  const jobs = SIZES.flatMap((size) => pages.map((page) => [size, page]));
+  const pages = listed ? [...new Set(listed.split(","))] : args.includes("--all") ? await publicPages(BASE) : EXTRA_PAGES;
+  if (args.includes("--resume")) {
+    const before = (name) => JSON.parse(fs.readFileSync(path.join(OUT, name), "utf8"));
+    finished.push(...before("finished.json"));
+    findings.push(...before("findings.json").filter((f) => finished.includes(`${f.size} ${f.page}`))); // a page cut off halfway starts again
+    covered.push(...before("coverage.json"));
+  }
+  const jobs = SIZES.flatMap((size) => pages.map((page) => [size, page])).filter(([size, page]) => !finished.includes(`${size} ${page}`));
   const browser = await chromium.launch();
-  await Promise.all(
-    Array.from({ length: PAGES_AT_ONCE }, async () => {
-      for (let job = jobs.shift(); job; job = jobs.shift()) await checkPage(browser, ...job);
-    }),
-  );
-  await browser.close();
-  report(pages);
+  try {
+    await Promise.all(
+      Array.from({ length: PAGES_AT_ONCE }, async () => {
+        for (let job = jobs.shift(); job; job = jobs.shift()) {
+          await checkPage(browser, ...job);
+          report(pages); // after every page, so a stopped run keeps what it found
+        }
+      }),
+    );
+  } finally {
+    await browser.close();
+  }
   console.log(`\nReport: ${path.join(OUT, "report.md")}`);
 })();

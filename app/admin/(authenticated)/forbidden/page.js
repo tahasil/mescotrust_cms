@@ -4,15 +4,14 @@ import { ThemeAdminCard } from "@/styles/Theme";
 
 export const metadata = { title: "Access denied" };
 
-export default function AdminForbiddenPage({ searchParams }) {
-  const requiredPermission = String(searchParams?.requiredPermission || "").trim();
+export default function AdminForbiddenPage() {
   return (
     <ThemeAdminCard title="Access denied">
       <Alert
         type="warning"
         showIcon
         message="You do not have permission to open this admin page."
-        description={requiredPermission ? `Required permission: ${requiredPermission}` : undefined}
+        description="If you need it for your work, ask an administrator to change your role."
         style={{ marginBottom: 16 }}
       />
       <Link href="/admin">

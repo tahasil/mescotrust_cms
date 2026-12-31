@@ -564,12 +564,15 @@ export default function EventDetails(props) {
       ? props.initialEvent
       : null;
   const [event, setEvent] = useState(initialEvent);
-  const [related, setRelated] = useState([]);
+  // The route sends the newest events too, for "Related Events" (this event may be one of them).
+  const initialRelated = initialEvent && Array.isArray(props?.initialRelated) ? props.initialRelated : null;
+  const [relatedEvents, setRelatedEvents] = useState(initialRelated || []);
   const [loading, setLoading] = useState(!initialEvent);
   const [error, setError] = useState("");
   const [canonicalUrl, setCanonicalUrl] = useState("");
 
   const relatedLimit = clamp(props?.eventDetailsRelatedLimit, 1, 8, 4);
+  const related = relatedEvents.filter((item) => item?.slug && item.slug !== event?.slug).slice(0, relatedLimit);
   const showImage = props?.eventDetailsShowImage !== false;
   const showInformation = props?.eventDetailsShowInformation !== false;
   const showDescription = props?.eventDetailsShowDescription !== false;
@@ -602,6 +605,13 @@ export default function EventDetails(props) {
   }, [routeSlug]);
 
   useEffect(() => {
+    if (initialEvent && initialRelated) {
+      setEvent(initialEvent);
+      setRelatedEvents(initialRelated);
+      setError("");
+      setLoading(false);
+      return undefined;
+    }
     const controller = new AbortController();
     if (!initialEvent) setLoading(true);
     setError("");
@@ -628,26 +638,13 @@ export default function EventDetails(props) {
       .then((selectedEvent) => {
         if (!selectedEvent) throw new Error(routeSlug ? "Event not found." : "Add an event to preview this component.");
         setEvent(selectedEvent);
-        return Promise.all([
-          selectedEvent,
-          fetch(`/api/events?visibility=all&page=1&limit=${relatedLimit + 1}&sort=recent&fields=sidebar`, {
-            cache: "no-store",
-            signal: controller.signal,
-          }),
-        ]);
+        return fetch(`/api/events?visibility=all&page=1&limit=${relatedLimit + 1}&sort=recent&fields=sidebar`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
       })
-      .then(async ([selectedEvent, response]) => [
-        selectedEvent,
-        response.ok ? await response.json() : { items: [] },
-      ])
-      .then(([selectedEvent, data]) => {
-        const items = Array.isArray(data?.items) ? data.items : [];
-        setRelated(
-          items
-            .filter((item) => item?.slug && item.slug !== selectedEvent.slug)
-            .slice(0, relatedLimit),
-        );
-      })
+      .then((response) => (response.ok ? response.json() : { items: [] }))
+      .then((data) => setRelatedEvents(Array.isArray(data?.items) ? data.items : []))
       .catch((requestError) => {
         if (requestError?.name !== "AbortError") setError(requestError?.message || "Event details could not be loaded.");
       })
@@ -656,7 +653,7 @@ export default function EventDetails(props) {
       });
 
     return () => controller.abort();
-  }, [routeSlug, relatedLimit, initialEvent]);
+  }, [routeSlug, relatedLimit, initialEvent, initialRelated]);
 
   const { sectionBgClassName, sectionBgStyle, pageContainerBgStyle } = buildSectionStyles(props);
   const style = {
@@ -718,7 +715,7 @@ export default function EventDetails(props) {
           : "Registration is currently available.";
   const gallery = normalizeGallery(event);
   const attachments = normalizeAttachments(event);
-  const descriptionHtml = text(event.content) || text(event.description);
+  const descriptionHtml = text(event.content);
   const shareImage = desktop || mobile;
 
   return (
@@ -746,7 +743,8 @@ export default function EventDetails(props) {
 
               {event.description ? <p className="event-detail-lead">{event.description}</p> : null}
 
-              {showDescription ? (
+              {/* With only a short description, that text is already above. */}
+              {showDescription && (descriptionHtml || !event.description) ? (
                 <section className="event-detail-section">
                   <h2 className="event-detail-section-title">{labels.description}</h2>
                   {descriptionHtml ? (

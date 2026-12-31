@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
-
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+import { getPostDay } from "./blogDisplay";
 
 export default function BlogArchives() {
   const [archives, setArchives] = useState([]);
@@ -15,10 +13,10 @@ export default function BlogArchives() {
         const items = data.items || [];
         const monthMap = {};
         items.forEach((post) => {
-          if (!post.publishedAt) return;
-          const d = new Date(post.publishedAt);
-          const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-          const label = `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+          const day = getPostDay(post.publishedAt);
+          if (!day) return;
+          const key = `${day.year}-${String(day.month + 1).padStart(2, "0")}`;
+          const label = `${day.monthName} ${day.year}`;
           if (!monthMap[key]) monthMap[key] = { key, label, count: 0 };
           monthMap[key].count++;
         });

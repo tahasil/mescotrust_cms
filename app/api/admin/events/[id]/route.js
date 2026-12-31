@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/apiAuth";
 import { connectDB } from "@/lib/db";
 import Event from "@/models/Event";
 import { normalizeSlug } from "@/lib/slug";
+import { keepOldAddress } from "@/lib/contentRedirects";
 import { clearUsageForRef, syncMediaUsageForEvent } from "@/lib/media/usageTracker";
 import { validateEventImages } from "@/lib/eventImageValidation";
 import { sanitizeHtml, sanitizePlainText, sanitizeUrl } from "@/lib/security/sanitize";
@@ -23,6 +24,7 @@ import {
   appendWorkflowHistory,
 } from "@/lib/workflow/workflowEngine";
 import { CONTENT_STATUSES } from "@/lib/workflow/constants";
+import { EVENT_LINK_ERROR, EVENT_LINK_PATTERN } from "@/lib/formValidation";
 
 export async function GET(req, { params }) {
   const session = await requireAuth(req);
@@ -101,6 +103,7 @@ export async function PUT(req, { params }) {
     await connectDB();
     const doc = await Event.findById(id);
     if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    const oldSlug = doc.slug;
 
     const isAdminUser = isContentAdmin(session);
     const isAuthorUser = isContentAuthor(session);
@@ -124,7 +127,7 @@ export async function PUT(req, { params }) {
 
     let cleanSlug = doc.slug;
     if (rawSlug !== undefined) {
-      const result = normalizeSlug(rawSlug);
+      const result = normalizeSlug(rawSlug, { folders: false });
       if (!result.valid) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }
@@ -138,6 +141,9 @@ export async function PUT(req, { params }) {
     const cleanTitle = title !== undefined ? sanitizePlainText(title).trim() : doc.title;
     if (title !== undefined && !cleanTitle) {
       return NextResponse.json({ error: "Event title is required." }, { status: 400 });
+    }
+    if (!EVENT_LINK_PATTERN.test(String(eventLink || ""))) {
+      return NextResponse.json({ error: EVENT_LINK_ERROR }, { status: 400 });
     }
     const cleanDescription = description !== undefined ? sanitizePlainText(description) : doc.description;
     const cleanContent = content !== undefined ? sanitizeHtml(content) : doc.content;
@@ -262,6 +268,7 @@ export async function PUT(req, { params }) {
     }
 
     await doc.save();
+    await keepOldAddress("events", oldSlug, doc);
     await syncMediaUsageForEvent(doc);
     return NextResponse.json(doc);
   } catch (err) {

@@ -171,7 +171,7 @@ test("2 and 7. notifications popup waits for the cookie choice and clears the do
   assert.ok(cookie.includes('const STORAGE_KEY = "mesco_cookie_consent";'), "same key as the banner");
   assert.ok(cookie.includes('const CONSENT_EVENT = "mesco:cookie-consent-changed";'), "same event as the banner");
   const mobileRules = between(donateNow, "body.has-mobile-cart-active {", "/* 3c. Notices");
-  assert.match(mobileRules, /\.mesco-push-root \{\s*bottom: calc\(76px \+ env\(safe-area-inset-bottom, 0px\)\) !important;\s*z-index: 10003 !important;/);
+  assert.match(mobileRules, /\.mesco-push-root \{\s*bottom: calc\(76px \+ env\(safe-area-inset-bottom, 0px\)\) !important;\s*z-index: 88 !important;/, "above the bar (86), still under the header (100)");
 });
 
 test("3, 4 and 9. mobile, pincode and city rules", () => {

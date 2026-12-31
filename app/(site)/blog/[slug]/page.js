@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { connectDB } from "@/lib/db";
 import { getSiteUrl } from "@/lib/env";
 import {
@@ -14,6 +14,8 @@ import { browserTitle, extractGlobalSeoFromTheme, parseMetaKeywords } from "@/li
 import { getBlogImageSources } from "@/components/blog/blogDisplay";
 import PageBuilderPage from "@/components/cms/PageBuilderPage";
 import { serializeJsonLd } from "@/lib/security/jsonLd";
+import { movedAddress } from "@/lib/contentRedirects";
+import { toPublicBlog } from "@/lib/blogs/publicBlogFields";
 
 export const revalidate = 60;
 
@@ -34,7 +36,7 @@ const getThemeForBlogDetail = cache(async () => {
   })
     .sort({ updatedAt: -1 })
     .select(
-      "logoLightUrl logoImageUrl logoMobileUrl logoDarkUrl faviconUrl seoImage ogImage socialShareImage defaultMetaTitle defaultMetaDescription defaultMetaKeywords defaultMetaImage",
+      "logoLightUrl logoImageUrl logoMobileUrl logoDarkUrl faviconUrl seoImage ogImage socialShareImage defaultMetaTitle defaultMetaDescription defaultMetaKeywords defaultMetaImage blogCommentsEnabled",
     )
     .lean();
 });
@@ -117,7 +119,11 @@ export async function generateMetadata({ params }) {
 /** /blog/[slug] uses the Blog Details Page Builder page as its template. */
 export default async function BlogPostPage({ params }) {
   const post = await getPublishedPostBySlug(params.slug).catch(() => null);
-  if (!post) notFound();
+  if (!post) {
+    const moved = await movedAddress("blog", params.slug);
+    if (moved) permanentRedirect(moved);
+    notFound();
+  }
 
   const themeDoc = await getThemeForBlogDetail().catch(() => null);
   const share = getBlogShareMeta(post, themeDoc, params.slug);
@@ -142,7 +148,15 @@ export default async function BlogPostPage({ params }) {
           pageId={BLOG_DETAILS_PAGE_ID}
           pathname={`/blog/${params.slug}`}
           emitBreadcrumbs={false}
-          propOverrides={HERO_AS_TEXT}
+          propOverrides={{
+            ...HERO_AS_TEXT,
+            // The post itself, so its text is in the first HTML (search
+            // engines, link previews) and not only after a browser fetch.
+            BlogDetails: {
+              initialPost: toPublicBlog(post),
+              initialCommentsEnabled: themeDoc?.blogCommentsEnabled !== false,
+            },
+          }}
           pageTitle={post.title}
         />
       </main>

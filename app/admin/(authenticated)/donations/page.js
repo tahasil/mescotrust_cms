@@ -6,6 +6,7 @@ import {
   Button,
   DatePicker,
   Descriptions,
+  Grid,
   Input,
   Modal,
   Select,
@@ -215,6 +216,8 @@ function ReceiptCell({ receiptNumber, receiptEmail }) {
 }
 
 export default function AdminDonationsPage() {
+  // On a phone a donation is one block with its amount and status, not eight columns to scroll across.
+  const onPhone = Grid.useBreakpoint().sm === false;
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -373,6 +376,13 @@ export default function AdminDonationsPage() {
           <div style={{ fontWeight: 600 }}>{renderMaybeText(row?.donor?.name)}</div>
           <div style={{ fontSize: 12, color: "#777" }}>{renderMaybeText(row?.donor?.email)}</div>
           <div style={{ fontSize: 12, color: "#777" }}>{renderMaybeText(row?.donor?.mobile)}</div>
+          {onPhone ? (
+            <div style={{ marginTop: 6 }}>
+              <strong style={{ marginRight: 8 }}>{formatInr(row?.amount)}</strong>
+              <Tag color={STATUS_COLORS[row?.status] || "default"}>{formatStatus(row?.status)}</Tag>
+              <div style={{ fontSize: 12, color: "#777" }}>{formatDateTime(row?.createdAt)}</div>
+            </div>
+          ) : null}
         </div>
       ),
     },
@@ -505,7 +515,7 @@ export default function AdminDonationsPage() {
         locale={adminTableLocale(loading)}
         dataSource={items}
         size="middle"
-        scroll={{ x: 1044 }}
+        scroll={onPhone ? undefined : { x: 1044 }}
         pagination={{
           current: page,
           total,
@@ -519,7 +529,7 @@ export default function AdminDonationsPage() {
           responsive: true,
           showLessItems: true,
         }}
-        columns={columns}
+        columns={onPhone ? columns.filter((column) => ["donor", "actions"].includes(column.key)) : columns}
       />
 
       <Modal

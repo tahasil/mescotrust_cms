@@ -9,17 +9,12 @@ import { FullWidthBackground, getColor, getTextColor, MainTitle, PageContainer }
 import BlogSidebarFull from "@/components/blog/BlogSidebarFull";
 import MediaImage from "@/components/shared/MediaImage";
 import SocialShare from "@/components/common/SocialShare";
-import { getBlogImageSources } from "@/components/blog/blogDisplay";
+import { formatPostDate, getBlogImageSources } from "@/components/blog/blogDisplay";
 import { getBlogSectionStyles } from "@/components/blog/blogSectionStyles";
 
 const BlogComments = dynamic(() => import("@/components/blog/BlogComments"), {
   ssr: false,
 });
-
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 const revealBlogDetail = keyframes`
   from {
@@ -139,20 +134,19 @@ function color(value, fallback) {
   return key ? getColor(key) : fallback;
 }
 
-function formatDate(dateStr) {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) return "";
-  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}, ${date.getUTCFullYear()}`;
-}
-
 export default function BlogDetails(props) {
   const params = useParams();
   const routeSlug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug;
-  const [post, setPost] = useState(null);
-  const [commentsEnabled, setCommentsEnabled] = useState(true);
+  // The blog route already loads the post on the server and passes it in, so
+  // the article is in the first HTML instead of "Loading blog details...".
+  const initialPost =
+    props?.initialPost && typeof props.initialPost === "object" && (!routeSlug || props.initialPost.slug === routeSlug)
+      ? props.initialPost
+      : null;
+  const [post, setPost] = useState(initialPost);
+  const [commentsEnabled, setCommentsEnabled] = useState(props?.initialCommentsEnabled !== false);
   const [canonicalUrl, setCanonicalUrl] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPost);
   const [error, setError] = useState("");
 
   const showImage = props?.blogDetailsShowImage !== false;
@@ -170,9 +164,14 @@ export default function BlogDetails(props) {
   }, [routeSlug]);
 
   useEffect(() => {
+    setError("");
+    if (initialPost) {
+      setPost(initialPost);
+      setLoading(false);
+      return undefined;
+    }
     const controller = new AbortController();
     setLoading(true);
-    setError("");
 
     const postRequest = routeSlug
       ? fetch(`/api/public/blogs/${encodeURIComponent(routeSlug)}`, { cache: "no-store", signal: controller.signal })
@@ -206,7 +205,7 @@ export default function BlogDetails(props) {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
 
     return () => controller.abort();
-  }, [routeSlug]);
+  }, [routeSlug, initialPost]);
 
   const { sectionBgClassName, sectionBgStyle, pageContainerBgStyle } =
     getBlogSectionStyles(props, "blogDetails", "customInnerHero");
@@ -262,7 +261,7 @@ export default function BlogDetails(props) {
                 <div className="blog-detail-meta-row">
                   {showMeta ? (
                     <div className="blog-detail-meta">
-                      {post.publishedAt ? <span>Published: {formatDate(post.publishedAt)}</span> : null}
+                      {post.publishedAt ? <span>Published: {formatPostDate(post.publishedAt)}</span> : null}
                       {post.author ? <span>By {post.author}</span> : null}
                     </div>
                   ) : <span />}

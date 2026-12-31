@@ -46,7 +46,8 @@ test("1. Blog fields: only the ones the site needs, nothing about staff or revie
 });
 
 test("2. Both public blog routes read only those fields", () => {
-  const list = read("app/api/public/blogs/route.js");
+  assert.match(read("app/api/public/blogs/route.js"), /queryPublicBlogs\(searchParams\)/);
+  const list = read("lib/blogs/publicBlogs.js");
   assert.match(list, /findQuery\.select\(select \|\| PUBLIC_BLOG_SELECT\)/);
   const detail = read("app/api/public/blogs/[slug]/route.js");
   assert.match(detail, /Blog\.findOne\(\{ slug, status: "published" \}\)\s*\.select\(PUBLIC_BLOG_SELECT\)/);
@@ -72,11 +73,45 @@ test("4. Pages, teams, testimonials and events leave out who created or edited t
   const dropped = /createdBy: _createdBy, updatedBy: _updatedBy, \.\.\./;
   assert.match(read("app/api/public/pages/[slug]/route.js"), dropped);
   assert.match(read("lib/testimonials/publicTestimonials.js"), dropped);
-  const team = read("app/api/public/teams/[shortcode]/route.js");
+  const team = read("lib/teams/publicTeams.js");
   assert.match(team, dropped);
   assert.doesNotMatch(team, /\.\.\.doc,/);
+  assert.match(read("app/api/public/teams/[shortcode]/route.js"), /await loadPublicTeam\(shortcodeParam\)/);
   const events = read("lib/events/publicEventsQuery.js");
   for (const field of ["pendingRevision", "workflowHistory", "createdBy", "updatedBy", "publishedBy", "reviewedBy"]) {
     assert.ok(events.includes(`"${field}"`), `events leave out ${field}`);
   }
+});
+
+test("5. A blog post handed to the page carries only the public fields", async () => {
+  const { toPublicBlog, PUBLIC_BLOG_FIELDS } = await loadEsm("lib/blogs/publicBlogFields.js");
+  const post = {
+    _id: { toJSON: () => "abc" },
+    slug: "a-post",
+    title: "A post",
+    content: "<p>Text</p>",
+    publishedAt: new Date("2026-12-01T00:00:00Z"),
+    category: { name: "News" },
+    createdBy: "staff@example.com",
+    updatedBy: "staff@example.com",
+    reviewComments: "Needs work",
+    workflowHistory: [{ by: "staff@example.com" }],
+    pendingRevision: { title: "Not approved yet" },
+  };
+  const sent = toPublicBlog(post);
+  assert.deepStrictEqual(sent, {
+    _id: "abc",
+    slug: "a-post",
+    title: "A post",
+    content: "<p>Text</p>",
+    category: { name: "News" },
+    publishedAt: "2026-12-01T00:00:00.000Z",
+  });
+  assert.ok(Object.keys(sent).every((field) => PUBLIC_BLOG_FIELDS.includes(field)));
+
+  // The page loads the whole record for its title and share data, so it must
+  // never hand that record over as it is.
+  const page = read("app/(site)/blog/[slug]/page.js");
+  assert.match(page, /initialPost: toPublicBlog\(post\)/);
+  assert.doesNotMatch(page, /initialPost: post\b/);
 });

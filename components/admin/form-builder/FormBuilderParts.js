@@ -113,7 +113,7 @@ export function FormStatusPill({ status }) {
 }
 
 function confirmDelete(title, content, onOk) {
-  Modal.confirm({ title, content, okText: "Delete", okType: "danger", onOk });
+  Modal.confirm({ title, content, okText: "Delete", okType: "danger", autoFocusButton: "cancel", onOk });
 }
 
 /* ------------------------------------------------------------------------ */

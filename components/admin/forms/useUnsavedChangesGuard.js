@@ -97,13 +97,18 @@ const DIRTY_CLICK_SELECTOR = [
  * an edit. React events bubble through portals, so dropdowns are covered.
  *
  *   <div {...dirtyOnInteraction(() => setDirty(true))}> <EditForm /> </div>
+ *
+ * `markDirty` runs just after the event, never during it. Called at once, its setState redrew the panel
+ * between the key press and the field's own onChange, React put the old text back, and the first key (or
+ * the whole first paste) was lost.
  */
 export function dirtyOnInteraction(markDirty) {
+  const markAfterEvent = () => setTimeout(markDirty, 0);
   return {
-    onInputCapture: () => markDirty(),
-    onChangeCapture: () => markDirty(),
+    onInputCapture: markAfterEvent,
+    onChangeCapture: markAfterEvent,
     onClickCapture: (event) => {
-      if (event.target?.closest?.(DIRTY_CLICK_SELECTOR)) markDirty();
+      if (event.target?.closest?.(DIRTY_CLICK_SELECTOR)) markAfterEvent();
     },
   };
 }

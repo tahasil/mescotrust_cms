@@ -1231,6 +1231,7 @@ export default function FormEmbed(props = {}) {
           message: "Success",
           description: successText,
           placement: "bottomRight",
+          duration: 20, // the form is empty again, so this is the only sign that it went through
           styles: resolvedStyleSettings.successMessageColor
             ? {
                 body: { color: resolvedStyleSettings.successMessageColor },

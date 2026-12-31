@@ -1,4 +1,4 @@
-﻿Ref,Raised in,Point,Page,"Live demo, 30 Dec 2026 (version b7959cc7)",Status,Waiting on / next,Screenshot
+﻿Ref,Raised in,Point,Page,"Live demo, 30 Dec 2026 (version 34988c8d)",Status,Waiting on / next,Screenshot
 T1-Pages,Testing 1,All website pages open,All,All 43 addresses in the sitemap open. Unknown addresses give a real 404.,Done,,A7.jpg
 T1-Layout,Testing 1,"Layout on phone, tablet and computer",All,"Phone and desktop sizes checked on 46 pages, main pages at tablet size (820 px) too. No sideways scroll.",Done,,
 T1-3,Testing 1,Home slider starts below the menu,Home,Slider starts under the menu.,Done,,T1-3.jpg
@@ -12,7 +12,7 @@ T1-18,Testing 1,+ / - buttons for the donation,Donate Now,"Work with mouse and t
 T1-22,Testing 1,Newsletter page shows the issues,Newsletter,18 issues. On desktop the View button was invisible to keyboard users. Works on the live demo now.,Done,,pdfcard-d-newsletter.jpg
 T1-23,Testing 1,Friendlier 'page not found' page,Any wrong address,"Shows, with status 404.",Done,,A7.jpg
 T1-25,Testing 1,Back to top button,All,Goes to the top.,Done,,T1-25.jpg
-"T1-1, 2, 8, 10, 11, 12, 14, 15, 17, 21, Roles",Testing 1,Admin panel points,Admin,"All 47 admin screens open on our copy of this version, with made-up people, on desktop and phone. A separate tester also did the office jobs there. MESCO's points weren't re-checked one by one, and nobody signed in to the live admin.",Partly tested,Us: a login for the live admin,
+"T1-1, 2, 8, 10, 11, 12, 14, 15, 17, 21, Roles",Testing 1,Admin panel points,Admin,"Each one tried on our copy of this version with made-up people, by a script and by a separate tester. Not opened on the live admin.",Partly tested,"Us: a login for the live admin, to look at it with real data",
 WEB-01,Testing 2,Loading circle after closing a PDF,Ex-Student Directory,Gone after closing.,Done,,pdfclosed-m-ex-student-directory.jpg
 "WEB-02, UI-02",Testing 2,Study Centre menu link,Our Works,Opens our own Study Centre page.,Done,,WEB-02.jpg
 "WEB-03, BRD-05",Testing 2,Home gallery shows photos,Home,Photos show.,Done,,WEB-03.jpg
@@ -24,7 +24,7 @@ DON-01,Testing 2,New donation box design,Donate Now,"Amount, description and qua
 DON-02,Testing 2,One control for the donation type,Donate Now,Zakat and Non-Zakat buttons above the cards.,Done,,DON-01.jpg
 DON-03,Testing 2,"Chosen scheme is clear, summary on phones",Donate Now,Dark card and a bar with the total.,Done,,DON-03.jpg
 DON-04,Testing 2,High Cost Education is Non-Zakat only,Donate Now,"Not shown under Zakat, shown under Non-Zakat.",Done,,DON-04.jpg
-"DON-05, BRD-19, BRD-20",Testing 2,"Donation history, receipt and details after verification",My Donations,"Page opens and asks for email or mobile. The code, history and receipt weren't requested on the live site.",Not tested,Us: one signed-in run,DON-05.jpg
+"DON-05, BRD-19, BRD-20",Testing 2,"Donation history, receipt and details after verification",My Donations,"Tried on our copy with a stand-in payment page: code by email, details, past donations, receipt download and receipt sent again. Not with a real payment.",Partly tested,Us: one real payment on the live site,DON-05.jpg
 NEW-01,Testing 2,Coffee Table Book page,-,No such page.,Not built,MESCO: book PDF and videos,NEW-01.jpg
 NEW-02,Testing 2,Membership button next to Volunteer,Header,"Not in the live header. It's built, but switched off in Appearance > Header.",Open,"Us / MESCO: switch on, or confirm it was turned off on purpose",NEW-02.jpg
 "NEW-03, T3-09",Testing 2,Careers form lists only current openings,Careers,"Lists Programme Coordinator, Medical Officer and Other.",Done,,NEW-03.jpg
@@ -55,14 +55,14 @@ BRD-12,Testing 2,"Search across pages, events, news and reports",Search,"26 resu
 "BRD-15, C9.2",Testing 2,Testimonials under About Us,Menu,The About Us menu links to Testimonials.,Done,,T3-02.jpg
 "BRD-16, C8.1, T3-10",Testing 2,Internships,"Careers, Internships","Openings listed, and Careers links to them. Dates, stipend and eligibility are mostly missing.",Done,MESCO: details per internship,BRD-16.jpg
 BRD-17,Testing 2,Banner text visible at first load on phones,Home,Visible 1.5 seconds after loading.,Done,,BRD-17.jpg
-"BRD-18, A1",Testing 2,Script injection,All,Not attacked on the live site. Covered by our tests on a copy.,Not tested,,
+"BRD-18, A1",Testing 2,Script injection,All,Not attacked on the live site. Our tests on a copy pass.,Not tested,,
 "BRD-21, T3-14",Testing 2,Alumni portal,Alumni,"Page, directory and join link are live and in the menu. The only member is a test person ('Askari'). Joining and posting not run live.",Open,Us: remove the test member. One signed-in run,BRD-21.jpg
 A3,Testing 2,Placeholder text,"Events, Blog, Testimonials",None visible. One unused testimonial with lorem ipsum is still sent in the page's code.,Open,Us: delete it in Testimonials,A3.jpg
 "A4, C10.1",Testing 2,Awards & Recognition,About Us,"One card, Credibility Alliance.",Waiting on MESCO,MESCO: awards list,A4.jpg
 "A6, Gap 7",Testing 2,Social wall and Follow Us,Home / Media,Not on any page. Instagram not connected.,Open,MESCO: Instagram and Facebook access,A6.jpg
 A7,Testing 2,Missing pages return 404,Any wrong address,Status 404.,Done,,A7.jpg
 A8,Testing 2,PAN optional for small amounts,Donate Now,"Optional at 30,000, required at 60,000.",Done,,A8.jpg
-"ADM-01 to 05, BRD-22, BRD-23, A2, A5",Testing 2,Admin panel points,Admin,"All 47 admin screens open on our copy of this version, with made-up people, on desktop and phone. A separate tester also did the office jobs there. MESCO's points weren't re-checked one by one, and nobody signed in to the live admin.",Partly tested,Us: a login for the live admin,
+"ADM-01 to 05, BRD-22, BRD-23, A2, A5",Testing 2,Admin panel points,Admin,"Each one tried on our copy of this version with made-up people, by a script and by a separate tester. Not opened on the live admin.",Partly tested,"Us: a login for the live admin, to look at it with real data",
 C6.3,Testing 2,FAQs on programme pages,Our Works,None.,Not built,,C6.3.jpg
 T3-01,Test 3,Glitch on reload,All,"Reload measured on the live site: almost no movement (0.002 on desktop, 0.023 on a phone).",Done,,
 T3-02,Test 3,Institute menu opens off the screen,Header,Opens inside the screen.,Done,,T3-02.jpg
@@ -77,7 +77,7 @@ T3-11,Test 3,Gallery shows latest photos,Home,Photos show. Whether they're the l
 T3-12,Test 3,Events as a grid,Events,Cards side by side.,Done,,T3-12.jpg
 T3-20,Test 3,PDF viewer scroll and search,Newsletter,"All pages scroll, search button there. On phones the toolbar ran off the edge. Works on the live demo now.",Done,,pdfopen-m-newsletter.jpg
 T3-25,Test 3,Error with an ad blocker,All,Opened with an ad blocker's rules on: no error.,Done,,
-"T3-13, 15 to 19, 21 to 24, T1-11",Test 3,Admin panel points,Admin,"All 47 admin screens open on our copy of this version, with made-up people, on desktop and phone. A separate tester also did the office jobs there. MESCO's points weren't re-checked one by one, and nobody signed in to the live admin.",Partly tested,Us: a login for the live admin,
+"T3-13, 15 to 19, 21 to 24, T1-11",Test 3,Admin panel points,Admin,"Each one tried on our copy of this version with made-up people, by a script and by a separate tester. Not opened on the live admin.",Partly tested,"Us: a login for the live admin, to look at it with real data",
 P-1,Donation report 28 Dec,Past donation shown before verification,Donate Now,Not sent any more. The partly hidden details were still too readable. Works on the live demo now.,Done,,
 "P-2, P-7",Donation report 28 Dec,"Notifications pop-up over the donation bar, and with the cookie banner",Donate Now,Waits for the cookie choice and sits above the bar.,Done,,
 "P-3, P-4, P-9",Donation report 28 Dec,"Mobile, pincode and city rules",Donate Now,"0000000000, wrong pincodes and numbers in the city are refused.",Done,,
@@ -105,7 +105,7 @@ N-11,Our check 30 Dec,Slider picture described as 'New Slide',Home,Screen reader
 N-12,Our check 30 Dec,YouTube before consent,"Home, video sections","YouTube loads before the visitor answers the cookie banner, like the map (N-6).",Open,Decision,
 N-13,Our check 30 Dec,Donor lookup says who is a donor,Donate Now,"Typing someone's mobile or email shows that they've donated, with a few letters of the name and email. PAN and address are fully hidden.",Open,Decision,
 N-14,Our check 30 Dec,Sliders can't be paused,Home and others,The main slider stops only under the mouse. Testimonials and logos keep moving.,Open,Decision,
-N-15,Our check 30 Dec,Second scheme list in the details form,Donate Now,"Changing Purpose replaced the scheme, set the quantity back and could turn a Zakat donation into Non-Zakat. It keeps the type and quantity now.","Fixed, not deployed",,
+N-15,Our check 30 Dec,Second scheme list in the details form,Donate Now,"Changing Purpose replaced the scheme, set the quantity back and could turn a Zakat donation into Non-Zakat. It keeps the type and quantity now.",Done,,
 N-16,Our check 30 Dec,Facts that don't match,Several,"15,000 and 16,000 families, dates and titles that differ between pages, spelling mistakes.",Waiting on MESCO,MESCO: the right figures,
 N-17,Our check 30 Dec,How to apply for help,Scholarship and aid pages,No page says how someone applies.,Waiting on MESCO,MESCO: steps and contact,
 N-18,Our check 30 Dec,Privacy policy,Privacy,"No date, and it doesn't mention donors' PAN, Analytics, the map or YouTube.",Waiting on MESCO,MESCO: updated text,
@@ -113,16 +113,16 @@ N-19,Our check 30 Dec,A child's medical details,"Success Stories, Home","Baby Ni
 N-20,Our check 30 Dec,Footer links under the cookie banner,"All, phones",Couldn't be reached until the banner was answered. Works on the live demo now.,Done,,
 N-21,Our check 30 Dec,Button pressed with mistakes left,All public forms,"Goes to the first mistake on the live demo now, except on Donate (see N-30).",Done,,
 N-22,Our check 30 Dec,Pale text until scrolled past,"Our Works pages, phones","Full colour on phones on the live demo. On desktop, Study Centre and Medical Aid still start pale by design.",Done,,
-N-23,Our third check 30 Dec,Phone menu cut off the last links,"All, phones","MESCO Education Society, Angels' Paradise, Vocational Training and ECCE couldn't be reached under About Us. The list opens fully now.","Fixed, not deployed",,
-N-24,Our third check 30 Dec,Keyboard skipped forms and links,All,Sections that hadn't faded in yet were skipped by Tab and blank in print. They show at once now.,"Fixed, not deployed",,
-N-25,Our third check 30 Dec,Videos couldn't be opened with the keyboard,Video Gallery,"All 40 tiles open with Enter now, and the full title shows on phones.","Fixed, not deployed",,
-N-26,Our third check 30 Dec,Search results,Search,"The same notice twice, raw file addresses and words split in PDFs ('E ducational'). Cleaned up.","Fixed, not deployed",,
-N-27,Our third check 30 Dec,Names like '123' on an event reply,"Events, Alumni","Refused now, on the page and the server.","Fixed, not deployed",,
-N-28,Our third check 30 Dec,Feedback box in the corner,Footer,Opened against the top left edge. Centred now.,"Fixed, not deployed",,
-N-29,Our third check 30 Dec,Home page arrow over the first card,Home,Hidden when there's no card on that side.,"Fixed, not deployed",,
-N-30,Our third check 30 Dec,Donate messages,Donate Now,"Old errors stayed after changing donor type or scheme, one was under the wrong field, and the cursor stayed on the button. Long totals touched 'View Summary' on phones.","Fixed, not deployed",,
-N-31,Our third check 30 Dec,Enter in a date question sent the form,Forms,Only sets the date now.,"Fixed, not deployed",,
-N-32,Our third check 30 Dec,Cookie Settings with a keyboard,Footer,The banner opened but the keyboard stayed in the footer. It moves to the banner now.,"Fixed, not deployed",,
+N-23,Our third check 30 Dec,Phone menu cut off the last links,"All, phones","MESCO Education Society, Angels' Paradise, Vocational Training and ECCE couldn't be reached under About Us. The list opens fully now.",Done,,
+N-24,Our third check 30 Dec,Keyboard skipped forms and links,All,Sections that hadn't faded in yet were skipped by Tab and blank in print. They show at once now.,Done,,
+N-25,Our third check 30 Dec,Videos couldn't be opened with the keyboard,Video Gallery,"All 40 tiles open with Enter now, and the full title shows on phones.",Done,,
+N-26,Our third check 30 Dec,Search results,Search,"The same notice twice, raw file addresses and words split in PDFs ('E ducational'). Cleaned up.",Done,,
+N-27,Our third check 30 Dec,Names like '123' on an event reply,"Events, Alumni","Refused now, on the page and the server.",Done,,
+N-28,Our third check 30 Dec,Feedback box in the corner,Footer,Opened against the top left edge. Centred now.,Done,,
+N-29,Our third check 30 Dec,Home page arrow over the first card,Home,Hidden when there's no card on that side.,Done,,
+N-30,Our third check 30 Dec,Donate messages,Donate Now,"Old errors stayed after changing donor type or scheme, one was under the wrong field, and the cursor stayed on the button. Long totals touched 'View Summary' on phones.",Done,,
+N-31,Our third check 30 Dec,Enter in a date question sent the form,Forms,Only sets the date now.,Done,,
+N-32,Our third check 30 Dec,Cookie Settings with a keyboard,Footer,The banner opened but the keyboard stayed in the footer. It moves to the banner now.,Done,,
 N-33,Our third check 30 Dec,Existing donor can pay without the emailed code,Donate Now,Works as built: the details on file are used and can't be changed without the code. The tester rates it high.,Open,"Decision, with N-13",
 N-34,Our third check 30 Dec,Analytics after Reject,All,"Page views still go to Google without cookies after Reject, and before any choice.",Open,"Decision, with N-6 and N-12",
 N-35,Our third check 30 Dec,Terms and privacy before paying,Donate Now and most forms,No link to the refund or privacy policy by the button. Only Careers and Internships ask for agreement.,Open,Decision: MESCO,
@@ -133,6 +133,22 @@ N-39,Our third check 30 Dec,6 Months Dialysis price,Donate Now,"₹40,000, while
 N-40,Our third check 30 Dec,FAQ answers are general,FAQ,"Most say to contact MESCO or read the instructions, with no link, date or amount.",Waiting on MESCO,MESCO: real answers,
 N-41,Our third check 30 Dec,Event details,Events,"PD Camp has no way to register, no address and a 2025 banner photo.",Waiting on MESCO,MESCO: details and photo. Us: turn on RSVP,
 N-42,Our third check 30 Dec,Test alumni member,Alumni,'Askari' is the only member shown to the public.,Open,Us: Admin > Alumni,
+N-43,Our fourth check 30 Dec,Search showed settings and sample text,Search,"Error texts, sample headings and animation values of a section came up in the results. Left out now.","Fixed, not deployed",,
+N-44,Our fourth check 30 Dec,Text missing for Google,"Blog, Events, Team, galleries, Related Events","The page sent ""Loading"" and fetched the text afterwards, so search engines and link previews got nothing. The text is in the page now.","Fixed, not deployed",,
+N-45,Our fourth check 30 Dec,Settings of all sections sent with every page,All,"About 1,400 settings, sample text included, were in the source of each page. Pages are a fifth smaller now.","Fixed, not deployed",,
+N-46,Our fourth check 30 Dec,Chat button over other things,"Footer, Home",It covered the end of 'Cookie Settings' and part of the round Support badge.,"Fixed, not deployed",,
+N-47,Our fourth check 30 Dec,"Draft did nothing for galleries, teams and testimonial groups",Admin and site,"They stayed on the site. Draft hides them now, as it does for pages. All groups in use on the live site are Published, so nothing disappears.","Fixed, not deployed",,
+N-48,Our fourth check 30 Dec,Floating buttons over open menus and photos,All,"Chat, back to top, the Donate bar and the notifications card stay underneath now.","Fixed, not deployed",,
+N-49,Our fourth check 30 Dec,PDFs uploaded on the server never came up in search,Search,A file was missing from the live build. After the deploy the PDFs need reading in once.,"Fixed, not deployed",Us: read the PDFs in after the deploy,
+N-50,Our fourth check 30 Dec,Outdated Next.js,All,A request with a certain header skipped the login limit and other checks. No data came out. Updated to 14.2.35.,"Fixed, not deployed",,
+N-51,Our fourth check 30 Dec,CVs and form files open to anyone with the link,"Careers, Internships, Forms","Also, staff got ""not found"" for a new CV until the next restart. Only signed-in staff can open them now, and at once.","Fixed, not deployed",,
+N-52,Our fourth check 30 Dec,Emails after a form,"Contact, Volunteer, Events","Broken logo in the event registration email. The office's copy had no phone or subject, and Reply didn't go to the person who wrote.","Fixed, not deployed",,
+N-53,Our fourth check 30 Dec,"No email after a job or internship application, or a newsletter sign-up","Careers, Internships, Footer","They are saved in the admin, but neither the person nor the office gets an email.",Open,Decision,
+N-54,Our fourth check 30 Dec,Our server opened pictures from any address,All,"A part of Next.js that no page uses. Switched off, and the picture library updated.","Fixed, not deployed",,
+N-55,Our fourth check 30 Dec,Next.js 14 on a Windows server,Hosting,"Versions before 15.5.24 have a critical hole on Windows, with no fix in the 14 line.",Open,"Decision: move to Next.js 15 first, or host on Linux",
+N-56,Our fourth check 30 Dec,Changed or odd post and event addresses,"Blog, Events","A '/' in the address made a published post unreachable, and a changed address broke the old link. The old one leads to the new one now.","Fixed, not deployed",,
+N-57,Our fourth check 30 Dec,Thank-you message disappears,All forms,It faded after 4 seconds with the form empty again. It stays 20 seconds now.,"Fixed, not deployed",,
+N-58,Our fourth check 30 Dec,Date on blog posts,Blog,A post published before 05:30 in the morning showed the day before.,"Fixed, not deployed",,
 A-1,Our check 30 Dec,Contact messages and volunteer forms,Admin > Inbox,"Only the newest 50 were on screen, with nothing saying so. All show now, with a search box and the date. Checked on our copy of the live version.",Done,,
 A-2,Our check 30 Dec,Publish or Unpublish lost unsaved edits,"Admin > Blog posts, Events","Edits are saved first now, and Unpublish asks. Checked on our copy of the live version.",Done,,
 A-3,Our check 30 Dec,Enter in a date box saved the event,Admin > Events,"The event was created without its date. Enter only sets the date now, and an end before the start is refused. Checked on our copy of the live version.",Done,,
@@ -147,17 +163,23 @@ A-11,Our check 30 Dec,Dashboard numbers and their lists,Admin > Dashboard,'Donat
 A-12,Our check 30 Dec,"Cut-off columns, unnamed switches, technical wording",Admin,"Donations fits a laptop screen, titles show in full, switches have names, plainer messages. Checked on our copy of the live version.",Done,,
 A-13,Our check 30 Dec,Editors see donors' PAN,Admin > Donations,"An Editor can open Donations with PAN, address and phone.",Open,Decision: MESCO,
 A-14,Our check 30 Dec,Smaller admin points,Admin,"Browser tab says 'MESCO Trust' on most screens, Popups has two on/off switches, raw sitemap and robots boxes, the word 'slug', no 'forgot password'.",Open,Us: later,
-A-15,Our third check 30 Dec,Closing a window lost what was typed,"Admin, most screens","FAQs, users, team, testimonials, header, footer, popups, roles, chatbot, alumni and the menu editor ask first now.","Fixed, not deployed",,
-A-16,Our third check 30 Dec,Emptying the Donate label,Admin > Header,Left a blank red button on every page. It falls back to 'Donate Now'.,"Fixed, not deployed",,
-A-17,Our third check 30 Dec,Popup with only words never opened,Admin > Popups,Shows its title and description now.,"Fixed, not deployed",,
-A-18,Our third check 30 Dec,Event dates,Admin > Events,A corrected date wasn't taken until the small OK was pressed. An event link must be a real link now.,"Fixed, not deployed",,
-A-19,Our third check 30 Dec,Menu editor Save far down,Admin > Menus,Save stays in view.,"Fixed, not deployed",,
-A-20,Our third check 30 Dec,Volunteer feedback cut off,Admin > Inbox,The message column shows on a laptop screen.,"Fixed, not deployed",,
-A-21,Our third check 30 Dec,Keyboard in the admin,Admin,"Skip link added, and the side menu shows where you are.","Fixed, not deployed",,
-A-22,Our third check 30 Dec,Smaller limits and filters,Admin,"Long testimonial names, the footer WhatsApp number, the title counter over the text, an Archived filter on Careers and Internships, replies mentioned when deleting an event.","Fixed, not deployed",,
+A-15,Our third check 30 Dec,Closing a window lost what was typed,"Admin, most screens","FAQs, users, team, testimonials, header, footer, popups, roles, chatbot, alumni and the menu editor ask first now. The fourth check found four more windows without the question (gallery editor, media details, notification settings, new team). Fixed, not deployed","Fixed, not deployed",,
+A-16,Our third check 30 Dec,Emptying the Donate label,Admin > Header,Left a blank red button on every page. It falls back to 'Donate Now'.,Done,,
+A-17,Our third check 30 Dec,Popup with only words never opened,Admin > Popups,Shows its title and description now.,Done,,
+A-18,Our third check 30 Dec,Event dates,Admin > Events,A corrected date wasn't taken until the small OK was pressed. An event link must be a real link now.,Done,,
+A-19,Our third check 30 Dec,Menu editor Save far down,Admin > Menus,Save stays in view.,Done,,
+A-20,Our third check 30 Dec,Volunteer feedback cut off,Admin > Inbox,The message column shows on a laptop screen.,Done,,
+A-21,Our third check 30 Dec,Keyboard in the admin,Admin,"Skip link added, and the side menu shows where you are.",Done,,
+A-22,Our third check 30 Dec,Smaller limits and filters,Admin,"Long testimonial names, the footer WhatsApp number, the title counter over the text, an Archived filter on Careers and Internships, replies mentioned when deleting an event.",Done,,
 A-23,Our third check 30 Dec,Editors can't save or publish posts and events,"Admin > Blog posts, Events","They can create one, then have no Save button, though their role shows Edit and Publish ticked.",Open,Decision,
 A-24,Our third check 30 Dec,Authors can't choose pictures,Admin > Blog posts,The media library says forbidden.,Open,Decision,
 A-25,Our third check 30 Dec,Passwords,Admin,"Nobody can change their own password, there's no 'forgot password', and 123456 is accepted.",Open,Decision,
 A-26,Our third check 30 Dec,Update goes live at once,"Admin > Team, Header, Footer, Sliders","No draft or question first, unlike Pages.",Open,Decision,
 A-27,Our third check 30 Dec,Lists can't be sorted,Admin > Inbox,"No sorting, and Contact messages has no Unread filter.",Open,Us: later,
 A-28,Our third check 30 Dec,Test items to delete,Admin,"'QA TEST Form', 'Test Form', 'QA TEST Component', 'study center 1122', popup 'study centre'. Seen in our 1 Dec backup, check the live admin.",Open,Us: Admin,
+A-29,Our fourth check 30 Dec,Approve and View cut off on a laptop,"Admin > Alumni, Volunteer feedback",Buttons at the end of the table were only reachable by scrolling sideways.,"Fixed, not deployed",,
+A-30,Our fourth check 30 Dec,Small slips in lists,Admin,"Videos had a PDF icon, Archived was missing from the internship statuses, a cut-off date in the form list.","Fixed, not deployed",,
+A-31,Our fourth check 30 Dec,Page editor lost the first key or the first paste,"Admin > Pages, Components","In a section panel the first change was thrown away, and Update saved the old text. The blog banner 'edicated to creating' fits this. Ours, since 29 November.","Fixed, not deployed",Us: correct the blog banner after the deploy,
+A-32,Our fourth check 30 Dec,Taking someone off the newsletter list,Admin > Subscribers,There was no way to do it. Each subscriber has an Unsubscribe button now.,"Fixed, not deployed",,
+A-33,Our fourth check 30 Dec,Text editor with a keyboard,Admin,Tab typed a tab and never left the box.,"Fixed, not deployed",,
+A-34,Our fourth check 30 Dec,Numbers and lists,Admin,"Registration totals counted cancelled replies, the dashboard missed Super Admins, donations on a phone had no amount, form answers didn't show the name, 'Add Menu' added a link.","Fixed, not deployed",,

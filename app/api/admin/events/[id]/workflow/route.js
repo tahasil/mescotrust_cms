@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { requireAuth } from "@/lib/apiAuth";
+import { keepOldAddress } from "@/lib/contentRedirects";
 import { connectDB } from "@/lib/db";
 import Event from "@/models/Event";
 import {
@@ -35,6 +36,7 @@ export async function POST(req, { params }) {
     if (!doc) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }
+    const oldSlug = doc.slug;
 
     const isAdmin = isContentAdmin(session);
     const isAuthor = isContentAuthor(session);
@@ -290,6 +292,7 @@ export async function POST(req, { params }) {
 
     doc.updatedBy = session.email || "";
     await doc.save();
+    await keepOldAddress("events", oldSlug, doc);
     await syncMediaUsageForEvent(doc);
 
     return NextResponse.json({

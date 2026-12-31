@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { connectDB } from "@/lib/db";
 import { getSiteUrl } from "@/lib/env";
 import {
@@ -16,8 +16,9 @@ import {
 } from "@/lib/seo";
 import { getEventImageSources } from "@/components/events/eventDisplay";
 import PageBuilderPage from "@/components/cms/PageBuilderPage";
-import { findPublicEventBySlug } from "@/lib/events/publicEventsQuery";
+import { findPublicEventBySlug, queryPublicEvents } from "@/lib/events/publicEventsQuery";
 import { serializeJsonLd } from "@/lib/security/jsonLd";
+import { movedAddress } from "@/lib/contentRedirects";
 
 export const revalidate = 60;
 
@@ -31,6 +32,13 @@ const getPublishedEventBySlug = cache(async (slug) => {
   await connectDB();
   return findPublicEventBySlug(slug);
 });
+
+/** The newest events, for "Related Events": one more than the most the section shows, as this event may be among them. */
+async function getNewestEvents() {
+  await connectDB();
+  const { result } = await queryPublicEvents({ visibility: "all", page: "1", limit: "9", sort: "recent", fields: "sidebar" });
+  return result.items;
+}
 
 const getThemeForEventDetail = cache(async () => {
   await connectDB();
@@ -136,9 +144,16 @@ export async function generateMetadata({ params }) {
 /** /events/[slug] uses the Event Details Page Builder page as its template. */
 export default async function EventDetailPage({ params }) {
   const event = await getPublishedEventBySlug(params.slug).catch(() => null);
-  if (!event) notFound();
+  if (!event) {
+    const moved = await movedAddress("events", params.slug);
+    if (moved) permanentRedirect(moved);
+    notFound();
+  }
 
-  const themeDoc = await getThemeForEventDetail().catch(() => null);
+  const [themeDoc, newestEvents] = await Promise.all([
+    getThemeForEventDetail().catch(() => null),
+    getNewestEvents().catch(() => null),
+  ]);
   const share = getEventShareMeta(event, themeDoc, params.slug);
   const jsonLd = {
     "@context": "https://schema.org",
@@ -182,7 +197,7 @@ export default async function EventDetailPage({ params }) {
           propOverrides={{
             ...HERO_AS_TEXT,
             // Already loaded above; plain JSON like the /api/events response.
-            EventDetails: { initialEvent: JSON.parse(JSON.stringify(event)) },
+            EventDetails: JSON.parse(JSON.stringify({ initialEvent: event, initialRelated: newestEvents })),
           }}
           pageTitle={event.title}
         />

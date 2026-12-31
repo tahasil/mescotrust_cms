@@ -25,7 +25,7 @@ This screen has two levels:
 
 ## 2. Adding a menu item
 
-1. In **Menu structure**, click **Add Menu** (the dashed button at the bottom)
+1. In **Menu structure**, click **Add link** (the dashed button at the bottom)
 2. A new item called **"New item"** is added
 3. Click the **arrow (>)** on the left of the item to expand it
 4. Fill in the details:

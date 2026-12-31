@@ -683,6 +683,7 @@ export default function ContactForm({
         message: "Success",
         description: "Message sent. We will get back to you soon.",
         placement: "bottomRight",
+        duration: 20, // the form is empty again, so this is the only sign that it went through
       });
       formRef.current?.reset();
       setSelectedSubject("");

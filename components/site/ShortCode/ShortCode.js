@@ -305,20 +305,34 @@ export default function ShortCode(props) {
   const serverTestimonialItems = Array.isArray(props?._shortcodeTestimonialItems)
     ? props._shortcodeTestimonialItems
     : null;
+  // The same for a team, so the people's names are in the first HTML.
+  const serverTeam =
+    dynamicKind === "team" && props?._shortcodeTeam && typeof props._shortcodeTeam === "object"
+      ? props._shortcodeTeam
+      : null;
+
+  // And a gallery, for its album and video titles.
+  const serverGallery =
+    dynamicKind === "gallery" && props?._shortcodeGallery && typeof props._shortcodeGallery === "object"
+      ? props._shortcodeGallery
+      : null;
 
   const [moduleProps, setModuleProps] = useState(serverModuleProps || {});
   const [moduleLoading, setModuleLoading] = useState(false);
   const [moduleError, setModuleError] = useState("");
   const [loadedComponentId, setLoadedComponentId] = useState(serverTargetComponentId || "");
-  const [galleryData, setGalleryData] = useState(null);
-  const [teamData, setTeamData] = useState(null);
+  const [galleryData, setGalleryData] = useState(serverGallery);
+  const [teamData, setTeamData] = useState(serverTeam);
   const [testimonialData, setTestimonialData] = useState(serverTestimonial);
+  // The gallery, team or testimonial group is a draft or archived: show nothing.
+  const isHidden = props?._shortcodeDynamicKind === "hidden";
   // True while probing dynamic targets (gallery / team / testimonial) for this shortcode.
   const [resolvingDynamic, setResolvingDynamic] = useState(
-    !serverTestimonial && !resolvedComponentId && Boolean(shortcodeValue) && !isFaqShortcode,
+    !isHidden && !serverTestimonial && !serverTeam && !serverGallery && !resolvedComponentId && Boolean(shortcodeValue) && !isFaqShortcode,
   );
 
   useEffect(() => {
+    if (isHidden) return undefined;
     let cancelled = false;
 
     const tryKind = (kind) => !dynamicKind || dynamicKind === kind;
@@ -338,9 +352,9 @@ export default function ShortCode(props) {
         setModuleProps({});
         setLoadedComponentId("");
 
-        if (shortcodeValue && serverTestimonial) {
-          setGalleryData(null);
-          setTeamData(null);
+        if (shortcodeValue && (serverTestimonial || serverTeam || serverGallery)) {
+          setGalleryData(serverGallery);
+          setTeamData(serverTeam);
           setTestimonialData(serverTestimonial);
           setResolvingDynamic(false);
           return;
@@ -454,14 +468,14 @@ export default function ShortCode(props) {
     return () => {
       cancelled = true;
     };
-  }, [resolvedComponentId, shortcodeValue, serverModuleProps, serverTargetComponentId, isFaqShortcode, dynamicKind, serverTestimonial]);
+  }, [resolvedComponentId, shortcodeValue, serverModuleProps, serverTargetComponentId, isFaqShortcode, dynamicKind, isHidden, serverTestimonial, serverTeam, serverGallery]);
 
   const isGalleryShortcode = Boolean(galleryData);
   const isTeamShortcode = Boolean(teamData);
 
   // Stay blank while the gallery / team / testimonial probe is in flight, otherwise the
   // render falls through to the FormEmbed fallback and flashes a warning.
-  if (resolvingDynamic) return null;
+  if (isHidden || resolvingDynamic) return null;
 
   const renderShortcodeContent = () => {
     if (!shortcodeText) {

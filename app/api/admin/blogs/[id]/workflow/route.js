@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { requireAuth } from "@/lib/apiAuth";
+import { keepOldAddress } from "@/lib/contentRedirects";
 import { connectDB } from "@/lib/db";
 import Blog from "@/models/Blog";
 import {
@@ -35,6 +36,7 @@ export async function POST(req, { params }) {
     if (!blog) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
+    const oldSlug = blog.slug;
 
     const isAdmin = isContentAdmin(session);
     const isAuthor = isContentAuthor(session);
@@ -275,6 +277,7 @@ export async function POST(req, { params }) {
 
     blog.updatedBy = session.email || "";
     await blog.save();
+    await keepOldAddress("blog", oldSlug, blog);
     await syncMediaUsageForBlog(blog);
 
     return NextResponse.json({

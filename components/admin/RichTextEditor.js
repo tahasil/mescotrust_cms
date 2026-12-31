@@ -106,6 +106,8 @@ export default function RichTextEditor({
   const modules = useMemo(
     () => ({
       toolbar: TOOLBAR_OPTIONS,
+      // Tab typed a tab character, so with a keyboard nobody got out of the box. In a list it still indents.
+      keyboard: { bindings: { tab: false } },
     }),
     []
   );

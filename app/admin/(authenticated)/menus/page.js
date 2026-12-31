@@ -759,7 +759,7 @@ export default function AdminMenusPage() {
           />
         </Form.Item>
         <p style={{ color: "#666", marginBottom: 8 }}>
-          Use <strong>Add Menu</strong> to add items.{" "}
+          Use <strong>Add link</strong>, below the list, to add one.{" "}
           <strong>Drag and drop</strong> to reorder; dropping below an item
           makes it the same level (sibling). Use <strong>Indent</strong> to make
           an item a sub-menu of the one above on the same level; use{" "}
@@ -846,7 +846,7 @@ export default function AdminMenusPage() {
             icon={<PlusOutlined />}
             block
           >
-            Add Menu
+            Add link
           </Button>
         </div>
         <div

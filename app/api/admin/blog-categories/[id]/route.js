@@ -44,7 +44,7 @@ export async function PUT(req, { params }) {
     if (!category) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     if (rawSlug !== undefined) {
-      const result = normalizeSlug(rawSlug);
+      const result = normalizeSlug(rawSlug, { folders: false });
       if (!result.valid) {
         return NextResponse.json({ error: result.error }, { status: 400 });
       }

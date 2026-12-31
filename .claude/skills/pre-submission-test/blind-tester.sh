@@ -1,33 +1,44 @@
 #!/bin/bash
-# Runs the blind tester: a separate Claude session that knows nothing about this
-# project and has only a browser. Everything except GET is stopped inside that
-# browser, so it's safe on the live demo (no form, payment, email or chat gets out).
+# Runs one blind tester: a separate Claude session that knows nothing about this project, has only a
+# browser, and plays one role from testers/. One at a time, never two side by side.
 #
-#   blind-tester.sh <site address> <output folder> [spending limit in dollars, default 40]
+#   blind-tester.sh <phone-donor|help-seeker|keyboard-user> <site address> <round folder> [limit in dollars, default 15]
+#   ADMIN_EMAIL=.. ADMIN_PASSWORD=.. blind-tester.sh office-staff http://localhost:3199 <round folder> [limit]
 #
-# With ADMIN_EMAIL and ADMIN_PASSWORD set it tests the admin panel instead. That one saves
-# and deletes things, so it only runs on a localhost copy with made-up people.
+# For the first three everything except GET is stopped inside the browser, so they're safe on the live
+# demo: no form, payment, email or chat gets out. office-staff saves and deletes things, so it only runs
+# on a localhost copy with made-up people. keyboard-user goes last: it also gets the pages nobody opened.
 #
-# Takes about 30 minutes. The report is <output folder>/report.md, its screenshots
-# are in shots/, and the session's own log is <output folder>.log.
+# The tester works in a folder of its own outside the project. Its report, screenshots and log are copied
+# to <round folder>/testers/<role>/ every minute, so a restart doesn't lose them, and the pages it really
+# opened are added to the round's list.
 set -euo pipefail
-SITE=${1:?site address}
-OUT=${2:?output folder, outside the project}
-LIMIT=${3:-40}
+ROLE=${1:?role: phone-donor, help-seeker, keyboard-user or office-staff}
+SITE=${2:?site address}
+ROUND=${3:?round folder, made with round.js start}
+LIMIT=${4:-15}
 HERE=$(cd "$(dirname "$0")" && pwd)
 PROJECT=$(cd "$HERE/../../.." && pwd)
+BRIEF="$HERE/testers/$ROLE.md"
+[ -f "$BRIEF" ] && [ "$ROLE" != _common ] || { echo "No such role: $ROLE" >&2; exit 2; }
+[ -f "$ROUND/round.json" ] || { echo "No round in $ROUND. Start one with round.js start." >&2; exit 2; }
+SITE=${SITE%/}
+ROUND=$(cd "$ROUND" && pwd)
 
-ADMIN=${ADMIN_EMAIL:+yes}
-if [ -n "$ADMIN" ]; then
-  : "${ADMIN_PASSWORD:?ADMIN_PASSWORD}"
-  [[ "$SITE" =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?/?$ ]] || { echo "The admin tester changes things: localhost only." >&2; exit 2; }
+STAFF=
+if [ "$ROLE" = office-staff ]; then
+  STAFF=yes
+  : "${ADMIN_EMAIL:?ADMIN_EMAIL}" "${ADMIN_PASSWORD:?ADMIN_PASSWORD}"
+  [[ "$SITE" =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$ ]] || { echo "office-staff changes things: localhost only." >&2; exit 2; }
 fi
+setting() { sed -n "/^---\$/q;s/^$1: //p" "$BRIEF"; }
 
-mkdir -p "$OUT/shots"
-OUT=$(cd "$OUT" && pwd)
-case "$OUT/" in "$PROJECT"/*) echo "Use a folder outside the project: the tester mustn't see the code." >&2; exit 2;; esac
+KEEP="$ROUND/testers/$ROLE"
+[ ! -e "$KEEP/report.md" ] || { echo "$KEEP already has a report. Start a new round, or move it." >&2; exit 2; }
+WORK=$(mktemp -d) # outside the project: the tester mustn't see the code
 SETUP=$(mktemp -d)
-trap 'rm -rf "$SETUP"' EXIT
+mkdir "$WORK/shots"
+trap 'rm -rf "$SETUP" "$WORK"' EXIT
 
 cat > "$SETUP/readonly.ts" <<'TS'
 export default async ({ page }) => {
@@ -38,26 +49,26 @@ export default async ({ page }) => {
 TS
 CHROME=$(cd "$PROJECT" && node -e 'console.log(require("@playwright/test").chromium.executablePath())')
 node -e '
-const [chrome, setup, out, admin] = process.argv.slice(1);
+const [chrome, setup, work, size, staff] = process.argv.slice(1);
 console.log(JSON.stringify({ mcpServers: { browser: { command: "npx", args: ["-y", "@playwright/mcp@0.0.88", "--headless", "--isolated",
-  "--executable-path", chrome, "--block-service-workers", ...(admin ? [] : ["--init-page", setup + "/readonly.ts"]), "--output-dir", out + "/shots", "--viewport-size", admin ? "1366x900" : "390x844"] } } }));
-' "$CHROME" "$SETUP" "$OUT" "$ADMIN" > "$SETUP/mcp.json"
+  "--executable-path", chrome, "--block-service-workers", ...(staff ? [] : ["--init-page", setup + "/readonly.ts"]), "--output-dir", work + "/shots", "--viewport-size", size] } } }));
+' "$CHROME" "$SETUP" "$WORK" "$(setting Size)" "$STAFF" > "$SETUP/mcp.json"
 
 {
-  if [ -n "$ADMIN" ]; then
-    sed '1,/^---$/d' "$HERE/blind-admin-brief.md" |
-      sed -e "s|<address>|${SITE%/}|g" -e "s|<email>|$ADMIN_EMAIL|" -e "s|<password>|$ADMIN_PASSWORD|"
-  else
-    sed '1,/^---$/d' "$HERE/blind-tester-brief.md" |
-      sed -e "s|^Site: <address>|Site: $SITE|" -e "s|<address you can read>|none. You can't receive email.|"
-    cat <<'TXT'
-
-Your browser can't send anything: every request except GET is stopped before it leaves. A form that
-passes the page's own checks will then fail to send or show an error. That failure is your browser's,
-not the site's, so don't report it. What matters is what the page accepts or refuses before that
-point. After a stopped request, reload the page before you go on.
-TXT
+  sed '1,/^---$/d' "$BRIEF" | sed -e "s|<address>|$SITE|g" -e "s|<email>|${ADMIN_EMAIL:-}|" -e "s|<password>|${ADMIN_PASSWORD:-}|"
+  echo
+  cat "$HERE/testers/_common.md"
+  if [ "$(setting Leftovers)" = yes ]; then
+    printf '\nBefore you finish, also open each of these pages, the way your role would:\n'
+    node "$HERE/round.js" unseen "$ROUND" | sed "s|^|$SITE|"
   fi
+  [ -n "$STAFF" ] || cat <<'TXT'
+
+You can't receive email or text messages. Your browser can't send anything either: every request except
+GET is stopped before it leaves. A form that passes the page's own checks will then fail to send or show
+an error. That failure is your browser's, not the site's, so don't report it. What matters is what the
+page accepts or refuses before that point. After a stopped request, reload the page before you go on.
+TXT
   cat <<'TXT'
 
 Stay on this site: when a link leads to another website, only note where it goes. Use the browser
@@ -69,10 +80,22 @@ it, so nothing is lost if you're cut off, then put it in order at the end. Save 
 shots folder.
 TXT
 } > "$SETUP/brief.txt"
+[ -z "${BRIEF_ONLY:-}" ] || { cat "$SETUP/brief.txt" "$SETUP/mcp.json"; exit 0; } # to read what a tester is told
 
-cd "$OUT"
+mkdir -p "$KEEP"
+keep() { rsync -a "$WORK/" "$KEEP/"; [ ! -f "$SETUP/session.log" ] || cp "$SETUP/session.log" "$KEEP/session.log"; }
+(while sleep 60; do keep; done) > /dev/null 2>&1 &
+COPIER=$!
+trap 'kill $COPIER 2>/dev/null || true; wait $COPIER 2>/dev/null || true; keep; rm -rf "$SETUP" "$WORK"' EXIT
+
+cd "$WORK"
+ENDED=0
 claude -p --strict-mcp-config --mcp-config "$SETUP/mcp.json" --setting-sources "" --permission-mode default \
   --tools "Read,Write,Edit" --allowedTools "mcp__browser,Read(./**),Write(./**),Edit(./**)" \
   --disallowedTools "mcp__browser__browser_run_code_unsafe,mcp__browser__browser_file_upload" \
-  --max-budget-usd "$LIMIT" --output-format stream-json --verbose < "$SETUP/brief.txt" > "$OUT.log" 2>&1
-echo "$OUT/report.md"
+  --max-budget-usd "$LIMIT" --output-format stream-json --verbose < "$SETUP/brief.txt" > "$SETUP/session.log" 2>&1 || ENDED=$?
+cd "$PROJECT"
+[ "$ENDED" = 0 ] || echo "The session stopped early (exit $ENDED, limit \$$LIMIT). The report holds what it had by then."
+tail -1 "$SETUP/session.log" | grep -o '"total_cost_usd":[0-9.]*' || true
+node "$HERE/round.js" seen "$ROUND" "$ROLE" "$SETUP/session.log" --site "$SITE"
+echo "$KEEP/report.md"

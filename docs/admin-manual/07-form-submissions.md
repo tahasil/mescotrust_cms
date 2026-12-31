@@ -122,6 +122,8 @@ A simple list of newsletter subscribers:
 - **Source** — which form they signed up from (e.g. `subscribe-section`, `footer`)
 - **Joined** — sign-up date
 
+When someone asks to be taken off the list, click **Unsubscribe** on their row. The record stays, marked Unsubscribed, and **Put back** undoes it. When you export the list for a newsletter, filter by **Active** first.
+
 ### Sending newsletters
 
 The CMS only **collects** sign-ups; it does not send newsletters itself. To send out a newsletter:

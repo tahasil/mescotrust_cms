@@ -27,6 +27,7 @@ import { ThemeAdminCard } from "@/styles/Theme";
 import { formatDateTime } from "@/lib/formatDate";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const STATUS_COLORS = {
   draft: "default",
@@ -59,6 +60,7 @@ export default function AdminTeamListPage() {
   const [search, setSearch] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
+  const ask = useAskBeforeClose(createOpen);
   const [createName, setCreateName] = useState("");
   const [createShortcode, setCreateShortcode] = useState("");
   const [createSubTitle, setCreateSubTitle] = useState("");
@@ -368,15 +370,14 @@ export default function AdminTeamListPage() {
         title="Add New Team"
         open={createOpen}
         onCancel={() => {
-          if (creating) return;
-          setCreateOpen(false);
+          if (!creating) ask.before(() => setCreateOpen(false))();
         }}
         onOk={onCreate}
         okText="Create Team"
         confirmLoading={creating}
         width={560}
       >
-        <Space orientation="vertical" direction="vertical" style={{ width: "100%" }} size={16}>
+        <Space orientation="vertical" direction="vertical" style={{ width: "100%" }} size={16} {...ask.watch}>
           <Typography.Text type="secondary">
             Create a team to manage member profiles and generate a reusable frontend shortcode.
           </Typography.Text>

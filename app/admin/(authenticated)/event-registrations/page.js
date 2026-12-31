@@ -32,7 +32,7 @@ import { ThemeAdminCard } from "@/styles/Theme";
 import AdminExportDropdown from "@/components/admin/AdminExportDropdown";
 import { adminTableLoading, adminTableLocale } from "@/components/admin/loading/AdminLoading";
 import { resolveAdminStoredFilter } from "@/lib/adminSearchState";
-import { ATTENDANCE_OPTIONS, getAttendanceLabel } from "@/lib/events/rsvp";
+import { ATTENDANCE_OPTIONS, getAttendanceLabel, RSVP_SOURCE } from "@/lib/events/rsvp";
 
 const STATUS_OPTIONS = [
   { value: "new", label: "New" },
@@ -301,6 +301,11 @@ export default function AdminEventRegistrationsPage() {
       }
     >
       {rsvpTotals ? (
+        <>
+        <p style={{ color: "#666", marginBottom: 8 }}>
+          {eventFilter ? "Replies to the event chosen above" : "Replies to all events together. Choose an event above to see only its replies"}
+          . Cancelled replies aren&apos;t counted.
+        </p>
         <Row gutter={[16, 16]} style={{ marginBottom: 20 }} data-testid="rsvp-summary">
           <Col xs={12} sm={6}>
             <Card size="small" bordered>
@@ -340,6 +345,7 @@ export default function AdminEventRegistrationsPage() {
             </Card>
           </Col>
         </Row>
+        </>
       ) : null}
 
       <Table
@@ -348,11 +354,13 @@ export default function AdminEventRegistrationsPage() {
         locale={adminTableLocale(loading)}
         dataSource={filtered}
         pagination={{ pageSize: 20 }}
+        scroll={{ x: 1020 }}
         columns={[
           {
             title: "Event",
             dataIndex: "eventTitle",
             key: "eventTitle",
+            width: 190,
             render: (t, r) => (
               <span>
                 <strong>{t}</strong>
@@ -365,6 +373,7 @@ export default function AdminEventRegistrationsPage() {
           {
             title: "Applicant",
             key: "applicant",
+            width: 200,
             render: (_, r) => (
               <span>
                 {r.payload?.name || "—"}
@@ -379,14 +388,14 @@ export default function AdminEventRegistrationsPage() {
             title: "Phone",
             dataIndex: ["payload", "phone"],
             key: "phone",
-            width: 130,
+            width: 115,
             render: (p) => p || "—",
           },
           {
             title: "Reply",
             dataIndex: "attendance",
             key: "attendance",
-            width: 90,
+            width: 85,
             render: (value) =>
               value ? (
                 <Tag color={ATTENDANCE_COLORS[value]}>{getAttendanceLabel(value)}</Tag>
@@ -398,7 +407,7 @@ export default function AdminEventRegistrationsPage() {
             title: "Status",
             dataIndex: "status",
             key: "status",
-            width: 140,
+            width: 135,
             render: (s, record) => (
               <Select
                 value={s}
@@ -413,7 +422,7 @@ export default function AdminEventRegistrationsPage() {
             title: "Read",
             dataIndex: "isRead",
             key: "isRead",
-            width: 110,
+            width: 105,
             render: (read, record) =>
               read ? (
                 <Tag color="green">Read</Tag>
@@ -432,13 +441,13 @@ export default function AdminEventRegistrationsPage() {
             title: "Submitted",
             dataIndex: "createdAt",
             key: "createdAt",
-            width: 160,
+            width: 115,
             render: (d) => formatDateTime(d),
           },
           {
             title: "Actions",
             key: "actions",
-            width: 100,
+            width: 75,
             render: (_, record) => (
               <Space>
                 <Tooltip title="View details">
@@ -479,7 +488,7 @@ export default function AdminEventRegistrationsPage() {
             </Descriptions.Item>
             <Descriptions.Item label="Status">
               <Tag color={STATUS_COLORS[viewItem.status] || "default"}>
-                {viewItem.status}
+                {STATUS_OPTIONS.find((option) => option.value === viewItem.status)?.label || viewItem.status}
               </Tag>
             </Descriptions.Item>
             <Descriptions.Item label="Name">
@@ -504,7 +513,7 @@ export default function AdminEventRegistrationsPage() {
               {viewItem.page || "—"}
             </Descriptions.Item>
             <Descriptions.Item label="Source">
-              {viewItem.source || "—"}
+              {viewItem.source === RSVP_SOURCE ? "Reply on the event page" : "Registration form"}
             </Descriptions.Item>
             <Descriptions.Item label="Submitted at">
               {formatDateTime(viewItem.createdAt)}

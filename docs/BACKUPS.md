@@ -34,9 +34,12 @@ For free/shared clusters (M0/M2/M5), use `mongodump` manually or schedule via cr
 Uploaded media is stored in `public/uploads/`. Back up this directory alongside your database.
 
 ```bash
-# Tar the uploads folder
-tar -czf uploads-backup-$(date +%Y%m%d).tar.gz public/uploads/
+# Tar both upload folders
+tar -czf uploads-backup-$(date +%Y%m%d).tar.gz public/uploads/ private-uploads/
 ```
+
+`private-uploads/` holds the CVs and the files sent through forms. They're people's personal documents, so keep
+that backup somewhere only staff can reach. `PRIVATE_UPLOADS_DIR` in `.env` puts the folder somewhere else.
 
 ### Production: S3 or External Storage
 

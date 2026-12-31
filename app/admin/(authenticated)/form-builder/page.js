@@ -160,7 +160,7 @@ export default function FormBuilderListPage() {
         title: "Shortcode",
         dataIndex: "shortcode",
         key: "shortcode",
-        width: 230,
+        width: 200,
         responsive: ["md"],
         render: (shortcode) => {
           const shortCodeValue = String(shortcode || "").trim();
@@ -192,7 +192,7 @@ export default function FormBuilderListPage() {
       {
         title: "Link",
         key: "publicLink",
-        width: 120,
+        width: 110,
         responsive: ["lg"],
         render: (_, record) => {
           const isPublished = record?.status === "published";
@@ -223,7 +223,7 @@ export default function FormBuilderListPage() {
         title: "Status",
         dataIndex: "status",
         key: "status",
-        width: 110,
+        width: 100,
         render: (status) => <FormStatusPill status={status} />,
       },
       {
@@ -276,7 +276,7 @@ export default function FormBuilderListPage() {
         responsive: ["xl"],
         render: (value, record) => (
           <div>
-            <div style={{ width: 130 }}>{formatDateTime(value)}</div>
+            <div title={formatDateTime(value)}>{formatDate(value)}</div>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               Created {formatDate(record.createdAt)}
             </Typography.Text>

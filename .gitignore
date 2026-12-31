@@ -12,6 +12,11 @@ node_modules
 
 # Uploads
 # public/uploads/
+# Files people sent us, never in git
+private-uploads/
+public/uploads/careers/
+public/uploads/internships/
+public/uploads/forms/
 backup/uploads-snapshots/*.zip
 
 # Debug / IDE

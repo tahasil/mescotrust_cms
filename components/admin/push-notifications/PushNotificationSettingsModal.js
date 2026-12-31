@@ -14,11 +14,13 @@ import {
   Divider,
 } from "antd";
 import { SettingOutlined, SaveOutlined } from "@ant-design/icons";
+import { useAskBeforeClose } from "@/components/admin/forms/useAskBeforeClose";
 
 const { Text } = Typography;
 
 export default function PushNotificationSettingsModal({ open, onClose }) {
   const [form] = Form.useForm();
+  const ask = useAskBeforeClose(open);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [previewValues, setPreviewValues] = useState({});
@@ -79,7 +81,7 @@ export default function PushNotificationSettingsModal({ open, onClose }) {
     <Modal
       title="Notification Settings"
       open={open}
-      onCancel={onClose}
+      onCancel={ask.before(onClose)}
       width={760}
       style={{ top: 24 }}
       styles={{
@@ -88,7 +90,7 @@ export default function PushNotificationSettingsModal({ open, onClose }) {
       destroyOnClose
       footer={
         <Space wrap style={{ justifyContent: "flex-end" }}>
-          <Button onClick={onClose} disabled={saving}>
+          <Button onClick={ask.before(onClose)} disabled={saving}>
             Cancel
           </Button>
           <Button
@@ -106,6 +108,7 @@ export default function PushNotificationSettingsModal({ open, onClose }) {
       <Form
         form={form}
         layout="vertical"
+        {...ask.watch}
         onValuesChange={handleValuesChange}
         initialValues={{
           cardTitle: "Notifications",

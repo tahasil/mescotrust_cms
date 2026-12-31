@@ -1,18 +1,23 @@
 #!/usr/bin/env node
 /**
- * Opens every admin screen as a signed-in person and reports what looks broken.
+ * Opens every admin screen as a signed-in person and reports what looks broken. The screens come from
+ * the code, not from the menu: following links only, it never opened Header, Footer, Menus, Chatbot or
+ * the editor of an existing page, and didn't say so. An editor ([id]) gets the first record it finds.
  *
  *   ADMIN_EMAIL=... ADMIN_PASSWORD=... node admin-check.js <site address> --out <folder>
  *       [--sizes desktop,tablet,phone] [--pages /admin/pages,/admin/faqs] [--try-forms]
  *
  * Signing in is the only thing sent: every other request except GET is stopped inside the
  * browser, so it's safe on the live demo. --try-forms also presses Add and saves empty forms,
- * and only works on localhost. Screenshots of the live admin hold real people's details:
+ * and only works on localhost. The report and coverage.json (what was looked at, for round.js) are
+ * written after every screen. Screenshots of the live admin hold real people's details:
  * keep them out of git and delete them afterwards.
  */
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("@playwright/test");
+const { mouseOnly } = require("./in-page.js");
+const { adminScreens, matching } = require("./pages.js");
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
@@ -35,10 +40,91 @@ const AXE = path.join(path.dirname(require.resolve("axe-core/package.json")), "a
 fs.mkdirSync(OUT, { recursive: true });
 
 const found = {};
+const covered = [];
+const done = new Set();
 const add = (rule, page, size, text) => {
   const line = String(text).replace(/\s+/g, " ").trim().slice(0, 220);
   ((found[rule] ||= {})[line] ||= new Set()).add(`${page} (${size})`);
 };
+
+function report() {
+  const lines = [`# Admin check: ${BASE}`, "", `${new Date().toISOString().slice(0, 16)} UTC, ${done.size} screens, ${sizes.join(" and ")}.`];
+  for (const rule in found) {
+    lines.push("", `## ${rule} (${Object.keys(found[rule]).length})`, "");
+    for (const text in found[rule]) lines.push(`- ${text}. ${[...found[rule][text]].slice(0, 8).join(", ")}${found[rule][text].size > 8 ? ` and ${found[rule][text].size - 8} more` : ""}`);
+  }
+  fs.writeFileSync(path.join(OUT, "report.md"), lines.join("\n") + "\n");
+  fs.writeFileSync(path.join(OUT, "coverage.json"), JSON.stringify(covered, null, 1));
+}
+
+/** Tab through the screen: is it always visible where you are, and can Tab get out again? */
+async function tryKeyboard(tab, page, size) {
+  for (const m of await tab.evaluate(mouseOnly)) add("mouse only", page, size, m);
+  const lost = new Set();
+  let stuck = 0, before = null;
+  for (let i = 0; i < 40; i += 1) {
+    await tab.keyboard.press("Tab");
+    await tab.waitForTimeout(120);
+    const now = await tab.evaluate(() => {
+      const e = document.activeElement;
+      if (!e || e === document.body) return null;
+      let seen = 1;
+      for (let x = e; x; x = x.parentElement) seen *= Number(getComputedStyle(x).opacity);
+      const r = e.getBoundingClientRect();
+      // A search box inside a dropdown is see-through by design: its frame shows the focus.
+      const hidden = !e.closest(".ant-select, .ant-picker, .ant-upload, .ant-switch, .ant-radio-group, .ant-checkbox-wrapper") && (seen < 0.1 || r.width < 3 || r.height < 3);
+      e.dataset.tabStop ||= String(Math.random());
+      return { stop: e.dataset.tabStop, name: hidden ? (e.getAttribute("aria-label") || e.innerText || e.outerHTML).trim().slice(0, 80) : "" };
+    });
+    if (!now) break;
+    if (now.name) lost.add(now.name);
+    stuck = now.stop === before ? stuck + 1 : 0;
+    if (stuck === 3) {
+      add("keyboard stuck", page, size, "Tab stays in one place");
+      break;
+    }
+    before = now.stop;
+  }
+  for (const m of lost) add("invisible when focused", page, size, m);
+}
+
+/**
+ * On a fresh screen, does the very first key stay in the field, and does Tab leave every big text box? In the page
+ * editor the first key (or first paste) was thrown away for a month: a banner went live as "edicated to creating".
+ * Only the first change shows it, so each field gets a screen of its own.
+ */
+async function firstKey(tab, page, size) {
+  const fields = "input:not([type]):visible, input[type=text]:visible, textarea:visible";
+  const usable = ":not([readonly]):not([disabled]):not([role=combobox]):not(.ant-picker input)"; // a date box drops letters
+  const panels = tab.locator('button[aria-label^="Edit "]:visible, main button:visible:text-matches("^\\\\W*Edit\\\\b", "i")');
+  const ways = (await panels.count()) ? [false, true] : [false];
+  for (const inPanel of ways) {
+    await tab.goto(BASE + page, { waitUntil: "domcontentloaded" });
+    await tab.waitForLoadState("networkidle", { timeout: 12000 }).catch(() => {});
+    await tab.waitForTimeout(800);
+    if (inPanel) {
+      await panels.first().click();
+      await tab.waitForTimeout(3000);
+    }
+    const scope = inPanel ? tab.locator(".ant-drawer-open, .ant-modal-wrap:visible").last() : tab.locator("main");
+    const field = scope.locator(fields).and(tab.locator(usable)).first();
+    if (await field.count()) {
+      const before = await field.inputValue();
+      await field.click({ timeout: 4000 }).catch(() => {});
+      await tab.keyboard.press("End");
+      await tab.keyboard.type("z");
+      await tab.waitForTimeout(400);
+      if ((await field.inputValue()) === before) add("first key lost", page, size, `${inPanel ? "section panel" : "screen"}: typed z in "${before.slice(0, 40)}"`);
+    }
+    for (const box of await scope.locator("textarea:visible, [contenteditable=true]:visible").all()) {
+      const left = await box.evaluate((e) => { e.focus(); return document.activeElement === e; }).catch(() => false);
+      if (!left) continue;
+      await tab.keyboard.press("Tab");
+      await tab.waitForTimeout(100);
+      if (await box.evaluate((e) => document.activeElement === e)) add("keyboard stuck", page, size, "Tab doesn't leave a text box");
+    }
+  }
+}
 
 /** Look at the screen as it is now. */
 function look() {
@@ -64,7 +150,15 @@ function look() {
     for (let x = e.parentElement; x && !x.classList.contains("ant-table-wrapper"); x = x.parentElement) if (/(auto|scroll)/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return false;
     return true;
   });
+  // Buttons at the end of a row that only show after scrolling the table sideways.
+  const lostButtons = [...document.querySelectorAll("main .ant-table-tbody > tr:not(.ant-table-measure-row)")].slice(0, 5).flatMap((row) =>
+    [...row.querySelectorAll("button, a[href]")].filter((e) => {
+      const box = e.closest(".ant-table-content, .ant-table-body");
+      return box && e.getClientRects().length && e.getBoundingClientRect().right > box.getBoundingClientRect().right + 2;
+    }),
+  );
   return {
+    lostButtons: [...new Set(lostButtons.map(nameOf))],
     lostColumns: lostColumns.map((e) => e.innerText.trim()),
     title: document.title,
     h1: [...document.querySelectorAll("h1")].filter(seen).map((e) => e.innerText.trim()),
@@ -116,6 +210,23 @@ async function tryAdd(tab, page, size) {
   await tab.screenshot({ path: path.join(OUT, `${size}${page.replace(/\W+/g, "_")}-empty.png`) });
 }
 
+/** The address behind the first Edit button on a list, for editors no link leads to. */
+async function firstRecord(context, page) {
+  const tab = await context.newPage();
+  try {
+    await tab.goto(BASE + page, { waitUntil: "domcontentloaded" });
+    const edit = tab.getByRole("button", { name: /^edit/i }).first();
+    await edit.waitFor({ timeout: 15000 });
+    await edit.click();
+    await tab.waitForURL((url) => url.pathname !== page, { timeout: 15000 });
+    return new URL(tab.url()).pathname;
+  } catch {
+    return "";
+  } finally {
+    await tab.close();
+  }
+}
+
 async function check(context, page, size, links) {
   const tab = await context.newPage();
   const failed = [], errors = [];
@@ -139,6 +250,7 @@ async function check(context, page, size, links) {
     for (const m of state.odd) add("odd text", page, size, m);
     if (state.wide) add("sideways scroll", page, size, `${state.wide}px too wide`);
     for (const m of state.offEdge) add("off the edge", page, size, m);
+    if (size === "desktop" && state.lostButtons.length) add("button only after scrolling sideways", page, size, state.lostButtons.join(", "));
     if (state.lostColumns.length) add("table column can't be seen", page, size, state.lostColumns.join(", "));
     for (const m of state.noName) add("no name for a screen reader", page, size, m);
     for (const m of state.broken) add("broken picture", page, size, m);
@@ -150,7 +262,17 @@ async function check(context, page, size, links) {
       .evaluate(() => window.axe?.run(document, { runOnly: ["wcag2a", "wcag2aa"], preload: false }).then((r) => r.violations.map((v) => `${v.impact} ${v.id} x${v.nodes.length}: ${v.nodes[0].html.replace(/\s+/g, " ").slice(0, 110)}`)))
       .catch(() => []);
     for (const m of axe || []) add("accessibility", page, size, m);
-    if (TRY) await tryAdd(tab, page, size);
+    if (size === "desktop") {
+      await tryKeyboard(tab, page, size);
+      covered.push({ page, situation: "keyboard", by: "admin check" });
+    }
+    if (size === "desktop") await firstKey(tab, page, size);
+    if (TRY) {
+      await tab.goto(BASE + page, { waitUntil: "domcontentloaded" });
+      await tab.waitForTimeout(2500);
+      await tryAdd(tab, page, size);
+    }
+    if (size !== "tablet") covered.push({ page, situation: size === "phone" ? "phone" : "computer", by: "admin check" });
   } catch (error) {
     add("check failed", page, size, error.message.split("\n")[0]);
   }
@@ -161,33 +283,37 @@ async function check(context, page, size, links) {
 
 (async () => {
   const browser = await chromium.launch();
-  const done = new Set();
-  for (const size of sizes) {
-    const [width, height] = SIZES[size];
-    const context = await browser.newContext({ viewport: { width, height }, isMobile: size === "phone", hasTouch: size !== "desktop" });
-    await signIn(context);
-    if (!TRY) await context.route("**/*", (r) => (["GET", "HEAD", "OPTIONS"].includes(r.request().method()) ? r.continue() : r.abort("blockedbyclient")));
-    const links = new Set((option("--pages") || "/admin").split(","));
-    const visited = new Set(), perKind = {};
-    const queue = () => [...links].filter((l) => !visited.has(l) && !/logout|signout|\/api\//.test(l));
-    for (let next = queue(); next.length; next = option("--pages") && visited.size ? next.slice(1) : queue()) {
-      const page = next[0];
-      visited.add(page);
-      const kind = page.replace(/[0-9a-f]{24}|(?<=\/(form-builder|components|popups|documentation|pages|team|gallery|events|blogs)\/)[^/]+/g, "*");
-      perKind[kind] = (perKind[kind] || 0) + 1;
-      if (kind.includes("*") && perKind[kind] > 1) continue; // one editor of each kind
-      done.add(page);
-      await check(context, page, size, links);
-      console.log(size, page);
+  try {
+    for (const size of sizes) {
+      const [width, height] = SIZES[size];
+      const context = await browser.newContext({ viewport: { width, height }, isMobile: size === "phone", hasTouch: size !== "desktop" });
+      await signIn(context);
+      if (!TRY) await context.route("**/*", (r) => (["GET", "HEAD", "OPTIONS"].includes(r.request().method()) ? r.continue() : r.abort("blockedbyclient")));
+      const only = option("--pages")?.split(",");
+      const screens = adminScreens();
+      const todo = new Set(only || screens.filter((screen) => !screen.includes("[")));
+      const links = new Set();
+      for (const page of todo) {
+        await check(context, page, size, links);
+        done.add(page);
+        report();
+        console.log(size, page);
+        if (only) continue;
+        // Records turn up as links on the lists, or behind an Edit button: one of each kind.
+        const waiting = () => screens.filter((screen) => screen.includes("[") && ![...todo].some((other) => matching(screens, other) === screen));
+        for (const screen of waiting()) {
+          const link = [...links].find((address) => matching(screens, address) === screen);
+          const record = link || (screen.split("/[")[0] === page && (await firstRecord(context, page)));
+          if (record && matching(screens, record) === screen) todo.add(record);
+        }
+      }
+      for (const screen of only ? [] : screens) {
+        if (![...todo].some((page) => matching(screens, page) === screen)) add("not opened", screen, size, "no link to a record found on any screen. Open one by hand, or with --pages");
+      }
+      await context.close();
     }
-    await context.close();
+  } finally {
+    await browser.close();
   }
-  await browser.close();
-  const lines = [`# Admin check: ${BASE}`, "", `${new Date().toISOString().slice(0, 16)} UTC, ${done.size} screens, ${sizes.join(" and ")}.`];
-  for (const rule in found) {
-    lines.push("", `## ${rule} (${Object.keys(found[rule]).length})`, "");
-    for (const text in found[rule]) lines.push(`- ${text}. ${[...found[rule][text]].slice(0, 8).join(", ")}${found[rule][text].size > 8 ? ` and ${found[rule][text].size - 8} more` : ""}`);
-  }
-  fs.writeFileSync(path.join(OUT, "report.md"), lines.join("\n") + "\n");
   console.log(`\nReport: ${path.join(OUT, "report.md")}`);
 })();

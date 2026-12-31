@@ -339,7 +339,6 @@ export default async function SiteLayout({ children }) {
       />
       <SmoothScroll />
       <PublicShell
-        globalTheme={theme}
         appearanceHeader={appearanceHeader}
         appearanceHeaderRibbon={appearanceHeaderRibbon}
         appearanceFooter={appearanceFooter}
@@ -347,6 +346,7 @@ export default async function SiteLayout({ children }) {
         footerItems={data?.footerItems || []}
         customHeaderLayout={data?.customHeaderLayout || null}
         customFooterLayout={data?.customFooterLayout || null}
+        globalComponentProps={data?.globalComponentProps || {}}
         globalBefore={data?.globalBefore || []}
         globalAfter={data?.globalAfter || []}
         siteTitle={theme.siteTitle}

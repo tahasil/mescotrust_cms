@@ -23,7 +23,6 @@ import {
 import {
   AppstoreOutlined,
   CheckSquareOutlined,
-  FilePdfOutlined,
   InboxOutlined,
   SearchOutlined,
   UnorderedListOutlined,
@@ -46,6 +45,7 @@ import {
   readJson,
   uploadErrorMessage,
 } from "./mediaUtils";
+import MediaFileIcon from "./MediaFileIcon";
 import styles from "./AdminMediaLibrary.module.css";
 
 const { Dragger } = Upload;
@@ -327,7 +327,7 @@ export default function AdminMediaLibrary() {
   };
 
   const onSave = async () => {
-    if (!activeMediaId) return;
+    if (!activeMediaId) return false;
     try {
       const values = await detailsForm.validateFields();
       setSavingDetails(true);
@@ -341,8 +341,10 @@ export default function AdminMediaLibrary() {
       setActiveItem(data);
       setItems((prev) => mergeById(prev, [data]));
       message.success("Media details saved");
+      return true;
     } catch (err) {
       if (!err?.errorFields) message.error(err.message || "Save failed");
+      return false;
     } finally {
       setSavingDetails(false);
     }
@@ -630,7 +632,7 @@ export default function AdminMediaLibrary() {
   };
 
   const renderThumb = (item) => {
-    if (!isImage(item)) return <FilePdfOutlined className={styles.pdfIcon} />;
+    if (!isImage(item)) return <MediaFileIcon item={item} className={styles.pdfIcon} />;
     const src = previewUrl(item);
     if (!src) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={false} />;
     return <img src={src} alt={item.originalName} className={styles.thumbImage} />;

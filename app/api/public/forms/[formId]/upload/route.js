@@ -1,16 +1,15 @@
-import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import Form from "@/models/Form";
 import SubmissionFile from "@/models/SubmissionFile";
+import { savePrivateUpload } from "@/lib/privateUploads";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
 import { ALLOWED_UPLOAD_MIME_TYPES, UPLOAD_MIME_BY_EXT } from "@/lib/media/constants";
 import { isSvgMimeType, sanitizeUploadedSvg } from "@/lib/media/svgSanitizer";
 
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 10 });
-const FORM_UPLOAD_ROOT = path.join(process.cwd(), "public", "uploads", "forms");
 const DEFAULT_MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 function normalizeText(value, fallback = "") {
@@ -133,23 +132,9 @@ export async function POST(req, { params }) {
     }
 
     const now = new Date();
-    const dir = path.join(
-      FORM_UPLOAD_ROOT,
-      formId,
-      String(now.getUTCFullYear()),
-      String(now.getUTCMonth() + 1).padStart(2, "0"),
-    );
-    await fs.mkdir(dir, { recursive: true });
-
+    const month = String(now.getUTCMonth() + 1).padStart(2, "0");
     const storedFilename = `${Date.now()}-${randomUUID()}${extension}`;
-    const absolutePath = path.join(dir, storedFilename);
-    await fs.writeFile(absolutePath, buffer);
-
-    const relativePath = path
-      .relative(path.join(process.cwd(), "public"), absolutePath)
-      .split(path.sep)
-      .join("/");
-    const url = `/${relativePath}`;
+    const url = await savePrivateUpload(`forms/${formId}/${now.getUTCFullYear()}/${month}/${storedFilename}`, buffer);
 
     const fileDoc = await SubmissionFile.create({
       formId,
@@ -158,7 +143,7 @@ export async function POST(req, { params }) {
       filename: storedFilename,
       mimeType,
       size: buffer.length,
-      storagePath: relativePath,
+      storagePath: url.slice(1),
       url,
       status: "pending",
     });

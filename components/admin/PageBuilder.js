@@ -3359,6 +3359,7 @@ export default function PageBuilder({
               okText: "Close and lose them",
               okButtonProps: { danger: true },
               cancelText: "Keep editing",
+              autoFocusButton: "cancel",
               onOk: close,
             });
           }}

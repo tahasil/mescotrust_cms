@@ -43,6 +43,7 @@ import { MetaDescriptionField, MetaKeywordsField, MetaTitleField } from "@/compo
 import { useSaveFeedback } from "@/components/admin/forms/saveFeedback";
 import { useUnsavedChangesGuard } from "@/components/admin/forms/useUnsavedChangesGuard";
 import { CONTENT_TITLE_MAX, SLUG_MAX } from "@/lib/admin/fieldLimits";
+import { EVENT_LINK_ERROR, EVENT_LINK_PATTERN } from "@/lib/formValidation";
 
 const { RangePicker } = DatePicker;
 const DESKTOP_REQUIRED_WIDTH = 800;
@@ -521,7 +522,7 @@ export default function AdminEventEditPage() {
               label="Title"
               rules={[{ required: true, whitespace: true, message: "Please enter the event title" }]}
             >
-              <Input maxLength={CONTENT_TITLE_MAX} />
+              <Input maxLength={CONTENT_TITLE_MAX} showCount />
             </Form.Item>
           </Col>
           <Col xs={24} sm={12} xl={6}>
@@ -539,8 +540,8 @@ export default function AdminEventEditPage() {
               label="Event / registration link"
               rules={[
                 {
-                  pattern: /^\s*(https?:\/\/[^\s/]+\.[^\s]+|\/\S*)?\s*$/i,
-                  message: "Enter a full address starting with https://, or a page on this website starting with /.",
+                  pattern: EVENT_LINK_PATTERN,
+                  message: EVENT_LINK_ERROR,
                 },
               ]}
             >

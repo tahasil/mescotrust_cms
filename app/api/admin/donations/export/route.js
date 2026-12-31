@@ -112,7 +112,7 @@ export async function GET(req) {
       output = buildDonationPdf(rows, donationFilterSummary(searchParams));
     } else output = buildDonationCsv(rows);
 
-    const date = new Date().toISOString().slice(0, 10);
+    const date = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10); // India time
     const filename = `donate-submissions-${date}.${format}`;
     return new Response(output, {
       status: 200,
