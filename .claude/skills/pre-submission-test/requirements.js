@@ -493,6 +493,12 @@ const CHECKS = [
   }],
   ["N-35", D, "/donate-now", async (p) => [(await count(p, 'main a[href*="refund"], main a[href*="privacy"], main a[href*="terms"]')) > 0, "link to the refund or privacy policy by the Donate button"]],
   ["N-36", D, "/faq", async (p) => [!(await notifications(p)), "notifications card on an ordinary page after the cookie choice"], "top"],
+  ["N-72", D, "/search?q=where+is+clinic", async (p) => {
+    const first = async (words) => (await (await p.request.get(`${BASE}/api/public/search?limit=5&q=${encodeURIComponent(words)}`)).json()).items?.[0]?.title || "nothing";
+    const found = [await first("dialysis"), await first("where is clinic")];
+    return [found[0] === "Medical Aid" && found[1] === "Clinics", `first result for dialysis: ${found[0]}, for "where is clinic": ${found[1]}`];
+  }],
+  ["N-75", D, "/our-works/study-centre", async (p) => [!/alt="Managing Committee"/.test(await html(p, "/our-works/study-centre")), "no photo described as 'Managing Committee'"], "top"],
   ["N-37", D, "/robots.txt", async (p) => {
     const robots = await html(p, "/robots.txt");
     return [/^disallow: \/\s*$/im.test(robots), robots.replace(/\s+/g, " ").slice(0, 160)];

@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
 import { stat } from "node:fs/promises";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import Media from "@/models/Media";
@@ -16,14 +14,12 @@ export const runtime = "nodejs";
 
 const MEDIA_PATH_PATTERN = /^\/(?:api\/)?media\/[0-9a-f]{24}\/?$/i;
 const MEDIA_ID_PATTERN = /^\/(?:api\/)?media\/([0-9a-f]{24})\/?$/i;
-const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const MAX_REDIRECTS = 5;
 
 /**
  * Behind a reverse proxy `req.nextUrl.origin` is the internal listener
  * (http://localhost:3000), which the server itself usually cannot reach. Rebuild
- * the public origin from the forwarded headers so relative `src` values resolve
- * to a fetchable URL when the on-disk fast paths do not apply.
+ * the public origin from the forwarded headers, to tell this site's own
+ * addresses from other websites.
  */
 function resolveRequestOrigin(req) {
   const forwardedHost = String(
@@ -52,70 +48,6 @@ function resolveRequestOrigin(req) {
   }
 
   return req.nextUrl.origin;
-}
-
-function isPrivateIpv4(address) {
-  const parts = address.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part))) {
-    return true;
-  }
-
-  const [first, second] = parts;
-  return (
-    first === 0 ||
-    first === 10 ||
-    first === 127 ||
-    (first === 100 && second >= 64 && second <= 127) ||
-    (first === 169 && second === 254) ||
-    (first === 172 && second >= 16 && second <= 31) ||
-    (first === 192 && second === 0) ||
-    (first === 192 && second === 168) ||
-    (first === 198 && (second === 18 || second === 19)) ||
-    first >= 224
-  );
-}
-
-function isPrivateIp(address) {
-  const normalized = String(address || "").toLowerCase().split("%")[0];
-  if (isIP(normalized) === 4) return isPrivateIpv4(normalized);
-  if (isIP(normalized) !== 6) return true;
-
-  if (normalized.startsWith("::ffff:")) {
-    return isPrivateIpv4(normalized.slice("::ffff:".length));
-  }
-
-  return (
-    normalized === "::" ||
-    normalized === "::1" ||
-    normalized.startsWith("fc") ||
-    normalized.startsWith("fd") ||
-    /^fe[89ab]/.test(normalized)
-  );
-}
-
-async function assertSafeExternalUrl(url) {
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-    throw new Error("Unsupported external PDF URL");
-  }
-
-  const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
-  if (
-    hostname === "localhost" ||
-    hostname.endsWith(".localhost") ||
-    hostname.endsWith(".local")
-  ) {
-    throw new Error("Private external PDF URL");
-  }
-
-  if (isIP(hostname)) {
-    if (isPrivateIp(hostname)) throw new Error("Private external PDF URL");
-    return;
-  }
-
-  const addresses = await lookup(hostname, { all: true, verbatim: true });
-  if (!addresses.length || addresses.some(({ address }) => isPrivateIp(address))) {
-    throw new Error("Private external PDF URL");
-  }
 }
 
 function isLocalUrl(sourceUrl, req, requestOrigin) {
@@ -183,15 +115,9 @@ function getSafeSource(req, requestOrigin) {
     pathname.toLowerCase().startsWith("/uploads/") &&
     pathname.toLowerCase().endsWith(".pdf");
   const isMediaDocument = isLocal && MEDIA_PATH_PATTERN.test(pathname);
-  const isExternalPdf = !isLocal && pathname.toLowerCase().endsWith(".pdf");
-  if (!isUploadedPdf && !isMediaDocument && !isExternalPdf) return null;
+  if (isLocal && !isUploadedPdf && !isMediaDocument) return null;
 
-  return {
-    isMediaDocument,
-    isUploadedPdf,
-    pathname,
-    url: sourceUrl,
-  };
+  return { isLocal, isMediaDocument, isUploadedPdf, pathname, url: sourceUrl };
 }
 
 function inlineFileName(pathname) {
@@ -201,11 +127,6 @@ function inlineFileName(pathname) {
   } catch {}
   if (!fileName.toLowerCase().endsWith(".pdf")) fileName += ".pdf";
   return fileName.replace(/["\\\r\n]/g, "_");
-}
-
-function copyHeader(source, target, name) {
-  const value = source.headers.get(name);
-  if (value) target.set(name, value);
 }
 
 function pdfResponseHeaders(pathname) {
@@ -262,23 +183,29 @@ async function streamLocalPdf(absolutePath, fileNameSource, req) {
 }
 
 async function tryServeLocalUploadedPdf(pathname, req) {
-  const normalizedPath = String(pathname || "").trim();
-  if (!normalizedPath.toLowerCase().startsWith("/uploads/")) return null;
+  // "Annual%20Report.pdf" in the address is "Annual Report.pdf" on disk.
+  let filePath;
+  try {
+    filePath = decodeURIComponent(pathname);
+  } catch {
+    return null;
+  }
+  if (
+    !filePath.toLowerCase().startsWith("/uploads/") ||
+    filePath.includes("\0") ||
+    filePath.split(/[\\/]/).includes("..") ||
+    isPrivateUpload(filePath)
+  ) {
+    return null;
+  }
 
-  return streamLocalPdf(
-    toAbsolutePath(normalizedPath.replace(/^\/+/, "")),
-    pathname,
-    req,
-  );
+  return streamLocalPdf(toAbsolutePath(filePath.replace(/^\/+/, "")), pathname, req);
 }
 
 /**
  * Resolve `/media/<id>` documents from the database and stream them off disk.
  *
- * Without this the route would fall through to an HTTP self-fetch, which fails
- * behind a reverse proxy because `req.nextUrl.origin` is the internal listener
- * the server cannot reach. Reading the file directly also avoids proxying the
- * whole document through a second internal request.
+ * Read straight from disk: behind a reverse proxy the server usually can't reach its own address.
  */
 async function tryServeLocalMediaPdf(source, req) {
   const match = MEDIA_ID_PATTERN.exec(String(source?.pathname || ""));
@@ -308,15 +235,12 @@ async function tryServeLocalMediaPdf(source, req) {
   const looksLikePdf =
     mimeType === "application/pdf" || storageKey.toLowerCase().endsWith(".pdf");
 
-  // Tell the client to open non-PDF documents (docx, xlsx, ...) directly.
-  if (!looksLikePdf && (mimeType || storageKey)) {
-    return NextResponse.json(
-      { error: "The selected document is not a PDF." },
-      { status: 415 },
-    );
+  // Documents that aren't PDFs (docx, xlsx, ...) or are kept somewhere else.
+  if ((!looksLikePdf && (mimeType || storageKey)) || /^https?:\/\//i.test(storageKey)) {
+    return openItDirectly();
   }
 
-  if (!storageKey || /^https?:\/\//i.test(storageKey)) return null;
+  if (!storageKey) return null;
   if (String(media.storageProvider || "local").toLowerCase() !== "local") return null;
 
   const fileName = media.filename || media.fileName || storageKey;
@@ -327,33 +251,18 @@ async function tryServeLocalMediaPdf(source, req) {
   );
 }
 
-async function fetchPdfSource(initialUrl, requestHeaders, requestOrigin) {
-  let currentUrl = initialUrl;
-
-  for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
-    if (currentUrl.origin !== requestOrigin) {
-      await assertSafeExternalUrl(currentUrl);
-    }
-
-    const response = await fetch(currentUrl, {
-      cache: "no-store",
-      headers: requestHeaders,
-      redirect: "manual",
-    });
-
-    if (!REDIRECT_STATUSES.has(response.status)) return response;
-
-    const location = response.headers.get("location");
-    await response.body?.cancel();
-    if (!location || redirectCount === MAX_REDIRECTS) {
-      throw new Error("Too many PDF redirects");
-    }
-    currentUrl = new URL(location, currentUrl);
-  }
-
-  throw new Error("Unable to load PDF");
+/** 415 makes PdfViewerModal open the document's own address instead of the viewer. */
+function openItDirectly() {
+  return NextResponse.json(
+    { error: "This document can't be shown in the viewer." },
+    { status: 415 },
+  );
 }
 
+/**
+ * Shows PDFs from this site only. It used to fetch any address it was given, so anyone could show
+ * their own PDF under MESCO's address. Never fetch an address that comes with the request.
+ */
 export async function GET(req) {
   const requestOrigin = resolveRequestOrigin(req);
   const source = getSafeSource(req, requestOrigin);
@@ -364,74 +273,15 @@ export async function GET(req) {
     );
   }
 
-  if (source.isUploadedPdf) {
-    const localResponse = await tryServeLocalUploadedPdf(source.pathname, req);
-    if (localResponse) return localResponse;
-  }
+  if (!source.isLocal) return openItDirectly();
 
-  if (source.isMediaDocument) {
-    const mediaResponse = await tryServeLocalMediaPdf(source, req);
-    if (mediaResponse) return mediaResponse;
-  }
+  const response = source.isUploadedPdf
+    ? await tryServeLocalUploadedPdf(source.pathname, req)
+    : await tryServeLocalMediaPdf(source, req);
+  if (response) return response;
 
-  try {
-    const requestHeaders = new Headers({ Accept: "application/pdf" });
-    const range = req.headers.get("range");
-    if (range) requestHeaders.set("Range", range);
-
-    const upstream = await fetchPdfSource(
-      source.url,
-      requestHeaders,
-      requestOrigin,
-    );
-
-    if (!upstream.ok && upstream.status !== 206) {
-      await upstream.body?.cancel();
-      return NextResponse.json(
-        { error: "The requested PDF could not be loaded." },
-        { status: upstream.status === 404 ? 404 : 502 },
-      );
-    }
-
-    const contentType = String(upstream.headers.get("content-type") || "")
-      .split(";", 1)[0]
-      .trim()
-      .toLowerCase();
-    if (contentType !== "application/pdf") {
-      await upstream.body?.cancel();
-      return NextResponse.json(
-        { error: "The selected document is not a PDF." },
-        { status: 415 },
-      );
-    }
-
-    const headers = new Headers({
-      "Accept-Ranges": upstream.headers.get("accept-ranges") || "bytes",
-      "Cache-Control": "private, no-cache, no-store, must-revalidate",
-      "Content-Disposition": `inline; filename="${inlineFileName(source.pathname)}"`,
-      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'self'",
-      "Content-Type": "application/pdf",
-      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-      "Referrer-Policy": "strict-origin-when-cross-origin",
-      "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "SAMEORIGIN",
-      "X-XSS-Protection": "0",
-    });
-
-    ["content-length", "content-range", "etag", "last-modified"].forEach(
-      (name) => copyHeader(upstream, headers, name),
-    );
-
-    return new NextResponse(upstream.body, {
-      status: upstream.status,
-      headers,
-    });
-  } catch {
-    return NextResponse.json(
-      { error: "The requested PDF could not be loaded." },
-      { status: 502 },
-    );
-  }
+  return NextResponse.json(
+    { error: "The requested PDF could not be loaded." },
+    { status: 404 },
+  );
 }
-

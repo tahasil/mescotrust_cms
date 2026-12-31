@@ -49,7 +49,9 @@ export default function ManagingCommittee(props) {
     .toString()
     .trim();
   const imageMobile = (props?.managingCommitteeImageMobile ?? "").toString().trim();
-  const imageAlt = (props?.managingCommitteeImageAlt ?? "Managing Committee").toString().trim();
+  // The sample description stays behind when the section is used for something else (Study Centre, CSR).
+  const savedAlt = (props?.managingCommitteeImageAlt ?? "Managing Committee").toString().trim();
+  const imageAlt = savedAlt === "Managing Committee" ? mainTitle.replace(/\*/g, "") : savedAlt;
 
   const titleColorKey = (props?.managingCommitteeTitleColorKey ?? "").toString().trim();
   const titleColor = titleColorKey ? getColor(titleColorKey) : undefined;

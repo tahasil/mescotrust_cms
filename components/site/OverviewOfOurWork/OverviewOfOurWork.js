@@ -560,7 +560,18 @@ export default function OverviewOfOurWork(props) {
             },
           });
 
+          // A card reached with Tab may be off the side: scroll the page to where it shows.
+          const showCard = (event) => {
+            const card = event.target.closest(".workCard");
+            if (!card || !event.target.matches(":focus-visible")) return;
+            const along = card.getBoundingClientRect().left - track.getBoundingClientRect().left - 20;
+            const top = tween.scrollTrigger.start + Math.min(distance(), Math.max(0, along));
+            window.setTimeout(() => window.scrollTo({ top }), 0);
+          };
+          track.addEventListener("focusin", showCard);
+
           return () => {
+            track.removeEventListener("focusin", showCard);
             tween.kill();
             delete wrapper.dataset.scrollDriven;
           };

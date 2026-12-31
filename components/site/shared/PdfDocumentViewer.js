@@ -177,7 +177,6 @@ const ViewerRoot = styled.div`
   }
   .sharedPdfViewer__searchBar input:focus-visible {
     border-color: var(--shared-pdf-accent, #e03c33);
-    outline: none;
   }
   .sharedPdfViewer__searchBar button {
     display: inline-flex;
@@ -198,7 +197,10 @@ const ViewerRoot = styled.div`
   .sharedPdfViewer__searchBar button:focus-visible {
     border-color: rgba(255, 255, 255, 0.25);
     background: rgba(255, 255, 255, 0.12);
-    outline: none;
+  }
+  .sharedPdfViewer__searchBar :focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: -2px;
   }
   .sharedPdfViewer__searchBar button:disabled {
     opacity: 0.38;

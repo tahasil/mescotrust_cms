@@ -13,6 +13,7 @@ import Link from "next/link";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   PageContainer,
   ThemeButton,
 } from "@/styles/Theme";
@@ -414,7 +415,7 @@ export default function Videogallery(props) {
     : getColor("primary");
 
   const tabBgKey = (props?.videogalleryTabBgColorKey ?? "").toString().trim();
-  const tabBgColor = tabBgKey ? getColor(tabBgKey) : undefined;
+  const tabBgColor = tabBgKey ? getSmallButtonFill(tabBgKey) : undefined;
   const tabTextKey = (props?.videogalleryTabTextColorKey ?? "")
     .toString()
     .trim();

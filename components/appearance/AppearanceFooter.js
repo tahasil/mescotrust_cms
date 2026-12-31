@@ -242,12 +242,12 @@ export default function AppearanceFooter({
         .footer-feedback-panel label { font-size: 14px; font-weight: 600; }
         .footer-feedback-panel textarea, .footer-feedback-panel input { width: 100%; padding: 10px 12px; border: 1px solid rgba(33,30,48,.22); border-radius: 10px; font-size: 16px; background: #fff; }
         .footer-feedback-panel textarea:focus, .footer-feedback-panel input:focus { outline: 2px solid var(--theme-primary, #c0392b); outline-offset: 1px; }
-        .footer-feedback-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .footer-feedback-row { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 12px; }
         .footer-feedback-row > div { display: grid; gap: 6px; }
         .footer-feedback-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
         .appearance-footer .footer-bottom .footer-feedback-error { margin: 0; font-size: 14px; color: #b42318 !important; -webkit-text-fill-color: #b42318 !important; }
         .appearance-footer .footer-bottom .footer-feedback-submit { justify-self: start; min-height: 44px; padding: 10px 24px; border: 0; border-radius: 999px; background: var(--theme-primary, #c0392b); color: #fff !important; -webkit-text-fill-color: #fff !important; font-weight: 600; font-size: 15px; cursor: pointer; }
-        .footer-feedback-submit[disabled] { opacity: .6; cursor: progress; }
+        .footer-feedback-submit[aria-disabled="true"] { opacity: .6; cursor: progress; }
         .footer-feedback-done { display: grid; gap: 16px; }
         .footer-feedback-done p { margin: 0; font-size: 16px; }
         @media (max-width: 520px) { .footer-feedback-row { grid-template-columns: 1fr; } }

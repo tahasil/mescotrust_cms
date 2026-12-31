@@ -6,7 +6,7 @@ import ThemeConfig from "@/models/ThemeConfig";
 import { unstable_cache } from "next/cache";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
 import { sanitizePlainText } from "@/lib/security/sanitize";
-import { isValidPersonName } from "@/lib/formValidation";
+import { isValidPersonName, hasWords, WORDS_ERROR } from "@/lib/formValidation";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 10 });
@@ -70,6 +70,9 @@ export async function POST(req, { params }) {
     }
     if (!isValidPersonName(name)) {
       return NextResponse.json({ error: "Please enter your name without numbers or symbols" }, { status: 400 });
+    }
+    if (!hasWords(comment)) {
+      return NextResponse.json({ error: WORDS_ERROR }, { status: 400 });
     }
     if (!EMAIL_REGEX.test(email)) {
       return NextResponse.json({ error: "Invalid email" }, { status: 400 });

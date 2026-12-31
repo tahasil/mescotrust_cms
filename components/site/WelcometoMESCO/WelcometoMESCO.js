@@ -13,6 +13,7 @@ import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles } from "@/co
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   getTextColor,
   PageContainer,
 } from "@/styles/Theme";
@@ -494,9 +495,8 @@ export default function WelcometoMESCO(props) {
               getColor("black"),
             ),
             "--statement-word-inactive-opacity": 0.14,
-            "--statement-primary-bg": colorValue(
-              props?.welcometoMESCOPrimaryButtonBgColorKey,
-              getColor("black"),
+            "--statement-primary-bg": getSmallButtonFill(
+              textValue(props?.welcometoMESCOPrimaryButtonBgColorKey) || "black",
             ),
             "--statement-primary-text": colorValue(
               props?.welcometoMESCOPrimaryButtonTextColorKey,

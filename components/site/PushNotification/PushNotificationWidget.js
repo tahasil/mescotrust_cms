@@ -191,6 +191,7 @@ export default function PushNotificationWidget({ initialSettings = null }) {
 
   const [settingsLoaded, setSettingsLoaded] = useState(true);
   const cardRef = useRef(null);
+  const cameFromRef = useRef(null);
 
   // First visit: the cookie banner comes first, and the card opens once the
   // visitor has answered it.
@@ -217,6 +218,8 @@ export default function PushNotificationWidget({ initialSettings = null }) {
 
   const handleClose = useCallback(() => {
     setCardOpen(false);
+    // It opens by itself, so the keyboard goes back to where it was before Tab reached the card.
+    cameFromRef.current?.focus?.({ preventScroll: true });
     setSubscribeError(null);
     try {
       localStorage.setItem(PROMPT_DISMISSED_KEY, String(Date.now()));
@@ -471,7 +474,16 @@ export default function PushNotificationWidget({ initialSettings = null }) {
 
       {/* Direct Notifications Prompt Card */}
       {cardOpen && (
-        <div className="mesco-push-card" role="dialog" aria-modal="false">
+        <div
+          className="mesco-push-card"
+          role="dialog"
+          aria-modal="false"
+          aria-label={settings.cardTitle || "Notifications"}
+          onFocus={(event) => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) cameFromRef.current = event.relatedTarget;
+          }}
+          onKeyDown={(event) => event.key === "Escape" && handleClose()}
+        >
           <div className="mesco-push-card-header">
             <div className="mesco-push-card-title-group">
               <span className="mesco-push-icon-badge">

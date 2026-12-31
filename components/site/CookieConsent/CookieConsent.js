@@ -79,6 +79,15 @@ export default function CookieConsent() {
     } catch {
       /* ignore */
     }
+    // Google leaves its cookies behind when consent is taken back.
+    if (value !== "accepted") {
+      const site = window.location.hostname.split(".");
+      const domains = ["", ...site.slice(0, -1).map((_, i) => `; domain=.${site.slice(i).join(".")}`)];
+      for (const cookie of document.cookie.split("; ")) {
+        const name = cookie.split("=")[0];
+        if (/^_g(a|id|at)/.test(name)) domains.forEach((domain) => { document.cookie = `${name}=; max-age=0; path=/${domain}`; });
+      }
+    }
     try {
       window.dispatchEvent(new CustomEvent(CONSENT_EVENT, { detail: { value } }));
     } catch {
@@ -147,6 +156,14 @@ export default function CookieConsent() {
         }
         body:has(.mesco-cookie-banner) {
           padding-bottom: var(--mesco-cookie-space, 0px);
+        }
+        /* Whatever Tab reaches stops above the banner, not under it. */
+        html:has(.mesco-cookie-banner) {
+          scroll-padding-bottom: var(--mesco-cookie-space, 0px);
+        }
+        /* Both lie under the banner, so Tab would reach them unseen. */
+        body:has(.mesco-cookie-banner) :is(.scroll-to-top-btn, [data-chatbot-launcher]) {
+          visibility: hidden !important;
         }
         .mesco-cookie-text a {
           color: var(--primary-text-color, #C0322A);

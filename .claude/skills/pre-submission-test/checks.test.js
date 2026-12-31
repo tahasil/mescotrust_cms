@@ -7,7 +7,7 @@ const path = require("path");
 const { execFile } = require("child_process");
 const { test, before, after } = require("node:test");
 const { JSDOM } = require("jsdom");
-const { onlyInTheBrowser, sameIcons, searchNoise, textSlips } = require("./in-page.js");
+const { lookAtFocus, lookOf, withoutRing, blankPictures, faintText, onlyInTheBrowser, sameIcons, searchNoise, textSlips } = require("./in-page.js");
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "round-test-"));
 let server, site;
@@ -170,10 +170,81 @@ test("10. Wording: tags shown as text, a button twice and cut-off text are found
   assert.deepStrictEqual(read(sameIcons, `<article><img src="/a"><h3>One</h3><p>x</p><h3>Two</h3><h3>Three</h3><h3>Four</h3></article>`), [], "a post with one picture and four headings");
 });
 
-test("11. Every rule the page check uses has a description, or its report would leave it out", () => {
+test("11. A picture that's nearly blank is found, a pale report cover isn't", () => {
+  const { window } = new JSDOM('<main><img alt="Careers" src="/faded"><img alt="Alumni" src="/faded"><img alt="55th Annual Report" src="/cover"><img alt="" src="/faded"></main>');
+  for (const img of window.document.images) {
+    Object.defineProperties(img, { complete: { value: true }, naturalWidth: { value: 800 } });
+    img.getBoundingClientRect = () => ({ width: 300, height: 160 });
+  }
+  // The faded banner spreads about 3 around 248, the palest report cover about 31.
+  const pixels = (img) => Array.from({ length: 6400 }, (_, i) => (i % 4 === 3 ? 255 : (img.src.includes("faded") ? [245, 251] : [190, 255])[(i >> 2) % 2]));
+  const before = global.document;
+  global.document = window.document;
+  try {
+    assert.deepStrictEqual(blankPictures(pixels), ["2 with /faded (Careers, Alumni)"]);
+  } finally {
+    global.document = before;
+  }
+});
+
+test("12. Faint text on a dark banner is found even under a glow, readable and hidden text isn't", () => {
+  const banner = (inside) => new JSDOM(`<div style="background-color: rgb(33, 30, 48)">${inside}</div>`).window;
+  const read = (window) => {
+    const before = { document: global.document, getComputedStyle: global.getComputedStyle };
+    Object.assign(global, { document: window.document, getComputedStyle: window.getComputedStyle.bind(window) });
+    try {
+      return faintText();
+    } finally {
+      Object.assign(global, before);
+    }
+  };
+  const nav = (colour) => `<nav class="crumb" style="opacity: 0.8; font-size: 13.5px"><a style="color: ${colour}">Home</a><span aria-hidden="true" style="color: rgb(60, 60, 60)">/</span></nav>`;
+  assert.match(read(banner(nav("rgba(251, 250, 247, 0.52)")))[0], /^3\.\d to 1 in crumb: "Home"/);
+  assert.deepStrictEqual(read(banner(nav("rgb(251, 250, 247)"))), []);
+  assert.deepStrictEqual(read(banner('<p style="opacity: 0; color: rgb(40, 40, 40)">Still fading in</p>')), []);
+  assert.deepStrictEqual(read(new JSDOM('<div style="background-image: url(/photo.jpg)"><p style="color: rgb(200, 200, 200)">Over a photo</p></div>').window), []);
+  // A photo behind a button with its own colour doesn't hide the button. A photo between text and colour does.
+  const stacked = (html, order) => {
+    const { window } = new JSDOM(html);
+    window.document.elementsFromPoint = () => order.map((name) => window.document.querySelector(name));
+    window.Element.prototype.scrollIntoView = () => {};
+    window.Element.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 100, height: 40 });
+    return read(window);
+  };
+  const slide = '<main style="background-color: rgb(255, 255, 255)"><img src="/photo.jpg"><a class="slide-button" style="color: rgb(255, 255, 255); background-color: rgb(224, 60, 51); font-size: 15.5px">Donate Now</a><p style="color: rgb(200, 200, 200)">Caption</p></main>';
+  assert.deepStrictEqual(stacked(slide, ["a", "img", "main"]), ['4.3 to 1 in slide-button: "Donate Now"']);
+  assert.deepStrictEqual(stacked(slide.replace(/<a.*<\/a>/, ""), ["p", "img", "main"]), []);
+});
+
+test("13. Every rule the page check uses has a description, or its report would leave it out", () => {
   const code = fs.readFileSync(path.join(__dirname, "stranger-check.js"), "utf8");
   const rules = code.slice(code.indexOf("const RULES = {"), code.indexOf("const SENSITIVE"));
   const used = [...code.matchAll(/\badd\(\s*page,\s*\w+,\s*"([^"]+)"/g)].map((m) => m[1]);
   assert.ok(used.length > 20);
   for (const rule of used) assert.ok(rules.includes(`  "${rule}": `) || rules.includes(`  ${rule}: `), rule);
+});
+
+test("14. tabbing through a page finds stops nobody hears, stops under something, and links without a ring", async () => {
+  const { window } = new JSDOM(`<body><a href="/a" style="outline-style: solid; outline-width: 2px">Ring</a><a href="/b" style="outline: none; outline-style: none">No ring</a>
+    <div aria-hidden="true"><a href="/c" style="outline-style: solid; outline-width: 2px">Copy</a></div><button id="low" style="outline-style: solid; outline-width: 2px">Chat</button><div id="banner"></div></body>`, { pretendToBeVisual: true });
+  const { document } = window;
+  const links = [...document.querySelectorAll("a, button")];
+  links.forEach((e, i) => { e.getClientRects = () => [{ left: 0, right: 100, top: i * 50, bottom: i * 50 + 40, width: 100, height: 40 }]; e.innerText = e.textContent; });
+  document.elementFromPoint = (_, y) => (y >= 150 ? document.getElementById("banner") : links[Math.floor(y / 50)]);
+  const old = { window: global.window, document: global.document };
+  Object.assign(global, { window, document, innerWidth: 1000, innerHeight: 800, scrollY: 0, getComputedStyle: window.getComputedStyle.bind(window) });
+  window.__look = lookOf;
+  try {
+    const seen = [];
+    for (const e of links) {
+      e.focus();
+      seen.push((await lookAtFocus()).wrong[0] || "fine");
+    }
+    assert.deepStrictEqual(seen, ["fine", "fine", "stop nobody hears", "focus out of sight"]);
+    links[0].focus();
+    assert.ok((await lookAtFocus()).seenBefore, "back at the start");
+    assert.deepStrictEqual(await withoutRing(), ["No ring"]);
+  } finally {
+    Object.assign(global, old);
+  }
 });

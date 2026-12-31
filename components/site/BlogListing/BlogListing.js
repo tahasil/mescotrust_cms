@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import styled, { keyframes } from "styled-components";
-import { FullWidthBackground, getColor, getTextColor, MainTitle, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getSmallButtonFill, getTextColor, MainTitle, PageContainer } from "@/styles/Theme";
 import BlogSidebarFull from "@/components/blog/BlogSidebarFull";
 import MediaImage from "@/components/shared/MediaImage";
 import { formatPostDate, getBlogImageSources } from "@/components/blog/blogDisplay";
@@ -286,7 +286,7 @@ export default function BlogListing(props) {
     "--blog-list-accent": color(props?.blogListingAccentColorKey, "var(--primary-color, #8b1a1a)"),
     // Small accent text (category): the brand red is under 4.5:1 here.
     "--blog-list-accent-text": getTextColor(text(props?.blogListingAccentColorKey) || "primary"),
-    "--blog-sidebar-search-button": color(props?.blogListingSearchButtonColorKey, "var(--blog-list-accent)"),
+    "--blog-sidebar-search-button": getSmallButtonFill(props?.blogListingSearchButtonColorKey || props?.blogListingAccentColorKey || "primary"),
     "--blog-sidebar-link": color(props?.blogListingSidebarLinkColorKey, "var(--blog-list-text)"),
     "--blog-list-card-bg": color(props?.blogListingCardBgColorKey, "#fff"),
     "--blog-list-surface": color(props?.blogListingSurfaceColorKey, "rgba(0,0,0,0.02)"),

@@ -318,7 +318,7 @@ export const style2Css = `
     /* Bullets Points: Clearly visible on responsive */
     .home-cinematic-slider.has-style-2 .home-slider-rail {
       position: absolute !important;
-      right: 12px !important;
+      right: 2px !important;
       top: 50% !important;
       transform: translateY(-50%) !important;
       z-index: 10 !important;
@@ -328,18 +328,16 @@ export const style2Css = `
     }
     .home-cinematic-slider.has-style-2 .home-slider-rail button {
       position: relative !important;
-      width: 5px !important;
+      width: 25px !important;
       height: 18px !important;
       padding: 0 !important;
       overflow: hidden !important;
-      background: rgba(255, 255, 255, 0.42) !important;
-      border: 0 !important;
-      border-radius: 999px !important;
+      background-color: rgba(255, 255, 255, 0.42) !important;
       cursor: pointer !important;
       transition: height 0.25s, background 0.25s !important;
     }
     .home-cinematic-slider.has-style-2 .home-slider-rail button.is-active {
-      background: rgba(255, 255, 255, 0.95) !important;
+      background-color: rgba(255, 255, 255, 0.95) !important;
       height: 26px !important;
     }
     .home-cinematic-slider.has-style-2 .home-slider-rail button::after {
@@ -395,11 +393,11 @@ export const style2Css = `
       font-size: 12px !important;
     }
     .home-cinematic-slider.has-style-2 .home-slider-rail {
-      right: 8px !important;
+      right: 0 !important;
       gap: 5px !important;
     }
     .home-cinematic-slider.has-style-2 .home-slider-rail button {
-      width: 4.5px !important;
+      width: 24px !important;
       height: 15px !important;
     }
     .home-cinematic-slider.has-style-2 .home-slider-rail button.is-active {

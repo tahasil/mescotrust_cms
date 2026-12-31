@@ -235,7 +235,8 @@ export default function EventRsvp({ slug }) {
     const calendarHref = `/api/public/event-rsvp/calendar?slug=${encodeURIComponent(slug)}`;
     return (
       <Root>
-        <div className="rsvp-done" role="status">
+        {/* The form is gone, so the keyboard goes to what took its place, which is read out. */}
+        <div className="rsvp-done" role="status" tabIndex={-1} style={{ outline: "none" }} ref={(box) => document.activeElement === document.body && box?.focus({ preventScroll: true })}>
           {done.status === "already_replied" ? (
             <p>You've already replied to this event. We've emailed you a link to change your reply.</p>
           ) : (

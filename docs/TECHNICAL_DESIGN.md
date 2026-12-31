@@ -1,4 +1,4 @@
-﻿# Technical Design Document
+# Technical Design Document
 
 Low-level reference for **data models**, **API endpoints**, and **database** usage in the MESCO Trust CMS. For high-level API usage and conventions, see [API.md](./API.md).
 
@@ -9,7 +9,7 @@ Low-level reference for **data models**, **API endpoints**, and **database** usa
 - **Engine:** MongoDB
 - **Driver / ODM:** Mongoose
 - **Connection:** Cached singleton via `lib/db.js`; `connectDB()` used in API routes and server code. URI from `MONGODB_URI` (validated by `lib/env.js`).
-- **Collections:** One collection per model (Mongoose default; names are pluralized, e.g. `pages`, `blogs`, `users`).
+- **Collections:** One collection per model (Mongoose default, e.g. `pages`, `blogs`, `users`, or the name set in the schema).
 
 ---
 
@@ -89,7 +89,7 @@ Metadata for site-level components (Header, Footer, HomeHero, etc.). Component I
 | global     | Boolean| no       | If true, rendered on every page (e.g. header/footer) |
 | order      | Number | no       | Render order (lower = first) |
 | position   | String | no       | `"before"` \| `"after"` (above/below main content) |
-| enabled    | Boolean| no       | If false, hidden from â€œAdd Componentâ€ and lists |
+| enabled    | Boolean| no       | If false, hidden from “Add Component” and lists |
 | createdAt  | Date   | auto     | Timestamps |
 | updatedAt  | Date   | auto     | Timestamps |
 
@@ -98,7 +98,7 @@ Metadata for site-level components (Header, Footer, HomeHero, etc.). Component I
 **Where `sitecomponentmetas` is used:**
 - **Admin:** `GET/POST /api/admin/site-components` (list/create), `GET/PUT/DELETE /api/admin/site-components/[id]` (get/update/delete meta and files).
 - **Public API:** `GET /api/public/site-components` returns `{ before, after }` from this collection (global components in render order).
-- **Server (SSR):** `lib/layoutData.js` â†’ `getLayoutData()` reads `SiteComponentMeta` for `globalBefore` / `globalAfter`; the public layout uses this to render global components (no client-side call to the public API).
+- **Server (SSR):** `lib/layoutData.js` → `getLayoutData()` reads `SiteComponentMeta` for `globalBefore` / `globalAfter`; the public layout uses this to render global components (no client-side call to the public API).
 
 ### 2.3.1 Appearance
 
@@ -320,10 +320,16 @@ Tracks background bulk optimization jobs.
 
 ---
 
-### 2.11 Donation
+### 2.11 DonateNowSubmission and Donation
 
-**File:** `models/Donation.js`
-**Collection:** `donations`
+**Files:** `models/DonateNowSubmission.js`, `models/Donation.js`
+**Collections:** `donate_now_submissions`, `donations`
+
+Every donation from the Donate page is a `DonateNowSubmission`: that's what Admin > Donations, receipts, exports and My Donations read. `Donation` is the earlier model; nothing in the site uses it any more. The fields below are common to both. `DonateNowSubmission` also has:
+
+- `schemes[]`: one line per scheme, each with its own `category` (Zakat, Non-Zakat, Interest Money, Other), quantity and subtotal. `donationCategory` joins them, e.g. "Zakat + Non-Zakat". Read them through `lib/donations/categoryBreakdown.js`
+- `receiptNumber`, `receiptIssuedAt` and `receiptEmail` (see the receipt sections in [API.md](./API.md))
+- `completedAt`, `isDeleted`
 
 | Field          | Type   | Required | Description |
 |---------------|--------|----------|-------------|
@@ -393,6 +399,31 @@ One-time donor email codes, for the public donation history page (UAT DON-05) an
 
 ---
 
+### 2.12 Other models
+
+The fields are in the files; AGENTS.md section 4 says how the less obvious ones behave.
+
+| Models | What they hold |
+|--------|----------------|
+| `BlogComment` | Comments on posts, with approval status |
+| `Event`, `EventRegistration` | Events, and registrations and RSVP replies |
+| `CareerSubmission`, `InternshipSubmission` | Applications. `resume` is the address of a private file |
+| `VolunteersFeedbackSubmission` | Volunteers feedback |
+| `Subscriber` | Newsletter list: `email`, `status`, `source` |
+| `Form`, `FormSubmission`, `SubmissionFile`, `FormCounter` | Form Builder forms, answers, uploaded files, and the counter behind `FORM_###` |
+| `ReceiptCounter`, `DonationReceiptSettings`, `DonorProfile` | Receipt numbers per year, receipt wording, a donor's own details |
+| `AlumniProfile`, `AlumniPost`, `AlumniReply`, `AlumniSettings`, `AlumniOtp` | Alumni portal |
+| `Team`, `Gallery`, `Faq`, `Testimonial`, `TestimonialItem` | Content shown through shortcodes |
+| `Popup` | Pop-ups |
+| `PageSlugRedirect` | Old addresses of pages, posts and events: `from`, `to`, `reason` |
+| `PdfSearchIndex` | Text taken from annual report PDFs for the search |
+| `SiteFileSetting` | Sitemap and robots.txt |
+| `PushSubscription`, `PushNotification`, `PushNotificationSettings` | Browser notifications |
+| `ChatbotSettings`, `FaqNode`, `ChatbotConversation`, `ChatbotMessage`, `ChatbotEvent` | Chat: settings, topics, conversations, usage |
+| `SocialWallSettings`, `SocialWallPlatformConfig`, `SocialMediaPlatformConfig`, `SocialWallPost`, `SocialWallFetchLog`, `SocialWallConfigAudit` | Social wall. Platform keys are stored encrypted |
+
+---
+
 ### 2.10 ThemeConfig
 
 **File:** `models/ThemeConfig.js`  
@@ -404,7 +435,7 @@ Single-document (or keyed) theme; typically queried by `themeKey: "default"`.
 
 - **Identity:** `themeKey`, `siteTitle`, `tagline`, `logoType`, `logoLightUrl`, `logoMobileUrl`, `logoDarkUrl`, `logoImageUrl`, `faviconUrl`, `footerCopyrightText`
 - **Colors:** `primaryColor`, `secondaryColor`, `bodyBackground`, `sectionBackground`, `cardBackground`, `headerBackground`, `footerBackground`, `headingColor`, `paragraphColor`, `linkColor`, `hoverColor`, `mutedTextColor`, `borderColor`, `dividerColor`, `inputBorderColor`, `colors[]` (name/value), `themePalette` (Mixed)
-- **Typography:** `headingFont`, `bodyFont`, `buttonFont`, `baseFontSize`, `h1Size`â€“`h6Size`, `lineHeight`, `letterSpacing`, font weights, `googleFonts[]` (family + weights), `customFontUrl`; legacy: `fontFamily`, `fontSize`, `headingFontFamily`, etc.
+- **Typography:** `headingFont`, `bodyFont`, `buttonFont`, `baseFontSize`, `h1Size`–`h6Size`, `lineHeight`, `letterSpacing`, font weights, `googleFonts[]` (family + weights), `customFontUrl`; legacy: `fontFamily`, `fontSize`, `headingFontFamily`, etc.
 - **Border/Shadow:** `buttonRadius`, `cardRadius`, `inputRadius`, `cardShadow`, `buttonShadow`
 - **Header:** `headerLayout` (default/center/split), `headerSticky`, `headerTransparent`, volunteer/donate labels and hrefs, icon URLs, color keys, `megaMenu`, `dropdownStyle`, `mobileMenuStyle`
 - **Footer:** `footerLogoUrl`, address/email/phone, column links, `footerBgColorKey`, `footerBackgroundImageUrl`, `footerTextColorKey`, `footerCopyrightBarColorKey`, `footerColumnsCount`, `footerLayoutStyle`, `footerSocialIcons`
@@ -422,86 +453,9 @@ All fields have defaults in the schema; full field list is in `models/ThemeConfi
 
 ---
 
-## 3. API Endpoints Summary
+## 3. API Endpoints
 
-Base URL: `/api`. Auth: public (no auth), admin (JWT via NextAuth + `requireAuth`). See [API.md](./API.md) for path convention and roles.
-
-### 3.1 Public (no auth)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/public/pages/[slug]` | Published page by slug |
-| GET | `/api/public/blogs` | Published blogs (paginated, filterable) |
-| GET | `/api/public/blogs/[slug]` | Published blog by slug |
-| GET | `/api/public/blog-categories` | Blog categories |
-| GET | `/api/public/menus` | Menu by `name` (e.g. header, footer) |
-| GET | `/api/public/search` | Search pages/posts (`q`) |
-| GET | `/api/public/site-components` | Global site component IDs (before/after) |
-| GET | `/api/theme` | Full theme config |
-| GET | `/api/theme/header` | Theme header slice |
-| GET | `/api/theme/footer` | Theme footer slice |
-| GET | `/api/theme/subscribe` | Theme subscribe slice |
-| GET | `/api/theme/home-hero` | Theme home-hero slice |
-| GET | `/api/theme/marquee` | Theme marquee slice |
-| POST | `/api/contact` | Submit contact form (rate-limited) |
-| GET | `/media/[id]` | Stable media delivery (`format=auto`: WebP -> AVIF -> original/JPG). Legacy size params resolve to original. |
-| POST | `/api/payment/initiate` | Create donation order for the gateway selected by `PAYMENT_GATEWAY` |
-| POST | `/api/payment/callback` | CCAvenue posts encrypted response here after payment |
-| POST | `/api/payment/razorpay/callback` | Razorpay Checkout posts the payment result here |
-| GET | `/api/payment/donor-lookup` | Auto-fill: lookup previous donor by email or mobile |
-| POST | `/api/public/donor-history/request-otp` | Donation history: email a one-time code, or say no donations were found |
-| POST | `/api/public/donor-history/verify-otp` | Donation history: check the code, set the session cookie |
-| GET / DELETE | `/api/public/donor-history` | Donation history: list the donor's successful donations / sign out |
-| POST | `/api/public/donor-history/receipt` | Donation history: re-send one receipt to the donor |
-| GET | `/api/health` | Health check (DB) |
-
-### 3.2 Admin (auth required)
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET, POST | `/api/admin/pages` | List, create pages |
-| GET, PUT, DELETE | `/api/admin/pages/[id]` | Get, update, delete page |
-| GET, POST | `/api/admin/blogs` | List, create blogs |
-| GET, PUT, DELETE | `/api/admin/blogs/[id]` | Get, update, delete blog |
-| GET, POST | `/api/admin/blog-categories` | List, create categories |
-| GET, PUT, DELETE | `/api/admin/blog-categories/[id]` | Get, update, delete category |
-| GET, POST | `/api/admin/components` | List, create components |
-| GET, PUT, DELETE | `/api/admin/components/[id]` | Get, update, delete component |
-| GET | `/api/admin/components/[id]/usage` | Count pages using component |
-| GET | `/api/admin/components/seed` | POST: seed default components |
-| GET | `/api/admin/components/ensure/[base]` | Ensure component exists by baseComponent |
-| GET, POST | `/api/admin/site-components` | List, create site components (meta + file/registry) |
-| GET, PUT, DELETE | `/api/admin/site-components/[id]` | Get, update, delete site component meta (DELETE also removes file and registry entry) |
-| GET, PUT | `/api/admin/appearance/[module]` | Load or immediately publish independent Header/Footer Appearance settings |
-| GET, POST | `/api/admin/media` | List, upload media |
-| GET, PUT, DELETE | `/api/admin/media/[id]` | Get, update, delete media |
-| POST | `/api/admin/media/[id]/replace` | Replace media file for same media ID |
-| GET | `/api/admin/media/usage` | Media where-used lookup |
-| GET, PUT | `/api/admin/media/settings` | Get/update optimization settings |
-| GET, POST | `/api/admin/media/jobs` | List/start bulk optimization jobs |
-| GET | `/api/admin/media/jobs/[jobId]` | Get job progress |
-| POST | `/api/admin/media/jobs/[jobId]/cancel` | Cancel job |
-| GET, POST | `/api/admin/menus` | List, create menus |
-| GET, PUT, DELETE | `/api/admin/menus/[name]` | Get, update, delete menu by name |
-| GET | `/api/admin/contacts` | List contact submissions |
-| PATCH, DELETE | `/api/admin/contacts/[id]` | Mark read/update, delete submission |
-| GET | `/api/admin/donations` | List donations (paginated, filterable by status) |
-| GET | `/api/admin/donations/[id]` | Get single donation details |
-| GET, POST | `/api/admin/users` | List, create users (Admin only) |
-| GET, PUT, DELETE | `/api/admin/users/[id]` | Get, update, delete user (Admin only) |
-| GET, POST, DELETE | `/api/admin/fonts` | List, upload, delete custom fonts |
-| PUT | `/api/theme` | Update full theme (Admin only) |
-| PUT | `/api/theme/header` | Update theme header slice |
-| PUT | `/api/theme/footer` | Update theme footer slice |
-| PUT | `/api/theme/subscribe` | Update theme subscribe slice |
-| PUT | `/api/theme/home-hero` | Update theme home-hero slice |
-| PUT | `/api/theme/marquee` | Update theme marquee slice |
-
-### 3.3 Auth
-
-| Path | Description |
-|------|-------------|
-| `/api/auth/[...nextauth]` | NextAuth handlers (login, session, etc.) |
+All routes, with their permissions, are in [API.md](./API.md). `npm run test:documentation` fails when a route is missing there. Every admin route calls `requireAuth`; NextAuth answers under `/api/auth/*`.
 
 ---
 
@@ -517,7 +471,7 @@ in-flight orders created before a switch still reconcile correctly.
 PAYMENT_GATEWAY=ccavenue     # ccavenue (default) | razorpay
 
 # CCAvenue (used when PAYMENT_GATEWAY=ccavenue)
-CCAVENUE_MERCHANT_ID=        # From CCAvenue M.A.R.S â†’ Settings â†’ API Keys
+CCAVENUE_MERCHANT_ID=        # From CCAvenue M.A.R.S → Settings → API Keys
 CCAVENUE_ACCESS_CODE=        # Uppercase alphanumeric
 CCAVENUE_WORKING_KEY=        # Uppercase alphanumeric (for AES encryption)
 CCAVENUE_GATEWAY_URL=https://test.ccavenue.com/transaction/transaction.do  # Test
@@ -533,39 +487,39 @@ RAZORPAY_KEY_SECRET=         # Razorpay Dashboard -> Account & Settings -> API K
 
 ```
 1. USER FILLS FORM (DonateNow site component)
-   â”œâ”€ Selects donation package OR enters custom amount
-   â”œâ”€ Fills donor details (name, email, mobile, PAN, address, etc.)
-   â”œâ”€ Selects Zakat (Yes/No) and Purpose of Donation
-   â””â”€ Clicks "Donate Now"
+   ├─ Chooses Zakat or Non-Zakat, then schemes and quantities (or Other Amount)
+   ├─ Fills donor details (name, email, mobile, address; PAN from ₹50,000)
+   └─ Clicks "Donate Now"
 
 2. INITIATE (POST /api/payment/initiate)
-   â”œâ”€ Validates required fields (amount, name, email, mobile)
-   â”œâ”€ Generates unique orderId: DON_<timestamp>_<random>
-   â”œâ”€ Saves Donation to DB with status: "pending"
-   â”œâ”€ Builds CCAvenue request string (key=value pairs joined by &)
-   â”œâ”€ Encrypts request using AES-128-CBC with MD5(working_key) as key
-   â””â”€ Returns { encRequest, accessCode, gatewayUrl } to frontend
+   ├─ Checks the donor's details, each line's type and price (lib/donations/donationRequest.js),
+   │  and which schemes can take Zakat on the published page
+   ├─ Generates unique orderId: DON_<timestamp>_<random>
+   ├─ Saves a DonateNowSubmission with status: "pending"
+   ├─ Builds CCAvenue request string (key=value pairs joined by &)
+   ├─ Encrypts request using AES-128-CBC with MD5(working_key) as key
+   └─ Returns { encRequest, accessCode, gatewayUrl } to frontend
 
 3. REDIRECT TO CCAVENUE (Frontend)
-   â”œâ”€ Creates hidden <form> with encRequest + access_code
-   â”œâ”€ form.action = CCAVENUE_GATEWAY_URL (command=initiateTransaction)
-   â”œâ”€ Auto-submits form â†’ user lands on CCAvenue payment page
-   â””â”€ User completes payment (card/netbanking/wallet/UPI)
+   ├─ Creates hidden <form> with encRequest + access_code
+   ├─ form.action = CCAVENUE_GATEWAY_URL (command=initiateTransaction)
+   ├─ Auto-submits form → user lands on CCAvenue payment page
+   └─ User completes payment (card/netbanking/wallet/UPI)
 
 4. CALLBACK (POST /api/payment/callback)
-   â”œâ”€ CCAvenue POSTs encrypted response (encResp)
-   â”œâ”€ Decrypt response using AES-128-CBC with same working_key
-   â”œâ”€ Parse key=value pairs from decrypted string
-   â”œâ”€ Extract: order_id, order_status, tracking_id, bank_ref_no, payment_mode
-   â”œâ”€ Find Donation by orderId, update:
-   â”‚   â”œâ”€ Reconcile order ID, amount, currency and merchant before accepting success
-   â”‚   â”œâ”€ status: "success" | "failed" | "cancelled"
-   â”‚   â””â”€ payment: gateway IDs, bank reference, mode, status and verification audit fields
-   â””â”€ Redirect user back to /donate-now with the verified result
+   ├─ CCAvenue POSTs encrypted response (encResp)
+   ├─ Decrypt response using AES-128-CBC with same working_key
+   ├─ Parse key=value pairs from decrypted string
+   ├─ Extract: order_id, order_status, tracking_id, bank_ref_no, payment_mode
+   ├─ Find the donation by orderId, save through lib/donations/callbackSave.js:
+   │   ├─ Reconcile order ID, amount, currency and merchant before accepting success
+   │   ├─ status: "success" | "failed" | "cancelled"
+   │   └─ payment: gateway IDs, bank reference, mode, status and verification audit fields
+   └─ Redirect user back to /donate-now with the verified result
 
 5. QR CODE OPTION ("Donate Now with QR")
-   â”œâ”€ Shows UPI QR code image (uploaded via Media Library, URL in drawer)
-   â””â”€ User scans QR â†’ pays via UPI app (manual reconciliation)
+   ├─ Shows UPI QR code image (uploaded via Media Library, URL in drawer)
+   └─ User scans QR → pays via UPI app (manual reconciliation)
 ```
 
 ### 4.3 Razorpay Payment Flow
@@ -574,7 +528,7 @@ RAZORPAY_KEY_SECRET=         # Razorpay Dashboard -> Account & Settings -> API K
 1. USER FILLS FORM (same DonateNow site component and validation)
 
 2. INITIATE (POST /api/payment/initiate)
-   - Same validation, orderId and pending Donation record as CCAvenue
+   - Same validation, orderId and pending record as CCAvenue
    - Creates a Razorpay order (POST https://api.razorpay.com/v1/orders)
      amount in paise, receipt = our orderId, donation details as notes
    - Stores the Razorpay order id on payment.gatewayOrderId
@@ -589,7 +543,7 @@ RAZORPAY_KEY_SECRET=         # Razorpay Dashboard -> Account & Settings -> API K
 4. CALLBACK (POST /api/payment/razorpay/callback)
    - Razorpay posts razorpay_order_id, razorpay_payment_id, razorpay_signature
      (or error[...] fields when checkout itself failed)
-   - Finds the Donation by payment.gatewayOrderId
+   - Finds the donation by payment.gatewayOrderId
    - Verifies HMAC-SHA256("<order_id>|<payment_id>", key_secret)
    - Re-fetches the payment from Razorpay and reconciles order, amount,
      currency and status before accepting success
@@ -607,10 +561,10 @@ Shared helpers live in `lib/paymentGateway.js` (`getActiveGateway`,
 CCAvenue uses **AES-128-CBC** encryption:
 - **Key**: MD5 hash of `CCAVENUE_WORKING_KEY` (produces 16 bytes)
 - **IV**: CCAvenue's fixed 16-byte sequence `0x00` through `0x0f`
-- **Encrypt**: `crypto.createCipheriv('aes-128-cbc', md5Key, iv)` â†’ hex output
-- **Decrypt**: `crypto.createDecipheriv('aes-128-cbc', md5Key, iv)` â†’ plaintext
+- **Encrypt**: `crypto.createCipheriv('aes-128-cbc', md5Key, iv)` → hex output
+- **Decrypt**: `crypto.createDecipheriv('aes-128-cbc', md5Key, iv)` → plaintext
 
-Utility file: `lib/ccavenue.js` â€” exports `encrypt(data, workingKey)` and `decrypt(data, workingKey)`.
+Utility file: `lib/ccavenue.js` — exports `encrypt(data, workingKey)` and `decrypt(data, workingKey)`.
 
 ### 4.5 Auto-fill Donor Lookup
 
@@ -652,29 +606,24 @@ replayed as a history session. Mobile OTP isn't implemented (no SMS provider). T
 
 ### 4.6 Site Component: DonateNow
 
-Managed from Page Builder drawer (same pattern as ContactUs):
-- **Manage Section** â€” backgrounds, padding, margins
-- **Title & Colors** â€” section title, subtitle, colors for headings, button bg/text
-- **Donation Packages** â€” sortable list of { amount, description } items (left panel)
-- **Form Settings** â€” Purpose of Donation options (comma-separated), QR code image URL
-- **Contact/Address** â€” optional info displayed alongside form
+`components/site/DonateNow/`. Edited in the Page Builder: titles and colours, donation type buttons, schemes (with the **Zakat Scheme** switch), form fields, returning donor lookup, QR code and contact details. Prices are built in (`lib/donations/trustedSchemePrices.js`) and read-only in the editor. How the types, the cart and the checks work is in AGENTS.md section 11, under `components/site/DonateNow/DonateNow.js`.
 
 ### 4.7 Admin: /admin/donations
 
-- Table view of all donations: orderId, donor name, email, amount, status, date
-- Filter by status (pending/success/failed/aborted)
-- Search by name/email
-- View button â†’ modal with full donation + payment details
+- Filter by status and month, search by donor, order ID or receipt number (`?month=YYYY-MM`, `?search=`)
+- Details with each line's type, payment details and receipt status
+- Download the receipt, send it again, and **Check with CCAvenue** for a donation that isn't successful
+- CSV and Excel exports. Donations can't be deleted
 
 ---
 
 ## 5. Key Conventions
 
-- **Layout:** Pages use a **flat** array of blocks; no nested layout tree. Section blocks can store a `props.layout` array for inner blocks; structure is defined in the Componentâ€™s schema and validated on save.
+- **Layout:** Pages use a **flat** array of blocks; no nested layout tree. Section blocks can store a `props.layout` array for inner blocks; structure is defined in the Component’s schema and validated on save.
 - **componentId in layout:** Can be a MongoDB ObjectId (reference to `Component`) or a string site component ID (e.g. `"Header"`, `"HomeHero"`). Resolved at read time for `baseComponent` and props.
 - **Site components:** Implemented under `components/site/`; IDs in `lib/siteComponentRegistry.js` (`SITE_COMPONENT_IDS`). Metadata (global, order, position, enabled) in `SiteComponentMeta`. Creating/deleting via admin API also updates registry and component file.
-- **New site components:** Jab bhi naya site component add karein, **exact same pattern** follow karein jaise LatestNews / HomeHero / Subscribe â€” 3-file folder, EditForm (load/save API), `EDITABLE_SITE_EDIT_FORMS` entry, aur admin edit page me snapshot + preview + refetch. Full checklist: [NEW_SITE_COMPONENT_CHECKLIST.md](./NEW_SITE_COMPONENT_CHECKLIST.md).
-- **Props schema:** Component and site-component edit forms use a shared schema format (see [API.md](./API.md) â€œComponent Props Schema Formatâ€). Site-specific drawer schemas (e.g. Header) live next to the component (e.g. `headerDrawerSchemas.js`).
+- **New site components:** follow the same pattern as LatestNews, HomeHero or Subscribe: a folder with three files, an EditForm that loads and saves, an `EDITABLE_SITE_EDIT_FORMS` entry, and the snapshot, preview and refetch in the admin edit page. Full checklist: [NEW_SITE_COMPONENT_CHECKLIST.md](./NEW_SITE_COMPONENT_CHECKLIST.md).
+- **Props schema:** Component and site-component edit forms use a shared schema format (see [API.md](./API.md) “Component Props Schema Format”). Site-specific drawer schemas (e.g. Header) live next to the component (e.g. `headerDrawerSchemas.js`).
 
 ---
 
@@ -684,13 +633,13 @@ Keep this doc in sync when you change low-level behaviour:
 
 | Change | Update in this doc |
 |--------|--------------------|
-| **New or changed Mongoose model** | Â§1 (if DB/connection changes), Â§2 â€” add or edit the model table (fields, types, indexes). |
-| **New or changed API route** | Â§3 â€” add/update the endpoint table (method, path, short description). If behaviour or contracts change, also update [API.md](./API.md). |
-| **New collection or index** | Â§1 (collections list), Â§2 (model section and indexes). |
-| **Layout block shape or validation** | Â§2.1 (Layout block table), Â§4 (Key conventions). |
-| **Theme config fields** | Â§2.10 â€” add new ThemeConfig fields or document new slices. |
-| **Site component registry / metadata** | Â§2.3, Â§4 (Site components bullet). |
-| **New site component add karna** | [NEW_SITE_COMPONENT_CHECKLIST.md](./NEW_SITE_COMPONENT_CHECKLIST.md) follow karein; Â§4 (New site components bullet); edit page me snapshot + preview + refetch add karein. |
+| **New or changed Mongoose model** | §1 (if DB/connection changes), §2 — add or edit the model table (fields, types, indexes). |
+| **New or changed API route** | [API.md](./API.md): method, path, what it does. |
+| **New collection or index** | §1 (collections list), §2 (model section and indexes). |
+| **Layout block shape or validation** | §2.1 (Layout block table), §5 (Key conventions). |
+| **Theme config fields** | §2.10 — add new ThemeConfig fields or document new slices. |
+| **Site component registry / metadata** | §2.3, §5 (Site components bullet). |
+| **New site component** | Follow [NEW_SITE_COMPONENT_CHECKLIST.md](./NEW_SITE_COMPONENT_CHECKLIST.md). |
 
 After editing, bump the *Last updated* line at the end of the file.
 
@@ -698,13 +647,12 @@ After editing, bump the *Last updated* line at the end of the file.
 
 ## 7. Related Docs
 
-- [API.md](./API.md) â€” Path convention, auth, public vs admin, props schema format, layout contract, schema change handling, versioning.
-- [SITE_COMPONENTS_STORAGE.md](./SITE_COMPONENTS_STORAGE.md) â€” Site components storage and registry.
-- [NEW_SITE_COMPONENT_CHECKLIST.md](./NEW_SITE_COMPONENT_CHECKLIST.md) â€” **New site component create karte waqt follow karne wale steps** (LatestNews jaisa structure + edit flow).
-- [COMPONENT_PLATFORM.md](./COMPONENT_PLATFORM.md) â€” Page builder and component platform.
-- [PERMISSIONS.md](./PERMISSIONS.md) â€” Roles and permissions.
+- [API.md](./API.md) — Path convention, auth, public vs admin, props schema format, layout contract, schema change handling, versioning.
+- [SITE_COMPONENTS_STORAGE.md](./SITE_COMPONENTS_STORAGE.md) — Site components storage and registry.
+- [NEW_SITE_COMPONENT_CHECKLIST.md](./NEW_SITE_COMPONENT_CHECKLIST.md) — Steps for a new site component.
+- [COMPONENT_PLATFORM.md](./COMPONENT_PLATFORM.md) — Page builder and component platform.
+- [PERMISSIONS.md](./PERMISSIONS.md) — Roles and permissions.
 
 ---
 
-*Last updated: 2026-06-18 - media flow updated to original-only generated size writes, crop-before-upload raster contract fields, and WebP-first auto-format media delivery fallback.*
-
+*Last updated: 2026-12-31. Donations, the list of models, and the route list moved to API.md.*

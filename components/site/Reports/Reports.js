@@ -5,6 +5,7 @@ import styled from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   PageContainer,
   SubTitle,
 } from "@/styles/Theme";
@@ -354,7 +355,7 @@ export default function Reports(props) {
     "--reports-date": color(props?.reportsDateColorKey, "rgba(0,0,0,0.65)"),
     "--reports-overlay": color(props?.reportsOverlayColorKey, "rgba(0,0,0,0.1)"),
     "--reports-overlay-text": overlayText,
-    "--reports-button-bg": color(props?.reportsButtonBgColorKey, getColor("primary")),
+    "--reports-button-bg": getSmallButtonFill(props?.reportsButtonBgColorKey || "primary"),
     "--reports-button-text": color(props?.reportsButtonTextColorKey, overlayText),
     "--reports-button-border": color(props?.reportsButtonBorderColorKey, getColor("primary")),
     "--reports-button-hover-bg": color(props?.reportsButtonHoverBgColorKey, "#fff"),

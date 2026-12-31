@@ -6,6 +6,7 @@ import styled from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   PageContainer,
   SubTitle,
 } from "@/styles/Theme";
@@ -202,7 +203,7 @@ const ViewBtn = styled.button`
   font-weight: 500;
   border-radius: 30px;
   border: 2px solid var(--inmedia-button-border, var(--primary-color, #1677ff));
-  background: var(--inmedia-button-bg, var(--primary-color, #1677ff));
+  background: var(--inmedia-button-bg, var(--primary-text-color, #1677ff));
   color: var(--inmedia-button-text, #fff);
   cursor: pointer;
   opacity: 0;
@@ -239,7 +240,7 @@ const CardViewBtn = styled.button`
   font-weight: 500;
   border-radius: 28px;
   border: 2px solid var(--inmedia-button-border, var(--primary-color, #1677ff));
-  background: var(--inmedia-button-bg, var(--primary-color, #1677ff));
+  background: var(--inmedia-button-bg, var(--primary-text-color, #1677ff));
   color: var(--inmedia-button-text, #fff);
   cursor: pointer;
   transition:
@@ -302,7 +303,7 @@ export default function InMedia(props) {
 
   /* ── Button colors (admin configurable) ── */
   const designStyle = {
-    "--inmedia-button-bg": color(props?.inMediaButtonBgColorKey, getColor("primary")),
+    "--inmedia-button-bg": getSmallButtonFill(props?.inMediaButtonBgColorKey || "primary"),
     "--inmedia-button-text": color(props?.inMediaButtonTextColorKey, "#fff"),
     "--inmedia-button-border": color(props?.inMediaButtonBorderColorKey, getColor("primary")),
     "--inmedia-button-hover-bg": color(props?.inMediaButtonHoverBgColorKey, "#fff"),

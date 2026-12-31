@@ -12,6 +12,7 @@ import {
   FullWidthBackground,
   PageContainer,
   getColor,
+  getSmallButtonFill,
   getTextColor,
 } from "@/styles/Theme";
 import EventContent from "@/components/events/EventContent";
@@ -665,7 +666,7 @@ export default function EventDetails(props) {
     "--event-detail-card": themedColor(props?.eventDetailsCardBgColorKey, "White"),
     "--event-detail-surface": themedColor(props?.eventDetailsSurfaceColorKey, "Surface"),
     "--event-detail-border": themedColor(props?.eventDetailsBorderColorKey, "Border"),
-    "--event-detail-button-bg": themedColor(props?.eventDetailsButtonBgColorKey, "Black"),
+    "--event-detail-button-bg": getSmallButtonFill(props?.eventDetailsButtonBgColorKey || "Black"),
     "--event-detail-button-text": themedColor(props?.eventDetailsButtonTextColorKey, "White"),
     "--event-detail-button-hover-bg": themedColor(props?.eventDetailsButtonHoverBgColorKey, "Primary"),
     "--event-detail-button-hover-text": themedColor(props?.eventDetailsButtonHoverTextColorKey, "White"),

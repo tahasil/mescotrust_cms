@@ -104,7 +104,8 @@ is (with the reason). "check failed" and "form not tested" are gaps, not passes.
 - My Donations under "form went through with junk" for "0000000000" and "999999999999" only: an old
   donation can hold a mobile like that, so any 10 to 15 digits may be looked up.
 - `_id` and image fields sent by the public blog, category and team APIs.
-- A Google Maps error on Contact Us, because the check stops Google's own POST.
+- A Google Maps error on Contact Us and a black video on Home, because the check stops Google's and
+  YouTube's own POSTs.
 - On a local copy, 404s under `/uploads/`: the copy doesn't have every image.
 - Alumni sections, My Donations and the alumni account under "text only in the browser": what they show
   depends on who is signed in.

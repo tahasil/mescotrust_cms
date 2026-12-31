@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useDialogFocus } from "@/components/common/useDialogFocus";
 import { useRouter } from "next/navigation";
 import ResponsiveHeader from "./ResponsiveHeader";
 import {
@@ -109,10 +110,28 @@ function DesktopMenuItem({ item, openPdf }) {
   const hasChildren = item.children.length > 0;
   const target = item.opensPdfModal ? "modal" : item.openInNewTab ? "_blank" : undefined;
   const rel = target === "_blank" ? "noopener noreferrer" : undefined;
+  // Esc closes the list, so Tab goes on to the next menu instead of through every link in it.
+  const [inside, setInside] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const leave = () => {
+    setInside(false);
+    setClosed(false);
+  };
 
   return (
-    <div className={`appearance-nav-item${hasChildren ? " has-dropdown" : ""}`}>
+    <div
+      className={`appearance-nav-item${hasChildren ? " has-dropdown" : ""}${closed ? " is-closed" : ""}`}
+      onMouseEnter={() => setClosed(false)}
+      onFocus={() => setInside(true)}
+      onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && leave()}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !hasChildren) return;
+        setClosed(true);
+        event.currentTarget.querySelector("a")?.focus();
+      }}
+    >
       <a
+        aria-expanded={hasChildren ? inside && !closed : undefined}
         href={item.url}
         target={target}
         rel={rel}
@@ -243,6 +262,8 @@ export default function AppearanceHeader(props) {
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const searchInputRef = useRef(null);
+  const searchPanelRef = useRef(null);
+  useDialogFocus(searchOpen, searchPanelRef, { moveIn: false }); // the search box takes it below
   const headerRootRef = useRef(null);
   const { modal: pdfViewerModal, openPdf } = usePdfViewerModal();
   const {
@@ -592,6 +613,7 @@ export default function AppearanceHeader(props) {
         .appearance-header .appearance-nav-item:hover > a::after, .appearance-header .appearance-nav-item:focus-within > a::after { transform: scaleX(1); transform-origin: left; }
         .appearance-header .appearance-dropdown { position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%) translateY(8px); min-width: 240px; padding: 8px; display: flex; flex-direction: column; background: var(--appearance-nav-background); border: 1px solid rgba(0,0,0,.08); border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.12); opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s, visibility .25s; }
         .appearance-header .appearance-nav-item:hover .appearance-dropdown, .appearance-header .appearance-nav-item:focus-within .appearance-dropdown { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+        .appearance-header .appearance-nav-item.is-closed .appearance-dropdown { opacity: 0; visibility: hidden; transition: none; }
         .appearance-header .appearance-dropdown-item { position: relative; }
         .appearance-header .appearance-dropdown-item > a { width: 100%; padding: 10px 14px; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 20px; color: var(--appearance-nav-text) !important; -webkit-text-fill-color: var(--appearance-nav-text) !important; font-size: 15px; font-weight: 500; text-decoration: none !important; transition: background .2s, color .2s; }
         .appearance-header .appearance-dropdown-item > a:hover, .appearance-header .appearance-dropdown-item > a:focus-visible { color: var(--appearance-donate-bg, #A82D2D) !important; -webkit-text-fill-color: var(--appearance-donate-bg, #A82D2D) !important; background: var(--appearance-volunteer-bg, #FDF1F1); }
@@ -828,6 +850,7 @@ export default function AppearanceHeader(props) {
         aria-hidden={!searchOpen}
       >
         <div
+          ref={searchPanelRef}
           className="appearance-search-panel"
           onClick={(event) => event.stopPropagation()}
           role="dialog"
@@ -858,6 +881,13 @@ export default function AppearanceHeader(props) {
               Search
             </button>
           </form>
+          <div className="visually-hidden" role="status">
+            {trimmedQuery.length < 2 || searchLoading || searchError
+              ? ""
+              : searchItems.length
+                ? `${searchItems.length} ${searchItems.length === 1 ? "result" : "results"}`
+                : headerSearchNoResultsMessage.replace("{query}", trimmedQuery)}
+          </div>
           <div className="appearance-search-results">
             {trimmedQuery.length < 2 ? (
               <div className="appearance-search-state">{headerSearchMinCharsMessage}</div>

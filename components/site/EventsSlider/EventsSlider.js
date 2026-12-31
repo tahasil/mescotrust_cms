@@ -13,6 +13,7 @@ import {
   FullWidthBackground,
   PageContainer,
   getColor,
+  getSmallButtonFill,
   getTextColor,
 } from "@/styles/Theme";
 import {
@@ -695,7 +696,7 @@ export default function EventsSlider(props) {
   const arrowColor = arrowColorKey ? getColor(arrowColorKey) : null;
   const arrowBgColor = arrowBgColorKey ? getColor(arrowBgColorKey) : null;
   const dotActiveColor = dotActiveColorKey ? getColor(dotActiveColorKey) : null;
-  const buttonBg = buttonBgColorKey ? getColor(buttonBgColorKey) : null;
+  const buttonBg = buttonBgColorKey ? getSmallButtonFill(buttonBgColorKey) : null;
   const buttonText = buttonTextColorKey ? getColor(buttonTextColorKey) : null;
   const { sectionClassName, sectionProps, containerProps } =
     getManagedWrapperProps(props);
@@ -891,6 +892,7 @@ export default function EventsSlider(props) {
               speed={reduceMotion ? 0 : speed}
               draggable={items.length > 1}
               pauseOnHover
+              pauseOnFocus
               afterChange={(idx) => setCurrentSlide(idx)}
             >
               {items.map((ev) => {

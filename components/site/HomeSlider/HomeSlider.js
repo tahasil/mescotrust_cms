@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getSmallButtonFill, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { HOME_SLIDER_DEFAULT_PROPS, HOME_SLIDER_DEFAULT_SLIDES } from "./defaults";
 import Style1Slide, { style1Css } from "./Style1";
@@ -136,7 +136,10 @@ export default function HomeSlider(props) {
   useEffect(() => {
     if (!settings.homeSliderAutoplay || paused || slides.length < 2) return undefined;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
-    const timer = window.setInterval(() => goTo(currentRef.current + 1), autoplaySpeed);
+    const timer = window.setInterval(() => {
+      // Not while someone is on its buttons with the keyboard.
+      if (!rootRef.current?.querySelector(":focus-visible")) goTo(currentRef.current + 1);
+    }, autoplaySpeed);
     return () => window.clearInterval(timer);
   }, [autoplaySpeed, goTo, paused, settings.homeSliderAutoplay, slides.length]);
 
@@ -177,7 +180,7 @@ export default function HomeSlider(props) {
   const headingColor = getColor(activeSlide.headingColorKey || "warmWhite") || "#FAF6EF";
   const highlightColor = getColor(activeSlide.highlightColorKey || "primarySoft") || "#F2867F";
   const descriptionColor = getColor(activeSlide.descriptionColorKey || "white") || "#FFFFFF";
-  const primaryBg = getColor(activeSlide.primaryButtonBgColorKey || "primary") || "#E03C33";
+  const primaryBg = getSmallButtonFill(activeSlide.primaryButtonBgColorKey || "primary");
   const primaryText = getColor(activeSlide.primaryButtonTextColorKey || "white") || "#FFFFFF";
   const secondaryText = getColor(activeSlide.secondaryButtonTextColorKey || "white") || "#FFFFFF";
   const background = getColor(settings.homeSliderBackgroundColorKey || "dark") || "#211E30";
@@ -418,8 +421,9 @@ export default function HomeSlider(props) {
         .home-slider-button.secondary { color: var(--home-slider-secondary-text) !important; -webkit-text-fill-color: var(--home-slider-secondary-text) !important; background: rgba(23, 20, 34, 0.45); border-color: rgba(255,255,255,.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
         .home-slider-button:hover { transform: translateY(-2px); }
         .home-slider-button.secondary:hover { background: rgba(255,255,255,.15); border-color: #fff; }
-        .home-slider-rail { position: absolute; right: clamp(16px,2.6vw,36px); top: 50%; z-index: 4; display: flex; flex-direction: column; gap: 10px; transform: translateY(-50%); }
-        .home-slider-rail button { position: relative; width: 4px; height: 34px; padding: 0; overflow: hidden; background: rgba(255,255,255,.3); border: 0; border-radius: 999px; cursor: pointer; }
+        .home-slider-rail { position: absolute; right: calc(clamp(16px,2.6vw,36px) - 10px); top: 50%; z-index: 4; display: flex; flex-direction: column; gap: 10px; transform: translateY(-50%); }
+        /* A thin line with an invisible edge, so it can be pressed. */
+        .home-slider-rail button { position: relative; box-sizing: border-box; width: 24px; height: 34px; padding: 0; overflow: hidden; background: rgba(255,255,255,.3); background-clip: padding-box !important; border: 0 solid transparent; border-inline-width: 10px; border-radius: 12px / 2px; cursor: pointer; }
         .home-slider-rail button::after { content: ""; position: absolute; inset: auto 0 0; height: 0; background: var(--home-slider-rail); }
         .home-slider-rail button.is-active { background: rgba(255,255,255,.45); }
         .home-slider-rail button.is-active::after { animation: homeSliderRailFill var(--home-slider-autoplay) linear forwards; }
@@ -482,7 +486,7 @@ export default function HomeSlider(props) {
           .home-slider-button { flex: 1 1 0; min-width: 0; width: auto; min-height: 48px; padding: 12px 14px; font-size: 14px; line-height: 1.25; text-align: center; }
           .home-slider-rail {
             position: absolute !important;
-            right: 12px !important;
+            right: 2px !important;
             top: 50% !important;
             transform: translateY(-50%) !important;
             z-index: 10 !important;
@@ -492,18 +496,16 @@ export default function HomeSlider(props) {
           }
           .home-slider-rail button {
             position: relative !important;
-            width: 5px !important;
+            width: 25px !important;
             height: 18px !important;
             padding: 0 !important;
             overflow: hidden !important;
-            background: rgba(255, 255, 255, 0.42) !important;
-            border: 0 !important;
-            border-radius: 999px !important;
+            background-color: rgba(255, 255, 255, 0.42) !important;
             cursor: pointer !important;
             transition: height 0.25s, background 0.25s !important;
           }
           .home-slider-rail button.is-active {
-            background: rgba(255, 255, 255, 0.95) !important;
+            background-color: rgba(255, 255, 255, 0.95) !important;
             height: 26px !important;
           }
           .home-slider-rail button::after {
@@ -526,8 +528,8 @@ export default function HomeSlider(props) {
           .home-slider-description { font-size: 13.5px; line-height: 1.55; max-width: 34ch; }
           .home-slider-actions { gap: 10px; }
           .home-slider-button { min-height: 46px; padding: 12px 10px; font-size: 13.5px; }
-          .home-slider-rail { right: 8px !important; gap: 5px !important; }
-          .home-slider-rail button { width: 4.5px !important; height: 15px !important; }
+          .home-slider-rail { right: 0 !important; gap: 5px !important; }
+          .home-slider-rail button { width: 24px !important; height: 15px !important; }
           .home-slider-rail button.is-active { height: 22px !important; }
         }
         @media (max-width: 350px) {

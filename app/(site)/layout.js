@@ -338,6 +338,8 @@ export default async function SiteLayout({ children }) {
         minDuration={theme.pageLoaderMinDuration}
       />
       <SmoothScroll />
+      {/* First in the page, so the keyboard reaches it before the menu and the whole page. */}
+      <CookieConsent />
       <PublicShell
         appearanceHeader={appearanceHeader}
         appearanceHeaderRibbon={appearanceHeaderRibbon}
@@ -495,7 +497,6 @@ export default async function SiteLayout({ children }) {
         src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
         strategy="lazyOnload"
       />
-      <CookieConsent />
       <PushNotificationWidget initialSettings={pushSettings} />
     </>
   );

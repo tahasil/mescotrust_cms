@@ -64,6 +64,7 @@ export default function PageTransitionLoader({ enabled = true, minDuration = 400
   const failSafeTimerRef = useRef(null);
   const loaderElRef = useRef(null);
   const routeReadyRef = useRef(true);
+  const placeRef = useRef("");
   const pendingBoundariesRef = useRef(0);
   const SHOW_DELAY_MS = 30;
   const FAIL_SAFE_MS = 20000;
@@ -212,7 +213,14 @@ export default function PageTransitionLoader({ enabled = true, minDuration = 400
       return originalReplaceState.apply(window.history, args);
     };
 
-    const onPopState = () => startNavigationLoader();
+    // Browsers also report a jump within the page ("Skip to main content") as popstate. No page is
+    // loaded then, so nothing would take the loading screen away again.
+    const onPopState = () => {
+      const place = window.location.pathname + window.location.search;
+      if (place === placeRef.current) return;
+      placeRef.current = place;
+      startNavigationLoader();
+    };
     const onPageShow = () => tryHideLoader();
     const onVisibility = () => {
       if (document.visibilityState === "visible") tryHideLoader();
@@ -254,6 +262,7 @@ export default function PageTransitionLoader({ enabled = true, minDuration = 400
 
   useEffect(() => {
     if (!enabled) return;
+    placeRef.current = window.location.pathname + window.location.search;
     routeReadyRef.current = true;
     tryHideLoader();
   }, [enabled, routeKey, minDuration, tryHideLoader]);

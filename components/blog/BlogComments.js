@@ -8,7 +8,7 @@ import {
   ClockCircleOutlined,
 } from "@ant-design/icons";
 import styled from "styled-components";
-import { isValidEmail, isValidPersonName } from "@/lib/formValidation";
+import { isValidEmail, isValidPersonName, hasWords, WORDS_ERROR } from "@/lib/formValidation";
 import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 const CommentsSection = styled.div`
@@ -92,7 +92,8 @@ const CommentForm = styled.div`
     box-sizing: border-box;
     transition: border-color 0.2s;
     &:focus {
-      border-color: rgba(0, 0, 0, 0.3);
+      border-color: var(--primary-text-color, #c0322a);
+      box-shadow: 0 0 0 3px rgba(192, 50, 42, 0.15);
     }
     &::placeholder {
       color: rgba(0, 0, 0, 0.3);
@@ -112,7 +113,7 @@ const CommentForm = styled.div`
     font-size: 14px;
   }
   .req {
-    color: #E03C33;
+    color: var(--primary-text-color);
   }
   .error-text {
     margin-top: 6px;
@@ -129,7 +130,7 @@ const SubmitBtn = styled.button`
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  background: var(--blog-post-button-bg, var(--primary-color, #8b1a1a));
+  background: var(--blog-post-button-bg, var(--primary-text-color, #8b1a1a));
   color: var(--blog-post-button-text, #fff);
   transition: opacity 0.2s;
   &:hover {
@@ -182,6 +183,7 @@ export default function BlogComments({ slug }) {
     if (!email.trim()) nextErrors.email = "Email is required";
     if (email.trim() && !isValidEmail(email)) nextErrors.email = "Please enter a valid email address";
     if (!comment.trim()) nextErrors.comment = "Comment is required";
+    else if (!hasWords(comment)) nextErrors.comment = WORDS_ERROR;
     return nextErrors;
   };
 

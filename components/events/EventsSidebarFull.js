@@ -76,7 +76,7 @@ const Item = styled.div`
   }
   .meta {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.42);
+    color: rgba(0, 0, 0, 0.6);
     text-transform: uppercase;
     letter-spacing: 0.3px;
   }
@@ -160,7 +160,6 @@ export default function EventsSidebarFull({ searchQuery, currentSlug }) {
               border: "1px solid rgba(0,0,0,0.12)",
               borderRadius: 8,
               fontSize: 14,
-              outline: "none",
             }}
           />
           <button
@@ -169,7 +168,7 @@ export default function EventsSidebarFull({ searchQuery, currentSlug }) {
               padding: "9px 18px",
               border: "none",
               borderRadius: 8,
-              background: "var(--primary-color, #8b1a1a)",
+              background: "var(--primary-text-color, #8b1a1a)",
               color: "#fff",
               fontSize: 13,
               fontWeight: 700,

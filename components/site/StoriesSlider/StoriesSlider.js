@@ -6,7 +6,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePathname } from "next/navigation";
 import styled from "styled-components";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -47,10 +47,10 @@ const Board = styled.div`
   .is-ink .storyWho strong { color: var(--story-ink-card-text); }
   .is-ink .storyWho span { color: var(--story-ink-role); }
   .storyButton:disabled { opacity: .38; cursor: not-allowed; transform: none; }
-  .storyDots { display: flex; justify-content: center; align-items: center; gap: 10px; height: 12px; margin-top: 24px; }
-  .storyDot { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--story-dot-active) 30%, transparent); cursor: pointer; transition: background .2s ease; }
-  .storyDot.is-active { background: var(--story-dot-active); }
-  .storyDot:focus-visible { outline: 2px solid var(--story-dot-active); outline-offset: 3px; }
+  .storyDots { display: flex; justify-content: center; align-items: center; height: 12px; margin-top: 24px; }
+  .storyDot { box-sizing: border-box; flex: 0 0 24px; height: 24px; padding: 0; border: 7.5px solid transparent; border-radius: 50%; background-color: color-mix(in srgb, var(--story-dot-active) 30%, transparent); background-clip: padding-box; cursor: pointer; transition: background .2s ease; }
+  .storyDot.is-active { background-color: var(--story-dot-active); }
+  .storyDot:focus-visible { outline: 2px solid var(--story-dot-active); outline-offset: -4px; }
 
   @media (max-width: 767px) {
     .storySlide { flex-basis: 82vw; }
@@ -65,6 +65,8 @@ const Board = styled.div`
 const text = (value) => value == null ? "" : String(value).trim();
 const num = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const color = (value, fallback) => text(value) ? getColor(text(value)) : fallback;
+// Small text on a light background: the brand red becomes its darker, readable version.
+const textColor = (value, fallback) => getTextColor(text(value) || fallback);
 
 function backgroundProps(props, prefix) {
   const sectionType = text(props?.[`${prefix}SectionBgType`] || "default");
@@ -252,7 +254,7 @@ export default function StoriesSlider(props) {
       <PageContainer $managedStyle={pageContainerBgStyle}>
         <Board ref={rootRef} style={{
           "--story-ink": color(props?.storiesSliderTextColorKey, "#2A283E"),
-          "--story-subtitle": color(props?.storiesSliderSubTitleColorKey, "#E03C33"),
+          "--story-subtitle": textColor(props?.storiesSliderSubTitleColorKey, "primary"),
           "--story-heading": color(props?.titleColorKey, "#2A283E"),
           "--story-accent": color(props?.storiesSliderHeadingAccentColorKey, "#2A283E"),
           "--story-link": color(props?.storiesSliderLinkColorKey, "#2A283E"),
@@ -260,10 +262,10 @@ export default function StoriesSlider(props) {
           "--story-tint-card-bg": color(props?.storiesSliderTintCardBgColorKey, "#F5F0E8"),
           "--story-ink-card-bg": color(props?.storiesSliderInkCardBgColorKey, "#211E2E"),
           "--story-ink-card-text": color(props?.storiesSliderInkCardTextColorKey, "#FAF6EF"),
-          "--story-index": color(props?.storiesSliderIndexColorKey, "#E03C33"),
+          "--story-index": textColor(props?.storiesSliderIndexColorKey, "primary"),
           "--story-ink-index": color(props?.storiesSliderInkIndexColorKey, "#F2867F"),
-          "--story-name": color(props?.storiesSliderNameColorKey, "#2A283E"),
-          "--story-role": color(props?.storiesSliderRoleColorKey, "rgba(42,40,62,.55)"),
+          "--story-name": textColor(props?.storiesSliderNameColorKey, "#2A283E"),
+          "--story-role": textColor(props?.storiesSliderRoleColorKey, "blackMuted"),
           "--story-ink-role": color(props?.storiesSliderInkRoleColorKey, "rgba(250,246,239,.6)"),
           "--story-border": color(props?.storiesSliderBorderColorKey, "rgba(42,40,62,.14)"),
           "--story-button-bg": color(props?.storiesSliderButtonBgColorKey, "#fff"),
@@ -291,6 +293,8 @@ export default function StoriesSlider(props) {
             aria-label="Success stories"
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => setPaused(false)}
+            onFocus={(event) => event.target.matches(":focus-visible") && setPaused(true)}
+            onBlur={() => setPaused(false)}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={finishDrag}

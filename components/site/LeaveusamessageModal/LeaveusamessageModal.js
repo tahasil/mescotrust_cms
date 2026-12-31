@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Button, Form, Input, Modal, message } from "antd";
 import { antdCheckOnLeave } from "@/components/common/useCheckOnLeave";
 import styled from "styled-components";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { isValidPersonName, normalizeText, wordsRule } from "@/lib/formValidation";
+import { FullWidthBackground, getColor, getSmallButtonFill, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import {
   getTitleAlign,
@@ -59,9 +60,7 @@ export default function LeaveusamessageModal(props = {}) {
       ? getColor(props.leaveusamessageModalTitleColorKey)
       : getColor("black");
 
-  const buttonBgColor = props.buttonBgColorKey
-    ? getColor(props.buttonBgColorKey)
-    : getColor("primary");
+  const buttonBgColor = getSmallButtonFill(props.buttonBgColorKey || "primary");
   const buttonTextColor = props.buttonTextColorKey
     ? getColor(props.buttonTextColorKey)
     : getColor("white");
@@ -207,7 +206,15 @@ export default function LeaveusamessageModal(props = {}) {
               <Form.Item
                 name="name"
                 label="Full Name"
-                rules={[{ required: true, message: "Please enter your name" }]}
+                rules={[
+                  { required: true, message: "Please enter your name" },
+                  {
+                    validator: (_, value) =>
+                      !normalizeText(value) || isValidPersonName(value)
+                        ? Promise.resolve()
+                        : Promise.reject(new Error("Please enter your name without numbers or symbols")),
+                  },
+                ]}
               >
                 <Input placeholder="Your Name" size="large" />
               </Form.Item>
@@ -224,7 +231,7 @@ export default function LeaveusamessageModal(props = {}) {
               <Form.Item
                 name="message"
                 label="Message"
-                rules={[{ required: true, message: "Please enter your message" }]}
+                rules={[{ required: true, message: "Please enter your message" }, wordsRule]}
               >
                 <Input.TextArea placeholder="How can we help?" rows={4} />
               </Form.Item>

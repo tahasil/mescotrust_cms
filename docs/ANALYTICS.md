@@ -1,71 +1,23 @@
-# Analytics Integration
+# Analytics
 
 ## Google Analytics
 
-Add Google Analytics by inserting the script tag in the root layout.
+Built in. No code change or environment variable is needed.
 
-In `app/layout.js`, add inside `<head>` (or use `next/script`):
+1. Copy the **Measurement ID** (`G-...`) from Google Analytics, Admin > Data streams.
+2. Paste it in Admin > System > Frontend theme > Advanced > Custom Code & Integrations > Analytics, and save.
 
-```jsx
-import Script from "next/script";
+The ID is stored as `googleAnalyticsId` on the theme and checked by `sanitizeGoogleAnalyticsId` in `app/layout.js`,
+which ignores anything that isn't a real measurement ID. An empty field turns analytics off. The admin never loads it.
 
-// Inside the layout:
-<Script
-  src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"
-  strategy="afterInteractive"
-/>
-<Script id="ga" strategy="afterInteractive">
-  {`
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-XXXXXXXXXX');
-  `}
-</Script>
-```
+`app/layout.js` loads Google's script on every public page with consent mode v2 and everything set to `denied`.
+`components/site/CookieConsent/CookieConsent.js` switches `analytics_storage` and `ad_storage` to `granted` when the
+visitor accepts, and back to `denied` when they reject. So no analytics cookies are set before that, but the script itself is still
+fetched and Google can receive cookieless pings. Visitors can change their answer with **Cookie Settings** in the footer.
 
-Replace `G-XXXXXXXXXX` with your Measurement ID.
+## Another analytics service
 
-**CSP note:** The default Content-Security-Policy in `next.config.js` restricts external scripts. Add the analytics domain to the `script-src` directive and its data endpoint to `connect-src`:
-
-```js
-// In next.config.js → headers → Content-Security-Policy:
-"script-src 'self' 'unsafe-eval' 'unsafe-inline' https://www.googletagmanager.com",
-"connect-src 'self' https://api.resend.com https://www.google-analytics.com",
-```
-
-## Plausible Analytics
-
-For a privacy-friendly alternative:
-
-```jsx
-<Script
-  src="https://plausible.io/js/script.js"
-  data-domain="yourdomain.com"
-  strategy="afterInteractive"
-/>
-```
-
-**CSP note:** Add `https://plausible.io` to `script-src` and `connect-src` in `next.config.js`.
-
-## Server-Side Events (Optional)
-
-For internal analytics, create an events table/model in MongoDB:
-
-```js
-// models/AnalyticsEvent.js
-const eventSchema = new mongoose.Schema({
-  event: String,     // e.g. "page_view"
-  path: String,      // e.g. "/blog/my-post"
-  referrer: String,
-  userAgent: String,
-  ip: String,
-  timestamp: { type: Date, default: Date.now },
-});
-```
-
-Record events from middleware or API routes and display in admin dashboard.
-
-## Environment Variable
-
-Add `NEXT_PUBLIC_GA_ID` to `.env` for dynamic configuration.
+Add its script address to `script-src` and its data address to `connect-src` in the Content-Security-Policy in
+`next.config.js`, or the browser blocks it. If it sets cookies, load it only after the visitor accepts: the banner sends a
+`mesco:cookie-consent-changed` event with `detail.value`, `accepted` or not, and keeps the answer in `localStorage` as
+`mesco_cookie_consent`.

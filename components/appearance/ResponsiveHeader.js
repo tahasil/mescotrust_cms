@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, Fragment } from "react";
 import { useRouter } from "next/navigation";
+import { useDialogFocus } from "@/components/common/useDialogFocus";
 import {
   HeaderWrapper,
   HeaderContent,
@@ -327,6 +328,8 @@ export default function Header({
   onOpenPdf,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileMenuRef = useRef(null);
+  useDialogFocus(mobileOpen, mobileMenuRef);
   const [openAccordion, setOpenAccordion] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -334,6 +337,8 @@ export default function Header({
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const searchInputRef = useRef(null);
+  const searchPanelRef = useRef(null);
+  useDialogFocus(searchOpen, searchPanelRef, { moveIn: false }); // the search box takes it below
   const announcementBarRef = useRef(null);
   const announcementSequenceRef = useRef(null);
   const [announcementLayout, setAnnouncementLayout] = useState({
@@ -975,6 +980,10 @@ export default function Header({
         aria-hidden="true"
       />
       <MobileMenu
+        ref={mobileMenuRef}
+        tabIndex={-1}
+        style={{ outline: "none" }}
+        onKeyDown={(event) => event.key === "Escape" && closeMobile()}
         className={`site-mobile-menu${mobileOpen ? " is-open" : ""}`}
         $open={mobileOpen}
         $preview={preview}
@@ -1167,6 +1176,7 @@ export default function Header({
         aria-hidden={!searchOpen}
       >
         <SearchPanel
+          ref={searchPanelRef}
           $open={searchOpen}
           onClick={(event) => event.stopPropagation()}
           role="dialog"

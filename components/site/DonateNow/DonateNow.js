@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useDialogFocus } from "@/components/common/useDialogFocus";
 import { Col, Row, Select, notification } from "antd";
 import {
   AppstoreOutlined,
@@ -14,6 +15,7 @@ import styled, { createGlobalStyle } from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   getTextColor,
   MainTitle,
   PageContainer,
@@ -22,6 +24,7 @@ import {
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { OtherAmountIcon, getSchemeIcon } from "./schemeIcons";
 import {
+  hasWords,
   isValidCity,
   isValidEmail,
   isValidIndianMobile,
@@ -33,6 +36,7 @@ import {
   cleanMobileInput,
   normalizeText,
   toDigits,
+  WORDS_ERROR,
 } from "@/lib/formValidation";
 import {
   applyPanAmountRule,
@@ -165,6 +169,19 @@ const DONATION_TYPE_ICONS = {
   Other: AppstoreOutlined,
 };
 
+// What the phone or browser can fill in by itself.
+const AUTOFILL = {
+  name: "name",
+  email: "email",
+  mobile: "tel",
+  address: "street-address",
+  city: "address-level2",
+  state: "address-level1",
+  country: "country-name",
+  pincode: "postal-code",
+  pan: "off",
+};
+
 // Characters a mobile field takes before cleaning: "(+91) 98765 43210".
 const MOBILE_TYPED_LENGTH = 20;
 
@@ -197,6 +214,9 @@ function getFieldValidationError(fieldKey, value, fieldConfig, required, selecte
   }
   if (fieldKey === "pincode") {
     return isValidPincode(normalized) ? "" : "Please enter a valid 6-digit pincode (it can't start with 0)";
+  }
+  if (fieldKey === "address" || fieldKey === "note") {
+    return hasWords(normalized) ? "" : WORDS_ERROR;
   }
   if (fieldKey === "city") {
     return isValidCity(normalized) ? "" : "Please enter a city name without numbers";
@@ -725,6 +745,8 @@ export default function DonateNow(props = {}) {
   }, [selectedSchemeEntries]);
 
   const [mobileCartDrawerOpen, setMobileCartDrawerOpen] = useState(false);
+  const cartDrawerRef = useRef(null);
+  useDialogFocus(mobileCartDrawerOpen, cartDrawerRef);
   const [detailsInView, setDetailsInView] = useState(false);
   const donateRootRef = useRef(null);
   const detailsPanelRef = useRef(null);
@@ -916,6 +938,12 @@ export default function DonateNow(props = {}) {
 
   const handleRemoveLine = (key) => {
     clearSelectionErrors();
+    // Its button goes with it, so the keyboard moves to the next line, or to the scheme cards.
+    window.setTimeout(() => {
+      if (document.activeElement !== document.body) return;
+      const next = [...document.querySelectorAll(".item-remove-btn")].find((e) => e.getClientRects().length);
+      (next || cartDrawerRef.current || donateRootRef.current?.querySelector("[data-scheme-card] [aria-pressed]"))?.focus({ preventScroll: true });
+    }, 60);
     setSelectedSchemes((prev) => {
       if (!prev[key]) return prev;
       const next = { ...prev };
@@ -1086,7 +1114,7 @@ export default function DonateNow(props = {}) {
     undefined,
   );
 
-  const donateButtonBg = resolveColor(props?.donateNowBtnBgColorKey, "#8b1a1a");
+  const donateButtonBg = props?.donateNowBtnBgColorKey ? getSmallButtonFill(props.donateNowBtnBgColorKey) : "#8b1a1a";
   const donateButtonText = resolveColor(
     props?.donateNowBtnTextColorKey,
     "#ffffff",
@@ -1281,8 +1309,9 @@ export default function DonateNow(props = {}) {
   const handleDonorTypeChange = (nextDonorType) => {
     lastLookedUpRef.current = "";
     setDonorType(nextDonorType || "");
-    // The other donor type has its own fields, so mistakes in the old ones go.
-    setErrors((previous) => (previous.amount ? { amount: previous.amount } : {}));
+    // The other donor type has its own fields, so mistakes in the old ones go. What's wrong with the
+    // selection or the amount hasn't changed.
+    setErrors(({ purpose, amount }) => ({ ...(purpose && { purpose }), ...(amount && { amount }) }));
   };
 
   const handleFieldValue = (fieldKey, nextValue) => {
@@ -1755,6 +1784,32 @@ export default function DonateNow(props = {}) {
     };
   }, []);
 
+  // Read out once the donor stops: how much it comes to now.
+  const [spokenTotal, setSpokenTotal] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const total = selectedCount ? `Your donation: ${formatInr(payableAmount) || "₹0"}` : "Nothing selected";
+      setSpokenTotal((previous) => (selectedCount || previous ? total : ""));
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [payableAmount, selectedCount]);
+
+  // The header's Donate Now (or a menu link) on this page would load it again and empty the donation.
+  // Once something is chosen it goes to the form instead.
+  useEffect(() => {
+    if (!selectedCount) return undefined;
+    const stay = (event) => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.("a[href]");
+      if (!link || link.target === "_blank" || link.hash || link.search) return;
+      if (link.origin !== window.location.origin || link.pathname !== window.location.pathname) return;
+      event.preventDefault();
+      donateRootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    document.addEventListener("click", stay, true);
+    return () => document.removeEventListener("click", stay, true);
+  }, [selectedCount]);
+
   const getFormErrors = () => {
     const nextErrors = {};
 
@@ -2017,6 +2072,9 @@ export default function DonateNow(props = {}) {
       paymentSettingsSnapshot: paymentSettings,
     };
 
+    const pressed = document.activeElement;
+    // The button is switched off while sending, which drops the keyboard to the top of the page.
+    const giveBack = () => window.setTimeout(() => document.activeElement === document.body && pressed?.focus?.({ preventScroll: true }), 60);
     setSubmitting(true);
     try {
       const response = await fetch("/api/payment/initiate", {
@@ -2048,6 +2106,7 @@ export default function DonateNow(props = {}) {
           setVerificationValues(getInitialVerificationState());
         }
         setSubmitting(false);
+        giveBack();
         return;
       }
 
@@ -2065,6 +2124,7 @@ export default function DonateNow(props = {}) {
         placement: "bottomRight",
       });
       setSubmitting(false);
+      giveBack();
     }
   };
 
@@ -2246,6 +2306,7 @@ export default function DonateNow(props = {}) {
             </FieldLabel>
             <AddressTextArea
               {...fieldA11y(key, error)}
+              autoComplete={AUTOFILL[key]}
               value={value}
               placeholder={placeholder}
               disabled={disabled}
@@ -2276,8 +2337,11 @@ export default function DonateNow(props = {}) {
                     key === "mobile" ||
                     key === "pincode"
                   ? "numeric"
-                  : "text"
+                  : key === "email"
+                    ? "email"
+                    : "text"
             }
+            autoComplete={AUTOFILL[key]}
             min={key === "amount" ? "0.01" : undefined}
             max={key === "amount" ? String(MAX_ONLINE_DONATION_AMOUNT) : undefined}
             step={key === "amount" ? "0.01" : undefined}
@@ -2288,7 +2352,9 @@ export default function DonateNow(props = {}) {
             maxLength={key === "mobile" ? MOBILE_TYPED_LENGTH : config.maxLength || undefined}
             value={value}
             placeholder={placeholder}
-            disabled={key === "lookup" ? lookupState.loading : disabled}
+            // Not switched off while looking up: that takes the cursor away in the middle of typing.
+            readOnly={key === "lookup" && lookupState.loading}
+            disabled={key !== "lookup" && disabled}
             onChange={(event) => {
               handleFieldValue(key, sanitizeFieldInput(key, event.target.value));
               if (key === "lookup" && isExistingDonor && lookupSettings.enabled) {
@@ -2478,6 +2544,7 @@ export default function DonateNow(props = {}) {
           ref={donateRootRef}
           className={`fable-section ${selectedCount > 0 ? "has-mobile-cart" : ""}`}
         >
+        <div className="visually-hidden" role="status">{spokenTotal}</div>
         {paidOrderId !== null ? (
           <DonationSuccessPanel
             orderId={paidOrderId}
@@ -3207,6 +3274,10 @@ export default function DonateNow(props = {}) {
                   aria-hidden="true"
                 />
                 <MobileCartDrawerSheet
+                  ref={cartDrawerRef}
+                  tabIndex={-1}
+                  style={{ outline: "none" }}
+                  onKeyDown={(event) => event.key === "Escape" && setMobileCartDrawerOpen(false)}
                   role="dialog"
                   aria-modal="true"
                   aria-label="Your donation summary"
@@ -3301,8 +3372,6 @@ const FormPanel = styled.div`
   padding: 32px 40px 30px;
   box-shadow: 0 0 5px rgba(0, 0, 0, 0.05);
   outline: none;
-  /* Keeps the "Details" heading clear of the fixed mobile header. */
-  scroll-margin-top: 96px;
   @media (max-width: 767px) {
     padding: 18px 14px 16px;
     border-radius: 10px;
@@ -3445,7 +3514,7 @@ const VerifyButton = styled.button`
   border-radius: 999px;
   border: 1px solid ${getColor("primary")};
   background: #ffffff;
-  color: ${getColor("primary")};
+  color: var(--primary-text-color);
   padding: 0 16px;
   font-size: 13px;
   font-weight: 700;
@@ -3469,7 +3538,7 @@ const FieldLabel = styled.label`
   font-weight: 600;
   color: #1d1f21;
   .req {
-    color: #E03C33;
+    color: var(--primary-text-color);
     margin-left: 3px;
   }
 `;
@@ -3797,15 +3866,22 @@ const CardQuantityWrap = styled.div`
     user-select: none;
   }
 
+  /* In the middle on phones: the chat button floats over the right end. */
+  @media (max-width: 575px) {
+    justify-content: center;
+    gap: 14px;
+  }
+
   @media (max-width: 991px) {
     padding-top: 6px;
     .qty-controls {
-      gap: 5px;
+      gap: 4px;
     }
+    /* Big enough for a thumb. */
     .qty-btn {
-      width: 20px;
-      height: 20px;
-      font-size: 13px;
+      width: 30px;
+      height: 30px;
+      font-size: 16px;
     }
     .qty-label {
       font-size: 10px;
@@ -4608,7 +4684,7 @@ const DrawerItemCard = styled.div`
     .item-remove-btn {
       background: none;
       border: none;
-      color: #9ca3af;
+      color: #4b5563;
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
@@ -4647,8 +4723,8 @@ const DrawerItemCard = styled.div`
       .qty-btn {
         background: none;
         border: none;
-        width: 24px;
-        height: 24px;
+        width: 32px;
+        height: 32px;
         border-radius: 4px;
         display: flex;
         align-items: center;

@@ -130,4 +130,143 @@ function overPopup() {
   return { open: true, over: [...new Set(over.map((e) => (e.getAttribute("aria-label") || e.innerText || e.className).replace(/\s+/g, " ").trim().slice(0, 40)))] };
 }
 
-module.exports = { mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips };
+/** Faded banner backgrounds were shown as pictures in the search results. A real photo or logo spreads well over 20. */
+function blankPictures(read = (img) => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 40, height: 40 });
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, 40, 40);
+  pen.drawImage(img, 0, 0, 40, 40);
+  return pen.getImageData(0, 0, 40, 40).data;
+}) {
+  const out = {};
+  for (const img of document.querySelectorAll("main img[alt]:not([alt=''])")) {
+    const box = img.getBoundingClientRect();
+    if (!img.complete || !img.naturalWidth || box.width < 150 || box.height < 80) continue;
+    let data;
+    try {
+      data = read(img);
+    } catch {
+      continue; // from another website: the browser won't let a page read it
+    }
+    const light = [];
+    for (let i = 0; i < data.length; i += 4) light.push(0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2]);
+    const mean = light.reduce((sum, x) => sum + x, 0) / light.length;
+    const spread = Math.sqrt(light.reduce((sum, x) => sum + (x - mean) ** 2, 0) / light.length);
+    if (spread < 12) (out[img.currentSrc || img.src] ||= []).push(img.alt.slice(0, 40));
+  }
+  return Object.entries(out).map(([src, names]) => `${names.length} with ${src.replace(/^https?:\/\/[^/]+/, "").slice(0, 80)} (${names.slice(0, 3).join(", ")})`);
+}
+
+/**
+ * Text too faint for its background. axe says nothing (only "can't tell") when the background has a glow or
+ * a gradient on top, so a grey breadcrumb on a dark banner passed four rounds. Text over a photo is left out.
+ */
+function faintText() {
+  const colour = (text) => {
+    const n = (String(text).match(/-?[\d.]+(e-?\d+)?%?/g) || []).map(parseFloat);
+    const unit = String(text).startsWith("color(") ? 255 : 1;
+    return n.length < 3 ? [0, 0, 0, 0] : [n[0] * unit, n[1] * unit, n[2] * unit, n[3] ?? 1];
+  };
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  const light = (c) => {
+    const [r, g, b] = c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const out = new Map();
+  for (const el of document.querySelectorAll("body *")) {
+    const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(" ").replace(/\s+/g, " ").trim();
+    if (!/[\p{L}\p{N}]/u.test(text) || /^(SCRIPT|STYLE|NOSCRIPT|OPTION|TITLE)$/.test(el.tagName)) continue;
+    if (el.closest('[aria-hidden="true"], :disabled, [aria-disabled="true"]')) continue;
+    const css = getComputedStyle(el);
+    if (css.visibility === "hidden" || (el.checkVisibility && !el.checkVisibility())) continue;
+    const behind = [];
+    let strength = 1;
+    let known = null; // the element whose solid colour the text stands on
+    for (let at = el; at && !known; at = at.parentElement) {
+      const own = getComputedStyle(at);
+      const back = colour(own.backgroundColor);
+      if (/url\(|gradient/.test(own.backgroundImage) && (/url\(/.test(own.backgroundImage) || back[3] < 1)) break;
+      if (back[3] > 0) behind.unshift(back);
+      if (back[3] >= 1) known = at;
+      else strength *= Number(own.opacity || 1);
+    }
+    // A section still fading in, or something kept hidden with opacity 0.
+    if (!known || strength < 0.05) continue;
+    const ground = behind.reduce((under, top) => over(top, under), [255, 255, 255, 1]);
+    const ink = colour(css.color);
+    const [a, b] = [light(over([...ink.slice(0, 3), ink[3] * strength], ground)), light(ground)].sort((x, y) => y - x);
+    const contrast = (a + 0.05) / (b + 0.05);
+    const size = parseFloat(css.fontSize);
+    if (contrast >= (size >= 24 || (size >= 18.66 && Number(css.fontWeight) >= 700) ? 3 : 4.5)) continue;
+    if (document.elementsFromPoint) {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const stack = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      // Only what lies between the text and that colour counts: a photo behind a red button doesn't change it.
+      const between = stack.includes(known) ? stack.slice(0, stack.indexOf(known)) : stack;
+      if (!stack.includes(el) || between.some((e) => /^(IMG|VIDEO|CANVAS|IFRAME)$/.test(e.tagName) || /url\(/.test(getComputedStyle(e).backgroundImage))) continue;
+    }
+    const part = String(el.closest("[class]")?.className?.baseVal ?? el.closest("[class]")?.className ?? "").split(" ").slice(0, 2).join(".");
+    const key = `${contrast.toFixed(1)} to 1 in ${part}`;
+    out.set(key, [...(out.get(key) || []), text.slice(0, 40)]);
+  }
+  return [...out].map(([key, texts]) => `${key}: ${[...new Set(texts)].slice(0, 4).map((t) => `"${t}"`).join(", ")}`);
+}
+
+/** Where the keyboard is after one press of Tab, and what's wrong with that. Null at the end of the page. */
+async function lookAtFocus() {
+  const e = document.activeElement;
+  if (!e || e === document.body) return null;
+  const stops = (window.__stops ||= []);
+  const name = (e.getAttribute("aria-label") || e.innerText || e.title || e.querySelector?.("img")?.alt || e.name || e.tagName).replace(/\s+/g, " ").trim().slice(0, 40);
+  if (stops[0]?.e === e) return { seenBefore: true };
+  if (e.tagName === "IFRAME") return { name, wrong: [] }; // its own controls can't be seen from here
+  // The page scrolls to it, smoothly.
+  for (let still = 0, last = scrollY, i = 0; i < 40 && still < 3; i += 1) {
+    await new Promise((done) => setTimeout(done, 50));
+    still = last === scrollY ? still + 1 : 0;
+    last = scrollY;
+  }
+  const wrong = [];
+  const holder = e.closest("label") || e;
+  const { pointerEvents } = e.style;
+  e.style.pointerEvents = "auto"; // a button that can't be clicked right now is still there to see
+  // A link over several lines has a box for each. One of them in sight is enough.
+  const isSeen = () => [...e.getClientRects()].some((box) => {
+    const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth), top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
+    return right > left && bottom > top && [[0.5, 0.5], [0.15, 0.5], [0.85, 0.5], [0.5, 0.2], [0.5, 0.8]].some(([x, y]) => {
+      const hit = document.elementFromPoint(left + (right - left) * x, top + (bottom - top) * y);
+      return hit && (holder.contains(hit) || (e.id && hit.closest("label")?.htmlFor === e.id));
+    });
+  });
+  let seen = isSeen();
+  if (!seen) {
+    await new Promise((done) => setTimeout(done, 800)); // it may still be fading in
+    seen = isSeen();
+  }
+  if (e.closest("[aria-hidden=true]")) wrong.push("stop nobody hears");
+  else if (!seen) wrong.push("focus out of sight");
+  e.style.pointerEvents = pointerEvents;
+  const { outlineStyle, outlineWidth } = getComputedStyle(e);
+  stops.push({ e, name, ring: outlineStyle !== "none" && parseFloat(outlineWidth) > 0, look: seen && window.__look(e) });
+  return { name, wrong };
+}
+
+/** After the walk: stops that looked the same with and without the keyboard on them. */
+async function withoutRing() {
+  document.activeElement?.blur?.();
+  await new Promise((done) => setTimeout(done, 600));
+  return (window.__stops || []).filter((s) => !s.ring && s.look && s.e.isConnected && s.look === window.__look(s.e)).map((s) => s.name);
+}
+
+/** What someone would notice changing on an element, the boxes around it (a field's frame) and what's in it. */
+function lookOf(e) {
+  return [e, e.parentElement, e.parentElement?.parentElement, e.parentElement?.parentElement?.parentElement, e.firstElementChild].filter(Boolean).map((x) => {
+    const c = getComputedStyle(x);
+    return [c.outline, c.boxShadow, c.backgroundColor, c.borderColor, c.color, c.textDecorationLine, c.transform].join();
+  }).join("|");
+}
+
+module.exports = { lookAtFocus, lookOf, withoutRing, blankPictures, faintText, mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips };

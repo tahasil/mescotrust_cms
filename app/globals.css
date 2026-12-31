@@ -233,6 +233,19 @@ a {
   transform: none;
 }
 
+/* Whatever the page scrolls to (Shift+Tab, a jump to a heading, the donor's
+   details) stops below the fixed header, not under it. */
+html:has(.public-site) {
+  scroll-padding-top: 100px;
+}
+
+/* Ant Design takes the outline off every link inside its boxes, so with the
+   keyboard nobody saw where they were. This brings back the browser's own
+   ring, which shows on light and dark. */
+.public-site a:focus-visible {
+  outline: revert;
+}
+
 /* Ant Design's own error red is 3.3:1 on white. The message pop-up opens
    outside .public-site, so it's named too. */
 .public-site .ant-form-item .ant-form-item-explain-error,
@@ -1623,7 +1636,7 @@ div:has(> .fable-section.fable-scheme) {
 
 .fable-page-hero .fable-page-hero__crumb {
   margin-bottom: 22px;
-  color: color-mix(in srgb, var(--theme-cream, #fbfaf7) 52%, transparent);
+  color: var(--theme-cream, #fbfaf7);
   font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -1645,6 +1658,11 @@ div:has(> .fable-section.fable-scheme) {
 
 .fable-page-hero .fable-page-hero__crumb li:last-child {
   display: inline;
+}
+
+/* Only the slashes are faint: text this faint is hard to read on the dark banner. */
+.fable-page-hero .fable-page-hero__crumb span[aria-hidden="true"] {
+  color: color-mix(in srgb, var(--theme-cream, #fbfaf7) 52%, transparent);
 }
 
 .fable-page-hero .fable-page-hero__crumb a:hover {
@@ -1705,7 +1723,7 @@ div:has(> .fable-section.fable-scheme) {
   padding: 4px 10px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--theme-primary, #c0392b) 12%, transparent);
-  color: var(--theme-primary, #c0392b);
+  color: var(--primary-text-color);
   font-size: 12.5px;
   font-weight: 650;
   letter-spacing: .02em;

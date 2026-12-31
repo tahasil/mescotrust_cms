@@ -312,7 +312,7 @@ export const ThemeButton = styled(ButtonWrapper)`
     background: ${getColor("primaryLight")};
     box-shadow: none;
     border: 1px solid transparent;
-    color: ${getColor("primary")};
+    color: var(--primary-text-color);
     padding: 10px 20px;
     font-size: 16px;
     font-weight: 600;

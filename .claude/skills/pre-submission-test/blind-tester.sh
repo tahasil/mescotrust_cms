@@ -49,10 +49,10 @@ export default async ({ page }) => {
 TS
 CHROME=$(cd "$PROJECT" && node -e 'console.log(require("@playwright/test").chromium.executablePath())')
 node -e '
-const [chrome, setup, work, size, staff] = process.argv.slice(1);
+const [chrome, setup, work, size, staff, device] = process.argv.slice(1);
 console.log(JSON.stringify({ mcpServers: { browser: { command: "npx", args: ["-y", "@playwright/mcp@0.0.88", "--headless", "--isolated",
-  "--executable-path", chrome, "--block-service-workers", ...(staff ? [] : ["--init-page", setup + "/readonly.ts"]), "--output-dir", work + "/shots", "--viewport-size", size] } } }));
-' "$CHROME" "$SETUP" "$WORK" "$(setting Size)" "$STAFF" > "$SETUP/mcp.json"
+  "--executable-path", chrome, "--block-service-workers", ...(staff ? [] : ["--init-page", setup + "/readonly.ts"]), "--output-dir", work + "/shots", ...(device ? ["--device", device] : ["--viewport-size", size])] } } }));
+' "$CHROME" "$SETUP" "$WORK" "$(setting Size)" "$STAFF" "$(setting Device)" > "$SETUP/mcp.json"
 
 {
   sed '1,/^---$/d' "$BRIEF" | sed -e "s|<address>|$SITE|g" -e "s|<email>|${ADMIN_EMAIL:-}|" -e "s|<password>|${ADMIN_PASSWORD:-}|"

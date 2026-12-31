@@ -6,6 +6,7 @@ import ThemeConfig from "@/models/ThemeConfig";
 import { encrypt } from "@/lib/ccavenue";
 import * as razorpay from "@/lib/razorpay";
 import {
+  hasWords,
   isValidCity,
   isValidIndianMobile,
   isValidPan,
@@ -73,8 +74,10 @@ function donorName(donor) {
   return toSafeString(donor?.name).replace(/\u2019/g, "'");
 }
 
-// City, state and country are optional; when given they can't contain digits.
+// Address, city, state and country are optional; when given, the last three can't contain digits.
 function donorPlaceError(donor) {
+  const address = toSafeString(donor?.address);
+  if (address && !hasWords(address)) return "Please enter your address in words";
   const city = toSafeString(donor?.city);
   if (city && !isValidCity(city)) return "Please enter a city name without numbers";
   for (const field of ["state", "country"]) {

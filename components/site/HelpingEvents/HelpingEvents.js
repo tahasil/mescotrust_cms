@@ -5,6 +5,7 @@ import { RightCircleFilled } from "@ant-design/icons";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   MainTitle,
   PageContainer,
   SubTitle,
@@ -98,7 +99,7 @@ export default function HelpingEvents(props) {
       : undefined;
 
   const buttonStyle = {};
-  if (buttonBgColorKey) buttonStyle.background = getColor(buttonBgColorKey);
+  if (buttonBgColorKey) buttonStyle.background = getSmallButtonFill(buttonBgColorKey);
   if (buttonTextColorKey) buttonStyle.color = getColor(buttonTextColorKey);
 
   return (

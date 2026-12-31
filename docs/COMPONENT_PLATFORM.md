@@ -17,11 +17,11 @@ Create hone ke baad aap automatically us component ki **Edit** page par chale ja
 
 Naya component create karte hi ye cheezein auto ho jati hain:
 
-- **File:** `components/site/<ComponentId>.js` — yahi file me apna React component likhna hai.
+- **File:** `components/site/<ComponentId>/<ComponentId>.js` — yahi file me apna React component likhna hai.
 - **Registry:** `lib/siteComponentRegistry.js` me component ID add ho jata hai.
 - **Export:** `components/site/index.js` me export add ho jata hai.
 
-Aapko sirf **`components/site/<ComponentId>.js`** open karke apna UI/content likhna hai. Default template me placeholder hota hai; use replace karke apna design daalo.
+Aapko sirf **`components/site/<ComponentId>/<ComponentId>.js`** open karke apna UI/content likhna hai. Default template me placeholder hota hai; use replace karke apna design daalo.
 
 Example (simple component):
 
@@ -56,7 +56,7 @@ Component **global** nahi hai to sirf unhi pages par dikhega jahan aapne Add Com
 | Kya karna hai       | Kahan / Kaise |
 |---------------------|----------------|
 | Component create    | Admin → Components → New component |
-| Code likhna         | `components/site/<ComponentId>.js` |
+| Code likhna         | `components/site/<ComponentId>/<ComponentId>.js` |
 | Page par use karna | Admin → Pages → Edit page → Add Component → apna component choose karo |
 
 Header / Footer ki tarah hi naya component: **create → code add → page par use**.

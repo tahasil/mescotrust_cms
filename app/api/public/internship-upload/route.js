@@ -5,7 +5,7 @@ import { connectDB } from "@/lib/db";
 import InternshipSubmission from "@/models/InternshipSubmission";
 import { savePrivateUpload } from "@/lib/privateUploads";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
-import { isValidLocation, isValidPersonName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
+import { isValidLocation, isValidPersonName, isValidPhoneNumber, PHONE_ERROR, hasWords, WORDS_ERROR } from "@/lib/formValidation";
 
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 8 });
 export const dynamic = "force-dynamic";
@@ -178,6 +178,9 @@ export async function POST(req) {
     }
     if (currentCity && !isValidLocation(currentCity)) {
       return NextResponse.json({ error: "Please enter the name of your city or area" }, { status: 400 });
+    }
+    if ([startDate, statement].some((text) => text && !hasWords(text))) {
+      return NextResponse.json({ error: WORDS_ERROR }, { status: 400 });
     }
     if (!roleTitle) {
       return NextResponse.json(

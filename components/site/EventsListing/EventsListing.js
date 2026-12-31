@@ -13,6 +13,7 @@ import {
   FullWidthBackground,
   PageContainer,
   getColor,
+  getSmallButtonFill,
   getTextColor,
 } from "@/styles/Theme";
 import MediaImage from "@/components/shared/MediaImage";
@@ -677,7 +678,7 @@ export default function EventsListing(props) {
     "--events-border": themeColor(props?.eventsListingBorderColorKey, "Border"),
     "--events-control-bg": themeColor(props?.eventsListingControlBgColorKey, "White"),
     "--events-control-text": themeColor(props?.eventsListingControlTextColorKey, "Black"),
-    "--events-button-bg": themeColor(props?.eventsListingButtonBgColorKey, "Primary"),
+    "--events-button-bg": getSmallButtonFill(props?.eventsListingButtonBgColorKey || "Primary"),
     "--events-button-text": themeColor(props?.eventsListingButtonTextColorKey, "White"),
     "--events-button-hover-bg": themeColor(props?.eventsListingButtonHoverBgColorKey, "Primary Dark"),
     "--events-button-hover-text": themeColor(props?.eventsListingButtonHoverTextColorKey, "White"),

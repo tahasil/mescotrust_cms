@@ -671,13 +671,12 @@ export default function AdminFaqsPage() {
                 <Form.Item
                   name="category"
                   label="Category"
-                  rules={[{ required: true, message: "Please select or enter category" }]}
-                  extra="Select existing or type a new category"
+                  rules={[{ required: true, message: "Please choose a category" }]}
                 >
                   <Select
                     showSearch
                     allowClear
-                    placeholder="Select or enter category"
+                    placeholder="Choose a category"
                     options={categoryOptions}
                   />
                 </Form.Item>

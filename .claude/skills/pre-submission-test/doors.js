@@ -64,6 +64,16 @@ const open = async (address, headers = {}) => {
     }
   }
 
+  // Someone else's file, shown under the site's own address.
+  for (const { address } of routes("public").map((r) => ({ address: filled(r.address) }))) {
+    for (const file of ["https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", "https://placehold.co/64.png"]) {
+      const given = encodeURIComponent(file);
+      const a = await open(`${address}?src=${given}&url=${given}&file=${given}`);
+      tried += 1;
+      if (a.status === 200 && /pdf|image|octet/.test(a.type)) faults.push(`${address} fetches a file from any website and shows it here (${file})`);
+    }
+  }
+
   const open_to_all = [...routes("public"), ...routes("theme"), ...routes("events")].filter((r) => /export (async )?function GET|export const GET/.test(r.code) && !r.address.includes("["));
   for (const { address } of open_to_all) {
     const a = await open(address);

@@ -8,7 +8,7 @@ import "lightgallery/css/lightgallery.css";
 import "lightgallery/css/lg-thumbnail.css";
 import "lightgallery/css/lg-zoom.css";
 import "lightgallery/css/lg-fullscreen.css";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getSmallButtonFill, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
 
@@ -580,9 +580,8 @@ export default function PhotoGallery(props) {
   const navArrow = color(props?.photoGalleryNavArrowColorKey, "#fff");
   const modalTitleColor = color(props?.photoGalleryModalTitleColorKey, "#fff");
   const overlayText = color(props?.photoGalleryOverlayTextColorKey, "#fff");
-  const buttonBg = color(
-    props?.photoGalleryButtonBgColorKey || props?.photoGalleryNavButtonBgColorKey,
-    navBg,
+  const buttonBg = getSmallButtonFill(
+    props?.photoGalleryButtonBgColorKey || props?.photoGalleryNavButtonBgColorKey || props?.photoGalleryAccentColorKey || "primary",
   );
   const buttonText = color(
     props?.photoGalleryButtonTextColorKey || props?.photoGalleryNavArrowColorKey,
@@ -621,7 +620,7 @@ export default function PhotoGallery(props) {
     "--gallery-button-hover-border": color(props?.photoGalleryButtonHoverBorderColorKey, buttonBg),
     "--gallery-count-bg": color(props?.photoGalleryCountBgColorKey, "rgba(0,0,0,0.62)"),
     "--gallery-count-text": color(props?.photoGalleryCountTextColorKey, getColor("blackLight")),
-    "--gallery-view-more-bg": color(props?.photoGalleryViewMoreButtonBgColorKey, getColor("primary")),
+    "--gallery-view-more-bg": getSmallButtonFill(props?.photoGalleryViewMoreButtonBgColorKey || "primary"),
     "--gallery-view-more-text": color(props?.photoGalleryViewMoreButtonTextColorKey, "#fff"),
     "--gallery-columns": Math.floor(numberInRange(props?.photoGalleryColumns, 3, 2, 4)),
     "--gallery-grid-gap": numberInRange(props?.photoGalleryGridGap, 16, 0, 64),

@@ -291,7 +291,6 @@ const ViewerBody = styled.div`
   .sharedPdfViewer__toolbar button:focus-visible {
     border-color: rgba(255, 255, 255, 0.25);
     background: rgba(255, 255, 255, 0.12);
-    outline: none;
   }
 
   .sharedPdfViewer__toolbar button:disabled {
@@ -319,7 +318,6 @@ const ViewerBody = styled.div`
 
   .sharedPdfViewer__toolbar select:focus-visible {
     border-color: rgba(255, 255, 255, 0.5);
-    outline: none;
   }
 
   .sharedPdfViewer__toolbar select option {
@@ -426,7 +424,6 @@ const ViewerBody = styled.div`
   .sharedPdfViewer__sidebar > button:hover,
   .sharedPdfViewer__sidebar > button:focus-visible {
     background: rgba(255, 255, 255, 0.08);
-    outline: none;
   }
 
   .sharedPdfViewer__sidebar > button.isActive {
@@ -457,6 +454,13 @@ const ViewerBody = styled.div`
     scrollbar-gutter: stable;
     touch-action: pan-x pan-y;
     -webkit-overflow-scrolling: touch;
+  }
+
+  /* On its own: the rules above are for the mouse as well. */
+  .sharedPdfViewer__toolbar :focus-visible,
+  .sharedPdfViewer__sidebar > button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: -2px;
   }
 
   .sharedPdfViewer__viewport:focus-visible {

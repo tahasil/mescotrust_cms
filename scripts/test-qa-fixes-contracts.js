@@ -169,7 +169,7 @@ test("12. Search lists a notice once and mends words the PDF split", () => {
   assert.strictEqual(joinSplitWords("S hort Term. A long day", wordsOf("short along long")), "Short Term. A long day");
   // Settings, sample headings and switched-off titles aren't on the page, so search doesn't show them.
   assert.deepStrictEqual(
-    readText({ mainTitle: "Section Title", subTitle: "Subtitle", heading: "What is Lorem Ipsum?", revealStart: "top 86%", errorNameRequired: "Full name is required", fieldConfig: { zakat: { label: "Donation Category" } }, xTitle: "Hidden", xTitleEnabled: false, text: "Free clinics" }),
+    readText({ mainTitle: "Section Title", subTitle: "Subtitle", subTitle2: "Subtitle 2", heading: "What is Lorem Ipsum?", revealStart: "top 86%", errorNameRequired: "Full name is required", fieldConfig: { zakat: { label: "Donation Category" } }, xTitle: "Hidden", xTitleEnabled: false, text: "Free clinics" }),
     ["Free clinics"],
   );
   const pdf = read("lib/pdf/extractor.js");
@@ -467,5 +467,284 @@ test("29. An annual report is found under its card's title, year and cover, not 
     if (kept.env === undefined) delete process.env.MEDIA_PUBLIC_DIR;
     else process.env.MEDIA_PUBLIC_DIR = kept.env;
     fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("30. Send Now in the edit window of a saved notification really sends it", () => {
+  const save = read("components/admin/push-notifications/PushNotificationsModule.js").match(/const handleSubmitDrawer[\s\S]*?\n  };\n/)[0];
+  const sends = save.indexOf("fetch(`${url}/send`, { method: \"POST\" })");
+  assert.ok(sends > save.indexOf("body: JSON.stringify(values)"), "saved first, then sent");
+  assert.ok(sends < save.indexOf("Notification broadcast complete!"), "the message comes after sending");
+  assert.match(save, /if \(isEditing && values\.sendImmediately\)/, "a new one is sent by the route that creates it, not twice");
+});
+
+test("31. No page a visitor can call fetches an address that came with the request", async () => {
+  // The picture resizer and the PDF viewer both showed anyone's file under MESCO's address.
+  const reviewed = [
+    "app/api/media/[id]/route.js", // address from the media library
+    "app/media/[id]/route.js",
+    "app/api/public/recaptcha/script/route.js", // one fixed address
+    "app/api/public/social-wall/media/[id]/route.js", // address from an approved post, on a list of hosts
+  ];
+  const root = path.join(__dirname, "..");
+  const fetching = fs
+    .readdirSync(path.join(root, "app"), { recursive: true })
+    .map((file) => `app/${file.split(path.sep).join("/")}`)
+    .filter((file) => file.endsWith("/route.js") && !file.startsWith("app/api/admin/"))
+    .filter((file) => /\bfetch\(|https?\.(get|request)\(/.test(read(file)));
+  assert.deepStrictEqual(fetching.filter((file) => !reviewed.includes(file)), []);
+
+  // Next's "@/" alias and "next/server", which plain Node can't find by itself.
+  const hooks = require("node:module").registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === "next/server") return nextResolve("next/server.js", context);
+      if (!specifier.startsWith("@/")) return nextResolve(specifier, context);
+      return nextResolve(require("url").pathToFileURL(path.join(root, `${specifier.slice(2)}.js`)).href, context);
+    },
+  });
+  const { GET } = await loadEsm("app/api/public/notices/pdf/route.js");
+  hooks.deregister();
+  const { NextRequest } = require("next/server");
+  const open = (src) => GET(new NextRequest(`https://mesco.test/api/public/pdf-viewer?src=${encodeURIComponent(src)}`, { headers: { host: "mesco.test" } }));
+  const kept = { env: process.env.MEDIA_PUBLIC_DIR, fetch: global.fetch };
+  // The app remembers its first upload folder, which may be the one test 29 made. Never the real one.
+  const tmp = require("os").tmpdir();
+  process.env.MEDIA_PUBLIC_DIR = path.join(tmp, `mesco-pdf-${process.pid}`);
+  const folder = require("../lib/storage/localStorage").resolvePublicRoot();
+  assert.ok(folder.startsWith(tmp + path.sep) || folder.startsWith(path.resolve(tmp) + path.sep), folder);
+  fs.mkdirSync(path.join(folder, "uploads/careers"), { recursive: true });
+  for (const name of ["Annual Report.pdf", "careers/cv.pdf"]) fs.writeFileSync(path.join(folder, "uploads", name), "%PDF-1.4");
+  global.fetch = () => assert.fail("nothing is fetched");
+  try {
+    // 415 tells the viewer to open the address itself.
+    for (const src of ["https://example.com/a.pdf", "//example.com/uploads/a.pdf", "http://169.254.169.254/a.pdf"]) assert.equal((await open(src)).status, 415, src);
+    const own = await open("/uploads/Annual%20Report.pdf");
+    assert.equal(own.status, 200);
+    assert.equal(await own.text(), "%PDF-1.4");
+    assert.equal((await open("https://mesco.test/uploads/Annual%20Report.pdf")).status, 200);
+    assert.equal((await open("/uploads/gone.pdf")).status, 404);
+    for (const src of ["/uploads/careers/cv.pdf", "/uploads/%63areers/cv.pdf", "/uploads/%2563areers/cv.pdf", "/uploads/x/../careers/cv.pdf", "/etc/a.pdf"]) assert.ok([400, 404].includes((await open(src)).status), src);
+  } finally {
+    global.fetch = kept.fetch;
+    if (kept.env === undefined) delete process.env.MEDIA_PUBLIC_DIR;
+    else process.env.MEDIA_PUBLIC_DIR = kept.env;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("32. A page in the search results shows a real picture of it or none, never its faded banner background", async () => {
+  const Page = require("../models/Page");
+  const { searchPages } = require("../lib/search/unifiedSearch");
+  const original = Page.find;
+  const banner = { props: { title: "Scholarship", bgImage: "/faded.webp" } };
+  const pages = [
+    { _id: 1, slug: "a", title: "Careers", layout: [banner] },
+    { _id: 2, slug: "b", title: "Milestones", layout: [banner, { props: { title: "Our story", imageDesktop: "/school.jpg" } }] },
+    { _id: 3, slug: "c", title: "Zakat", meta: { metaImage: "/share.jpg" }, layout: [banner, { props: { image: "/other.jpg" } }] },
+  ];
+  Page.find = () => ({ lean: async () => pages });
+  try {
+    const found = await searchPages({ query: "scholarship", tokens: ["scholarship"], regex: /scholarship/i });
+    assert.deepEqual(found.map((r) => [r.title, r.image]), [["Careers", ""], ["Milestones", "/school.jpg"], ["Zakat", "/share.jpg"]]);
+  } finally {
+    Page.find = original;
+  }
+});
+
+test("33. A photo's rounded frame isn't put on a padded column, and the breadcrumb is readable when no colour is chosen", () => {
+  const root = path.join(__dirname, "..");
+  const files = fs.readdirSync(path.join(root, "components"), { recursive: true }).filter((f) => f.endsWith(".js"));
+  for (const file of files) {
+    const code = fs.readFileSync(path.join(root, "components", file), "utf8");
+    assert.doesNotMatch(code, /<Col\b[^>]*className="[^"]*fable-media/, file);
+  }
+  const css = fs.readFileSync(path.join(root, "app/globals.css"), "utf8");
+  const crumb = css.match(/\.fable-page-hero \.fable-page-hero__crumb \{([^}]*)\}/)[1];
+  assert.match(crumb, /\n\s*color: var\(--theme-cream, #fbfaf7\);/);
+});
+
+test("34. Small text on the site isn't drawn in the brand red or a light grey", () => {
+  const site = path.join(__dirname, "..");
+  const read = (file) => fs.readFileSync(path.join(site, file), "utf8");
+  // Section labels, names and dates go through the readable red, button fills through the darker one.
+  const slider = read("components/site/StoriesSlider/StoriesSlider.js");
+  for (const name of ["subtitle", "index", "name", "role"]) assert.match(slider, new RegExp(`"--story-${name}": textColor\\(`), name);
+  const news = read("components/site/LatestNews/LatestNews.js");
+  for (const name of ["sub-title", "tag"]) assert.match(news, new RegExp(`"--news-${name}": textColor\\(`), name);
+  const quotes = read("components/site/Testimonials/Testimonials.js");
+  for (const name of ["subtitle", "name", "role"]) assert.match(quotes, new RegExp(`"--q-${name}": textColor\\(`), name);
+  assert.match(read("components/site/CTABanner/CTABanner.js"), /button--primary \{\s*background: var\(--cta-banner-button\);/);
+  assert.match(read("components/site/Subscribe/Subscribe.js"), /"--finale-primary-bg":getSmallButtonFill\(/);
+  // A button's fill is behind small white text, so every section takes it from getSmallButtonFill.
+  const fills = [];
+  for (const folder of ["components/site", "components/blog", "components/events", "components/forms"]) {
+    for (const file of fs.readdirSync(path.join(site, folder), { recursive: true })) {
+      if (!file.endsWith(".js") || /EditForm|defaults|HomeHero2|StoriesSlider/.test(file)) continue;
+      for (const [line] of read(path.join(folder, file)).matchAll(/^.*(?:\b(?:color|getColor|resolveColor|themeColor|themedColor|componentColor|colorFromKey|colorValue)\([^)\n]*(?:Button|Btn|button|btn)(?:Bg|Background)ColorKey|(?:button|btn)-bg, var\(--primary-color).*$/gim)) {
+        if (!/hover|nav|remove|download|qr|secondary|slug|getSmallButtonFill/i.test(line)) fills.push(`${file}: ${line.trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(fills, []);
+  // Everywhere else: a plain rule with small type and one of these colours, outside hover, icons and placeholders.
+  const faint = /color:\s*(var\(--primary-color\b[^;]*|#e03c33|\$\{getColor\("primary"\)\}|rgba\(0, ?0, ?0, ?0?\.[1-4]\d*\)|#9[49]a3[ab][f8])\s*;/i;
+  const known = new Set(["cart-qty", "faq-clear-icon", "comment-avatar"]); // grey on the dark Donate bar (6 to 1), and two icons
+  const found = [];
+  for (const folder of ["components/site", "components/blog", "components/events", "components/forms", "components/alumni", "components/search", "components/donations"]) {
+    for (const file of fs.readdirSync(path.join(site, folder), { recursive: true })) {
+      if (!file.endsWith(".js") || file.includes("EditForm")) continue;
+      for (const [, name, body] of read(path.join(folder, file)).matchAll(/([^{}`;]*)\{([^{}]*(?:\$\{[^}]*\}[^{}]*)*)\}/g)) {
+        const size = body.match(/font-size:\s*(\d+(?:\.\d+)?)px/);
+        if (!size || Number(size[1]) >= 18 || !faint.test(body) || /hover|placeholder|::|icon|svg/i.test(name)) continue;
+        if (![...known].some((k) => name.includes(k))) found.push(`${file}: ${name.trim().split("\n").pop()}`);
+      }
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
+test("35. Search reads whole questions, matches words from their beginning, and puts the page about it first", async () => {
+  const { markedParts, queryMatcher, searchWords } = require("../lib/search/searchWords");
+  assert.deepEqual(searchWords("how can I get scholarship for college?"), ["scholarship", "college"]);
+  assert.deepEqual(searchWords("where is the clinic"), ["clinic"]);
+  assert.ok(queryMatcher("scholarship college").test("College fees and a scholarship"));
+  assert.ok(!queryMatcher("ration").test("Registration and collaboration"));
+  assert.ok(queryMatcher("clinics").test("Our clinic in Mumbra"));
+  assert.deepEqual(markedParts("Where ration kits and registration", "where is the ration").filter((p) => p.found).map((p) => p.text), ["ration"]);
+  // The results page runs in the visitor's browser: Safari before 16.4 can't read a lookbehind.
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../components/search/SearchResultsClient.js"), "utf8"), /wordRegex|queryMatcher|\(\?<[!=]/);
+
+  const { performUnifiedSearch } = require("../lib/search/unifiedSearch");
+  const models = ["Page", "Event", "Blog", "BlogCategory", "PdfSearchIndex"].map((name) => require(`../models/${name}`));
+  const kept = models.map((model) => model.find);
+  const keptOne = models[0].findOne;
+  const keptDb = global.mongoose;
+  const list = (rows) => ({ lean: async () => rows, sort: () => list(rows), limit: () => list(rows), select: () => list(rows), populate: () => list(rows) });
+  const page = (title, text) => ({ _id: title, slug: title.toLowerCase().replace(/ /g, "-"), title, layout: [{ props: { paragraph: text } }] });
+  const pages = [
+    page("Alumni", "Did a scholarship help you?"),
+    page("Contact Us", "Scholarships, dialysis and more"),
+    page("Educational Support", "Scholarship for college. A scholarship covers fees. Each scholarship is renewed. Scholarship rules"),
+    page("Medical Aid", "Dialysis support. Dialysis for six months. Dialysis centres. Dialysis lottery"),
+  ];
+  const report = { _id: "r", url: "/r.pdf", title: "Annual Report 2024-25", year: "2024-25", category: "annual-report", extractedText: "dialysis scholarship ".repeat(60) };
+  global.mongoose = { conn: {}, promise: null };
+  models.forEach((model) => { model.find = (query) => list(model.modelName === "Page" && !query?.$or ? pages : model.modelName === "PdfSearchIndex" ? [report] : []); });
+  models[0].findOne = () => list(null);
+  try {
+    const titles = async (query) => (await performUnifiedSearch({ query })).items.map((item) => item.title);
+    assert.deepEqual((await titles("dialysis")).slice(0, 2), ["Medical Aid", "Annual Report 2024-25"]);
+    assert.equal((await titles("scholarship"))[0], "Educational Support");
+    assert.equal((await titles("my grandmother needs dialysis"))[0], "Medical Aid");
+    assert.equal((await titles("how can i get scholarship for college"))[0], "Educational Support");
+    assert.deepEqual(await titles("zzzz qqqq"), []);
+  } finally {
+    models.forEach((model, i) => { model.find = kept[i]; });
+    models[0].findOne = keptOne;
+    global.mongoose = keptDb;
+  }
+  const chat = fs.readFileSync(path.join(__dirname, "../lib/chatbot/service.js"), "utf8");
+  assert.doesNotMatch(chat, /\b(question|answer|value)\.includes\(query/);
+  assert.match(chat, /if \(!ranked\.length\) \{[^]{0,200}searchWords\(query\)/);
+});
+
+
+test("36. keyboard: no loading screen on a jump within the page, sliders wait, copies and the cookie banner in order", () => {
+  const loader = read("components/site/PageTransitionLoader.js");
+  const onPopState = loader.slice(loader.indexOf("const onPopState = () => {"), loader.indexOf("const onPageShow"));
+  let started = 0;
+  const window = { location: { pathname: "/faq", search: "" } };
+  const pop = new Function("window", "placeRef", "startNavigationLoader", `${onPopState}; return onPopState;`)(window, { current: "/faq" }, () => { started += 1; });
+  pop();
+  assert.strictEqual(started, 0, "Skip to main content stays on the page");
+  window.location.pathname = "/blog";
+  pop();
+  assert.strictEqual(started, 1, "Back to another page still shows it");
+
+  for (const file of ["components/site/EventsSlider/EventsSlider.js", "components/site/HomeHero/HomeHero.js"]) assert.match(read(file), /\n\s+pauseOnFocus\n/, file);
+  assert.match(read("components/site/Testimonials/Testimonials.js"), /if \(!autoplay \|\| tipIndex !== null/, "an open quote stays open");
+  assert.match(read("components/site/HomeSlider/HomeSlider.js"), /querySelector\(":focus-visible"\)\) goTo/);
+  // The bars are thin lines with an invisible edge: "background" would paint the edge as well.
+  for (const file of ["HomeSlider.js", "Style2.js"]) {
+    const rules = [...read(`components/site/HomeSlider/${file}`).matchAll(/\.home-slider-rail button(?:\.is-active)? \{([^}]*)\}/g)].map((m) => m[1]);
+    for (const rule of rules.filter((r) => /!important/.test(r) && !/background-clip/.test(r))) assert.doesNotMatch(rule, /[\s;]background:/, file);
+    // With 10px of invisible edge on both sides, anything under 24px leaves no line to see (phones, 31 Dec).
+    const widths = rules.flatMap((r) => [...r.matchAll(/(?:^|[\s;])width: ([\d.]+)px/g)].map((m) => Number(m[1])));
+    assert.ok(widths.length >= 2, `${file}: found the widths`);
+    for (const width of widths) assert.ok(width >= 24, `${file}: a slide button is ${width}px wide`);
+  }
+  assert.match(read("components/layout/PublicShell.js"), /^ {2}useSlideTabOrder\(\);/m);
+  const layout = read("app/(site)/layout.js");
+  assert.ok(layout.indexOf("<CookieConsent />") < layout.indexOf("<PublicShell\n"), "the cookie banner comes before the menu");
+  assert.match(read("app/globals.css"), /html:has\(\.public-site\) \{\s*scroll-padding-top: 100px;/);
+  assert.match(read("app/globals.css"), /\.public-site a:focus-visible \{\s*outline: revert;/);
+});
+
+test("37. the impact numbers are in the page itself, not 0", () => {
+  const source = read("components/site/OurImpact/OurImpact.js");
+  const cell = source.slice(source.indexOf('className="impactNumber"'), source.indexOf('className="impactLabel"'));
+  assert.doesNotMatch(cell, /"0"/);
+  assert.match(cell, /aria-label=\{number\(item\?\.number, 0\)\.toLocaleString\(locale\)\}/);
+});
+
+test("38. whatever opens over the page takes the keyboard along and gives it back when it closes", async () => {
+  const { JSDOM } = require("jsdom");
+  const { window } = new JSDOM(`<button id="opener">Open</button><div id="panel" tabindex="-1"><button id="first">A</button><a id="last" href="/b">B</a></div>`);
+  const { document } = window;
+  const el = (id) => document.getElementById(id);
+  for (const id of ["first", "last"]) el(id).getClientRects = () => [1];
+  const source = read("components/common/useDialogFocus.js").replace(/^import .*\n/m, "").replace("export function useDialogFocus", "return function useDialogFocus");
+  let close;
+  const useDialogFocus = new Function("useEffect", "document", "window", source)((effect) => { close = effect(); }, document, { setTimeout: (run) => run() });
+  const tab = (shiftKey = false) => {
+    const event = new window.KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    return document.activeElement.id;
+  };
+  el("opener").focus();
+  useDialogFocus(true, { current: el("panel") });
+  assert.strictEqual(document.activeElement.id, "panel");
+  assert.strictEqual(tab(true), "last", "Shift+Tab from the start goes round to the end");
+  assert.strictEqual(tab(), "first", "and Tab from the end to the start");
+  close();
+  assert.strictEqual(document.activeElement.id, "opener");
+
+  const menu = read("components/appearance/ResponsiveHeaderStyle.js").split("export const MobileMenu = styled.div`")[1].split("`;")[0];
+  assert.match(menu, /visibility: \$\{\(props\) => \(props\.\$open \? "visible" : "hidden"\)\}/, "the closed phone menu is out of the Tab order");
+
+  // These look after the keyboard themselves: <dialog> does it, or they open without being asked.
+  const own = ["appearance/FooterFeedback.js", "layout/RoutePopupHost.js", "site/CookieConsent/CookieConsent.js", "site/PushNotification/PushNotificationWidget.js", "site/Videogallery/Videogallery.js"];
+  const dialogs = fs.readdirSync(path.join(__dirname, "..", "components"), { recursive: true })
+    .filter((file) => file.endsWith(".js") && !file.startsWith("admin") && !file.endsWith("EditForm.js") && /role="dialog"|<dialog/.test(read(`components/${file}`)));
+  assert.ok(dialogs.length > 8, "the search still finds them");
+  assert.deepStrictEqual(dialogs.filter((file) => !own.includes(file) && !/useDialogFocus\(/.test(read(`components/${file}`))), []);
+});
+
+test("39. Donate keeps the cursor while it looks a donor up, says the new total, and Esc closes a main menu", () => {
+  const donate = read("components/site/DonateNow/DonateNow.js");
+  assert.match(donate, /readOnly=\{key === "lookup" && lookupState\.loading\}\s*disabled=\{key !== "lookup" && disabled\}/);
+  assert.match(donate, /role="status">\{spokenTotal\}</);
+  assert.strictEqual(donate.split("giveBack();").length - 1, 2, "after a refusal and after a lost connection");
+  const header = read("components/appearance/AppearanceHeader.js");
+  const [hover, closed] = [".appearance-nav-item:hover .appearance-dropdown,", ".appearance-nav-item.is-closed .appearance-dropdown {"].map((rule) => header.indexOf(rule));
+  assert.ok(hover > 0 && closed > hover, "the closed rule comes last, or the open one wins");
+});
+
+test("40. nothing on the site takes the ring away from a button the keyboard is on, and every slider waits", () => {
+  const files = ["components", "app"].flatMap((folder) => fs.readdirSync(path.join(__dirname, "..", folder), { recursive: true }).map((file) => `${folder}/${file}`))
+    .filter((file) => /\.(js|tsx|css)$/.test(file) && !/\/admin\/|EditForm/.test(file));
+  assert.ok(files.length > 200, "the search still finds them");
+  const bare = files.flatMap((file) => {
+    const source = read(file);
+    return [...source.matchAll(/([^{};]*:focus-visible)\s*\{([^{}]*)\}/g)]
+      .filter(([, selector, body]) => /outline: (?:none|0)\b/.test(body) && !/box-shadow: (?!none)/.test(body) && !/cms-header-nav-custom-trigger/.test(selector))
+      .map(([, selector]) => `${file}: ${selector.trim().split("\n").pop().trim()}`);
+  });
+  assert.deepStrictEqual(bare, []);
+  for (const file of ["components/blog/BlogComments.js", "components/site/VolunteersFeedback/VolunteersFeedback.js", "components/site/Volunteer/Volunteer.js"]) {
+    assert.match(read(file), /&?:focus \{[^}]*(?:border-color|box-shadow): [^;]*--primary-text-color/, file);
+  }
+  for (const file of ["components/site/StoriesSlider/StoriesSlider.js", "components/cms/blocks/Slider.js"]) {
+    assert.match(read(file), /onFocus=\{\(event\) => event\.target\.matches\(":focus-visible"\) && setPaused\(true\)\}\s*onBlur=\{\(\) => setPaused\(false\)\}/, file);
   }
 });

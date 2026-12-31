@@ -6,6 +6,7 @@ import { PlusOutlined, SearchOutlined, CloseCircleOutlined } from "@ant-design/i
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   getTextColor,
   MainTitle,
   PageContainer,
@@ -361,9 +362,9 @@ export default function Faqs(props) {
   const subTitleColor = subTitleColorKey ? getColor(subTitleColorKey) : undefined;
 
   // Frontend color options configured in FAQs Management Edit Colors drawer
-  const categoryBtnBgColor = merged?.faqsCategoryBtnBgColorKey ? getColor(merged.faqsCategoryBtnBgColorKey) : undefined;
+  const categoryBtnBgColor = merged?.faqsCategoryBtnBgColorKey ? getSmallButtonFill(merged.faqsCategoryBtnBgColorKey) : undefined;
   const categoryBtnTextColor = merged?.faqsCategoryBtnTextColorKey ? getColor(merged.faqsCategoryBtnTextColorKey) : undefined;
-  const categoryActiveBtnBgColor = merged?.faqsCategoryActiveBtnBgColorKey ? getColor(merged.faqsCategoryActiveBtnBgColorKey) : undefined;
+  const categoryActiveBtnBgColor = merged?.faqsCategoryActiveBtnBgColorKey ? getSmallButtonFill(merged.faqsCategoryActiveBtnBgColorKey) : undefined;
   const categoryActiveBtnTextColor = merged?.faqsCategoryActiveBtnTextColorKey ? getColor(merged.faqsCategoryActiveBtnTextColorKey) : undefined;
   const questionTextColor = merged?.faqsQuestionTextColorKey ? getColor(merged.faqsQuestionTextColorKey) : undefined;
   const answerTextColor = merged?.faqsAnswerTextColorKey ? getColor(merged.faqsAnswerTextColorKey) : undefined;

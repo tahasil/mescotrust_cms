@@ -5,7 +5,7 @@ import styled from "styled-components";
 import { useRouter } from "next/navigation";
 import { Row, Col } from "antd";
 import { RightCircleFilled } from "@ant-design/icons";
-import { getColor, PageContainer, ThemeButton } from "@/styles/Theme";
+import { getColor, getSmallButtonFill, PageContainer, ThemeButton } from "@/styles/Theme";
 import CircularSlider from "@/components/site/CircularSlider";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 
@@ -114,7 +114,7 @@ export default function HomeHero2(props) {
     buttonBgColorKey || buttonTextColorKey
       ? {
           ...(buttonBgColorKey
-            ? { background: getColor(buttonBgColorKey) }
+            ? { background: getSmallButtonFill(buttonBgColorKey) }
             : {}),
           ...(buttonTextColorKey
             ? { color: getColor(buttonTextColorKey) }

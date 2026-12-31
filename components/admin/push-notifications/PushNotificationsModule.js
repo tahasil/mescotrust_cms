@@ -397,6 +397,13 @@ export default function PushNotificationsModule() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Operation failed.");
 
+      // Saving a new notification also sends it when asked to. Saving a draft that exists only saves it.
+      if (isEditing && values.sendImmediately) {
+        const sendRes = await fetch(`${url}/send`, { method: "POST" });
+        const sent = await sendRes.json();
+        if (!sendRes.ok) throw new Error(sent.error || "Your changes are saved, but sending failed.");
+      }
+
       if (values.sendImmediately) {
         message.success("Notification broadcast complete!");
       } else {

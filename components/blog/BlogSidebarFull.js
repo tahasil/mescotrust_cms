@@ -96,7 +96,6 @@ export default function BlogSidebarFull({
               border: "1px solid rgba(0,0,0,0.12)",
               borderRadius: 6,
               fontSize: 14,
-              outline: "none",
             }}
           />
           {categorySlug && (
@@ -108,7 +107,7 @@ export default function BlogSidebarFull({
               padding: "9px 18px",
               border: "none",
               borderRadius: 6,
-              background: "var(--blog-sidebar-search-button, var(--primary-color, #8b1a1a))",
+              background: "var(--blog-sidebar-search-button, var(--primary-text-color, #8b1a1a))",
               color: "#fff",
               fontSize: 13,
               fontWeight: 600,

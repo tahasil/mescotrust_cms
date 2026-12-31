@@ -9,6 +9,8 @@ import {
   isValidName,
   isValidPhoneNumber,
   normalizeText,
+  hasWords,
+  WORDS_ERROR,
 } from "@/lib/formValidation";
 import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import { DEFAULT_VOLUNTEERS_FEEDBACK_PROPS } from "./constants";
@@ -626,7 +628,7 @@ export default function VolunteersFeedback(props = {}) {
     if (!payload.message) nextErrors.message = errorMessageRequired;
     else if (!hasMinText(payload.message, messageMinLength)) {
       nextErrors.message = errorMessageMin;
-    }
+    } else if (!hasWords(payload.message)) nextErrors.message = WORDS_ERROR;
     return nextErrors;
   };
 
@@ -973,8 +975,8 @@ const FieldInput = styled.input`
     box-shadow 0.2s ease;
 
   &:focus {
-    border-color: var(--vf-input-border);
-    box-shadow: 0 0 0 3px rgba(224, 60, 51, 0.1);
+    border-color: var(--primary-text-color, #c0322a);
+    box-shadow: 0 0 0 3px rgba(192, 50, 42, 0.15);
   }
 
   &::placeholder {
@@ -1004,8 +1006,8 @@ const FieldTextArea = styled.textarea`
     box-shadow 0.2s ease;
 
   &:focus {
-    border-color: var(--vf-input-border);
-    box-shadow: 0 0 0 3px rgba(224, 60, 51, 0.1);
+    border-color: var(--primary-text-color, #c0322a);
+    box-shadow: 0 0 0 3px rgba(192, 50, 42, 0.15);
   }
 
   &::placeholder {

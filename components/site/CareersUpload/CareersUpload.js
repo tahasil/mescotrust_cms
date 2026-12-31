@@ -17,6 +17,7 @@ import styled, { createGlobalStyle } from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   MainTitle,
   PageContainer,
   SubTitle,
@@ -30,6 +31,7 @@ import {
   isValidPhoneNumber,
   normalizeText,
   PHONE_ERROR,
+  wordsRule,
 } from "@/lib/formValidation";
 import FormSelect from "@/components/common/FormSelect";
 import { resolveFormRoles } from "@/lib/careers/openings";
@@ -427,7 +429,7 @@ export default function CareersUpload(props = {}) {
   const labelColorKey = (props?.careersUploadLabelColorKey ?? "").toString().trim();
   const labelColor = labelColorKey ? getColor(labelColorKey) : "rgba(0, 0, 0, 0.85)";
   const buttonBgColorKey = (props?.careersUploadButtonBgColorKey ?? "").toString().trim();
-  const buttonBgColor = buttonBgColorKey ? getColor(buttonBgColorKey) : getColor("secondary");
+  const buttonBgColor = buttonBgColorKey ? getSmallButtonFill(buttonBgColorKey) : getColor("secondary");
   const buttonTextColorKey = (props?.careersUploadButtonTextColorKey ?? "").toString().trim();
   const buttonTextColor = buttonTextColorKey ? getColor(buttonTextColorKey) : "#ffffff";
 
@@ -988,7 +990,7 @@ export default function CareersUpload(props = {}) {
                           <Row gutter={[16, 0]}>
                             {showQualification && (
                               <Col xs={24} sm={showExperience ? 12 : 24}>
-                                <Form.Item name="qualification" label="Highest Qualification">
+                                <Form.Item name="qualification" label="Highest Qualification" rules={[wordsRule]}>
                                   <Input size="large" placeholder="Enter highest qualification..." />
                                 </Form.Item>
                               </Col>
@@ -1035,7 +1037,7 @@ export default function CareersUpload(props = {}) {
                         {showCoverLetter && (
                           <Row gutter={[16, 0]}>
                             <Col span={24}>
-                              <Form.Item name="coverLetter" label="Message">
+                              <Form.Item name="coverLetter" label="Message" rules={[wordsRule]}>
                                 <TextArea
                                   size="large"
                                   rows={4}

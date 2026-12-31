@@ -3,6 +3,7 @@
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   PageContainer,
 } from "@/styles/Theme";
 import ContactForm from "@/components/forms/ContactForm";
@@ -62,7 +63,7 @@ export default function ContactUs(props) {
   const formHeadingColorKey = (props?.contactUsFormHeadingColorKey ?? "").toString().trim();
   const formHeadingColor = formHeadingColorKey ? getColor(formHeadingColorKey) : undefined;
   const btnBgColorKey = (props?.contactUsBtnBgColorKey ?? "").toString().trim();
-  const btnBgColor = btnBgColorKey ? getColor(btnBgColorKey) : undefined;
+  const btnBgColor = btnBgColorKey ? getSmallButtonFill(btnBgColorKey) : undefined;
   const btnTextColorKey = (props?.contactUsBtnTextColorKey ?? "").toString().trim();
   const btnTextColor = btnTextColorKey ? getColor(btnTextColorKey) : undefined;
   const resolveColor = (key, fallback) => {

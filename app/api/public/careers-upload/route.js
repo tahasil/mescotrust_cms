@@ -7,7 +7,7 @@ import Page from "@/models/Page";
 import { withoutHiddenBlocks } from "@/lib/visibleBlocks";
 import { savePrivateUpload } from "@/lib/privateUploads";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
-import { isValidLocation, isValidPersonName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
+import { isValidLocation, isValidPersonName, isValidPhoneNumber, PHONE_ERROR, hasWords, WORDS_ERROR } from "@/lib/formValidation";
 import { getBlockName, getPageOpeningContext, isRoleAllowed, resolveFormRoles } from "@/lib/careers/openings";
 
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 8 });
@@ -172,6 +172,9 @@ export async function POST(req) {
     }
     if (currentCity && !isValidLocation(currentCity)) {
       return NextResponse.json({ error: "Please enter the name of your city or area" }, { status: 400 });
+    }
+    if ([qualification, coverLetter].some((text) => text && !hasWords(text))) {
+      return NextResponse.json({ error: WORDS_ERROR }, { status: 400 });
     }
 
     // Role & position validation:

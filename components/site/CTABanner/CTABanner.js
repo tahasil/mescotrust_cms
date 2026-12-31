@@ -1,6 +1,6 @@
 "use client";
 
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getSmallButtonFill, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import {
   isPdfDocumentUrl,
@@ -93,6 +93,8 @@ export default function CTABanner(props) {
             "--cta-banner-dark": getColor("dark"),
             "--cta-banner-cream": getColor("cream"),
             "--cta-banner-accent": getColor("primary"),
+            // The brand red behind small white text is just short of readable.
+            "--cta-banner-button": getSmallButtonFill("primary"),
             "--cta-banner-accent-hover": getColor("primaryDark"),
             "--cta-banner-accent-soft": props?.titleHighlightColorKey
               ? getColor(props.titleHighlightColorKey)
@@ -195,7 +197,7 @@ export default function CTABanner(props) {
             transform: scale(0.97);
           }
           .ctaBanner__button--primary {
-            background: var(--cta-banner-accent);
+            background: var(--cta-banner-button);
             color: #fff;
             box-shadow: 0 14px 30px rgba(224, 60, 51, 0.28);
           }

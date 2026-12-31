@@ -35,7 +35,7 @@ const SHARE_OPTIONS: ShareOption[] = [
   { platform: "facebook", label: "Facebook", icon: <FacebookFilled /> },
   {
     platform: "x",
-    label: "X",
+    label: "X (Twitter)",
     icon: <span className="social-share-x-icon" aria-hidden>X</span>,
   },
   { platform: "linkedin", label: "LinkedIn", icon: <LinkedinFilled /> },

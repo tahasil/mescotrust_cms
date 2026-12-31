@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import styled, { keyframes } from "styled-components";
 import SafeHtml from "@/components/cms/SafeHtml";
-import { FullWidthBackground, getColor, getTextColor, MainTitle, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getSmallButtonFill, getTextColor, MainTitle, PageContainer } from "@/styles/Theme";
 import BlogSidebarFull from "@/components/blog/BlogSidebarFull";
 import MediaImage from "@/components/shared/MediaImage";
 import SocialShare from "@/components/common/SocialShare";
@@ -218,9 +218,9 @@ export default function BlogDetails(props) {
     "--blog-detail-accent": color(props?.blogDetailsAccentColorKey, "var(--primary-color, #8b1a1a)"),
     // Small accent text (category, tag hover): the brand red is under 4.5:1 here.
     "--blog-detail-accent-text": getTextColor(text(props?.blogDetailsAccentColorKey) || "primary"),
-    "--blog-sidebar-search-button": color(props?.blogDetailsSearchButtonColorKey, "var(--blog-detail-accent)"),
+    "--blog-sidebar-search-button": getSmallButtonFill(props?.blogDetailsSearchButtonColorKey || props?.blogDetailsAccentColorKey || "primary"),
     "--blog-sidebar-link": color(props?.blogDetailsSidebarLinkColorKey, "var(--blog-detail-text)"),
-    "--blog-post-button-bg": color(props?.blogDetailsPostButtonBgColorKey, "var(--blog-detail-accent)"),
+    "--blog-post-button-bg": getSmallButtonFill(props?.blogDetailsPostButtonBgColorKey || props?.blogDetailsAccentColorKey || "primary"),
     "--blog-post-button-text": color(props?.blogDetailsPostButtonTextColorKey, "#fff"),
     "--blog-detail-surface": color(props?.blogDetailsSurfaceColorKey, "rgba(0,0,0,0.04)"),
     "--blog-detail-border": color(props?.blogDetailsBorderColorKey, "rgba(0,0,0,0.06)"),

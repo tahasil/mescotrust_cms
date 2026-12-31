@@ -85,7 +85,7 @@ const ContentArea = styled.div`
     align-items: center;
     gap: 6px;
     font-size: 13px;
-    color: rgba(0, 0, 0, 0.45);
+    color: rgba(0, 0, 0, 0.6);
     @media (max-width: 576px) {
       font-size: 10px;
       white-space: normal;

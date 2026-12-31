@@ -1,5 +1,7 @@
 # MESCO Trust CMS — Client Documentation / Flow Requests
 
+> The `docs/admin-manual/` files linked here were removed on 31 December 2026. The same topics are in the admin under **Documentation**, in the Pages, Sliders and Menus guides.
+
 Source: `MESCO_QA_Full_Audit_Report_17-23.pdf` (QA audit, 17–23 Sep 2026)
 Purpose: list of **flow documents / SOPs** the client needs from the development team,
 mapped to the audit items that triggered them.

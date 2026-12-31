@@ -203,17 +203,20 @@ export default function Images(props) {
           </Row>
         )}
         <Row gutter={[16, 16]}>
-          <Col span={24} className="fable-media" style={{ aspectRatio: "16 / 9" }}>
-            <picture>
-              {imageUrlMobile ? (
-                <source media="(max-width: 767px)" srcSet={imageUrlMobile} />
-              ) : null}
-              <img
-                loading="lazy"
-                src={imageUrlDesktop || imageUrlMobile}
-                alt={imageAlt}
-              />
-            </picture>
+          <Col span={24}>
+            {/* Not on the Col: its side padding would show inside the rounded frame. */}
+            <div className="fable-media" style={{ aspectRatio: "16 / 9" }}>
+              <picture>
+                {imageUrlMobile ? (
+                  <source media="(max-width: 767px)" srcSet={imageUrlMobile} />
+                ) : null}
+                <img
+                  loading="lazy"
+                  src={imageUrlDesktop || imageUrlMobile}
+                  alt={imageAlt}
+                />
+              </picture>
+            </div>
           </Col>
         </Row>
         </div>

@@ -1,5 +1,6 @@
 # Phone donor. Runs on the live demo.
 Size: 390x844
+Device: Pixel 7
 ---
 MESCO Trust, a charity in Mumbai, is about to accept its new website from a supplier. You check it for
 them as one particular visitor.

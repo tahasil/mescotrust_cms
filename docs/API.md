@@ -8,10 +8,12 @@ All API routes live under `/api/`. The convention is:
 
 | Prefix | Auth | Purpose |
 |--------|------|---------|
-| `/api/public/*` | None (public) | Read-only endpoints for published content |
+| `/api/public/*` | None (public) | Published content, and what visitors send: forms, applications, comments, RSVPs. Rate limited |
 | `/api/admin/*` | JWT (NextAuth) | Protected CRUD endpoints for admin panel |
 | `/api/theme` | GET: public, PUT: Admin | Theme configuration |
-| `/api/admin/appearance/[module]` | GET, PUT: Admin | Independent Appearance Header/Footer configuration (`module`: `header` or `footer`) |
+| `/api/admin/appearance/[module]` | GET, PUT: Admin | Appearance Header Ribbon, Header and Footer |
+| `/api/payment/*` | None, checked per step | Donations and the gateways' callbacks. See [TECHNICAL_DESIGN.md](./TECHNICAL_DESIGN.md) section 4 |
+| `/api/cron/social-wall` | `SOCIAL_WALL_CRON_SECRET` | Scheduled fetch of social posts |
 | `/api/contact` | None (rate-limited) | Contact form submission |
 | `/api/health` | None | Health check (DB connectivity) |
 | `/api/auth/*` | NextAuth internal | Authentication (login/session) |
@@ -27,12 +29,46 @@ All API routes live under `/api/`. The convention is:
 | GET | `/api/public/blogs/[slug]` | Single published blog post by slug, with the same fields. |
 | GET | `/api/public/blog-categories` | All blog categories |
 | GET | `/api/public/menus?name=header` | Menu by name (e.g. header, footer) |
-| GET | `/api/public/search?q=term` | Search pages and posts by title/slug/excerpt |
+| GET | `/api/public/search?q=term` | Search pages, events, blog posts, news and annual report PDFs, including the text inside them (`lib/search/unifiedSearch.js`). An annual report shows the title, year and cover of its card on the Annual Reports page |
 | GET | `/api/public/latest-image-gallery?source=featured\|latest` | Photos for the Latest Image Gallery section, at most 16: `{ images: [{ url, alt }], source }`. `featured` (default, also used for any other value) returns only album photos marked Featured (`feature = 1`) in Admin > Gallery, most recently updated first; `latest` returns the newest photos from every album, starred or not. Reads the most recently updated image gallery (published or draft), falling back to the PhotoGallery component. Not cached. On error: 200 `{ images: [] }`. |
 | GET | `/api/public/internship-upload/openings` | Internship openings the Careers section can list next to its jobs (Careers "Also show internship openings" switch). Taken from the most recently updated published page that has an `InternshipUpload` block: its Careers cards with opening type Internship when the page has a Careers section, otherwise the roles saved on the form block. `{ path, openings: [{ title, kind: "internship", department, location, type }] }`, where `path` is that page's address (`/` for `home`). No such page: `{ path: "", openings: [] }`. Not cached. 500 with the same empty shape on error. |
 | GET | `/api/theme` | Active theme configuration. Signed in, it also has every section's saved settings, for the admin editors |
 | GET | `/media/[id]?size=original&format=auto` | Stable media delivery endpoint (`format=auto` prefers WebP, then AVIF, then original/JPG). Legacy size names are accepted and resolved to original. |
 | GET | `/api/health` | Database connectivity check (200 or 503) |
+
+### Other public routes
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/public/faqs` | Published FAQs, by category or search |
+| GET | `/api/public/teams/[shortcode]`, `/api/public/galleries/[slugOrShortcode]`, `/api/public/testimonials/[shortcode]` | One team, gallery or testimonial group. 404 unless published |
+| GET | `/api/public/testimonial-items` | The shared testimonials |
+| GET | `/api/events` | Published events (`lib/events/publicEventsQuery.js`) |
+| GET | `/api/public/popups` | Published pop-ups |
+| GET | `/api/public/site-components` | Sections shown on every page: `{ before, after }` |
+| GET | `/api/theme/[componentId]` | One section's saved settings. `home-hero`, `marquee`, `subscribe`, `header` and `footer` have routes of their own. PUT is for Admins |
+| GET/POST | `/api/public/blogs/[slug]/comments` | Approved comments of a post, or send one for approval |
+| GET | `/api/public/blog-comments` | Approved comments per post, or `?recent=<n>` for the latest |
+| POST | `/api/public/careers-upload`, `/api/public/internship-upload` | Application with a CV (multipart). The CV goes to `private-uploads/`, never under `public/` |
+| POST | `/api/public/event-registrations` | Register for an event |
+| POST | `/api/public/volunteers-feedback` | Volunteers feedback form |
+| POST | `/api/subscribe` | Newsletter sign-up |
+| GET | `/api/public/forms/[formId]/captcha` | Captcha for a form |
+| GET | `/api/public/recaptcha/script` | Google's reCAPTCHA script |
+| GET | `/api/public/pdf-viewer?src=` | A PDF of this site for the viewer, with byte ranges (`/api/public/notices/pdf` is the same route). Only `/uploads/*.pdf` and `/media/<id>`: 415 for other websites and other file types, which the viewer then opens at their own address |
+| GET | `/uploads/[...path]` | Files added to `public/uploads` while the site runs |
+| GET | `/api/media/[id]` | Same file as `/media/[id]` |
+| GET/POST | `/api/public/social-wall`, `/api/public/social-wall/feed` | Approved social posts |
+| GET | `/api/public/social-wall/platforms`, `/api/public/social-wall/media/[id]` | Platforms switched on, and a post's picture or video |
+| POST/DELETE | `/api/public/push-subscription` | Turn browser notifications on or off |
+| GET | `/api/public/push-subscription/settings`, `/api/public/push-subscription/vapid-key` | What the notifications card shows, and the public key |
+| GET | `/api/public/chatbot/settings`, `/api/public/chatbot/faqs/root`, `/api/public/chatbot/faqs/[id]`, `/api/public/chatbot/faqs/by-slug/[slug]`, `/api/public/chatbot/featured`, `/api/public/chatbot/popular`, `/api/public/chatbot/search` | The chat window's settings, topics and answers |
+| GET/POST | `/api/public/chatbot/conversations`, `/api/public/chatbot/conversations/[sessionId]/messages` | A visitor's chat |
+| POST | `/api/public/chatbot/events` | Chat usage counts |
+| POST | `/api/payment/initiate` | Start a donation |
+| GET/POST | `/api/payment/donor-lookup` | Returning donor check |
+| GET/POST | `/api/payment/callback`, `/api/payment/razorpay/callback` | Where CCAvenue and Razorpay send the donor back |
+| GET | `/sitemap.xml`, `/robots.txt` | Edited in Admin > System > Settings |
 
 ### Public form page
 
@@ -201,6 +237,39 @@ All admin APIs require authentication via JWT and the operation-specific permiss
 | GET/POST/DELETE | `/api/admin/fonts` | Admin, Editor | List/upload/delete custom fonts |
 
 Every export is sent directly in the response, whatever its size. Cells starting with `= + - @` get a `'` in front so they can't run as formulas (plain numbers and phone numbers are left as they are).
+
+### Other admin routes
+
+The permission comes from `lib/rbac/catalog.js`: the module in the table plus the action for the method (GET view, POST create, PUT/PATCH edit, DELETE delete, `/export` export_data).
+
+| Method | Endpoint | Module | Description |
+|--------|----------|--------|-------------|
+| GET | `/api/admin/dashboard` | dashboard | Dashboard data, limited to what the person can open |
+| GET/POST, GET/PUT/DELETE | `/api/admin/events`, `/api/admin/events/[id]` | events | Events. A changed address keeps the old one as a redirect, as for blog posts |
+| POST | `/api/admin/blogs/[id]/workflow`, `/api/admin/events/[id]/workflow` | blogs, events | Send for review, approve, ask for changes, reject, publish, unpublish |
+| GET | `/api/admin/workflow/notifications` | any signed-in user | Posts and events waiting for this person |
+| GET/PATCH/DELETE | `/api/admin/blog-comments` | blogs | Moderate comments |
+| GET/POST, GET/PUT/DELETE | `/api/admin/faqs`, `/api/admin/faqs/[id]` | faqs | FAQs. `POST /api/admin/faqs/seed` adds the missing default ones |
+| GET/POST, GET/PUT/DELETE | `/api/admin/teams`, `/api/admin/teams/[id]` | team | Teams |
+| GET/POST, GET/PUT/DELETE | `/api/admin/galleries`, `/api/admin/galleries/[id]` | gallery | Galleries |
+| GET/POST, GET/PUT/DELETE | `/api/admin/testimonials`, `/api/admin/testimonials/[id]` | testimonials | Testimonial groups |
+| GET/POST, PUT/DELETE | `/api/admin/testimonial-items`, `/api/admin/testimonial-items/[id]` | testimonials | The shared testimonials. Order: `PUT /api/admin/testimonial-items/reorder` |
+| GET/POST, GET/PUT/DELETE | `/api/admin/popups`, `/api/admin/popups/[componentId]` | popups | Pop-ups |
+| GET/POST, GET/PUT/DELETE | `/api/admin/site-components`, `/api/admin/site-components/[id]` | components | Sections kept in code, and where they show. `POST /api/admin/components/seed` adds the default blocks |
+| POST | `/api/admin/media/bulk` | media | Work on several files at once |
+| GET | `/api/admin/donations` | submissions | Donations, with search, status and month |
+| PUT | `/api/admin/donations/[id]/gateway-status` | submissions | `{ action: "check" }`: ask CCAvenue about a donation that isn't successful and save the answer. A confirmed success gets its receipt |
+| GET | `/api/admin/career-submissions`, `/api/admin/internship-submissions`, `/api/admin/event-registrations`, `/api/admin/volunteers-feedback` | submissions | Lists; one record is at `/[id]` |
+| POST | `/api/admin/career-submissions/export`, `/api/admin/internship-submissions/export` | submissions | Exports |
+| GET | `/api/admin/submission-files/[...path]` | submissions, form_builder | A CV or a form's file. `/uploads/careers`, `/uploads/internships` and `/uploads/forms` addresses are sent here |
+| GET/POST, GET/PUT/DELETE | `/api/admin/push-notifications`, `/api/admin/push-notifications/[id]` | push_notifications | Notifications. `POST /api/admin/push-notifications/[id]/send` sends one to every subscriber |
+| GET/PUT, GET | `/api/admin/push-notifications/settings`, `/api/admin/push-notifications/stats` | push_notifications | Settings of the card, and subscriber counts |
+| GET/POST/PUT | `/api/admin/settings/[type]` | settings | `sitemap` or `robots`: read, generate, save |
+| GET/PUT | `/api/admin/chatbot/settings` | chatbot | Chat settings. `GET /api/admin/chatbot/analytics` for its numbers |
+| GET/POST, PUT/DELETE | `/api/admin/chatbot/faqs`, `/api/admin/chatbot/faqs/[id]` | chatbot | Chat topics. Also `/api/admin/chatbot/faqs/[id]/status`, `/api/admin/chatbot/faqs/[id]/duplicate` and `/api/admin/chatbot/faqs/reorder` |
+| GET/PUT | `/api/admin/social-wall/settings`, `/api/admin/social-wall/platforms`, `/api/admin/social-wall-config` | social_wall | Settings and platform keys, stored encrypted |
+| GET, PATCH | `/api/admin/social-wall/posts`, `/api/admin/social-wall/posts/[id]/status`, `/api/admin/social-wall/posts/[id]/feature` | social_wall | Approve, hide or feature posts |
+| POST, GET | `/api/admin/social-wall/sync`, `/api/admin/social-wall/jobs`, `/api/admin/social-wall/logs`, `/api/admin/social-wall/dashboard` | social_wall | Fetch now, clean up, logs and numbers |
 
 ### Submission records can't be deleted
 

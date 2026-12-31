@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDialogFocus } from "@/components/common/useDialogFocus";
 import DOMPurify from "isomorphic-dompurify";
 import styled, { keyframes } from "styled-components";
 import {
@@ -430,6 +431,10 @@ const ComposerWrap = styled.div`
   align-items: center;
   gap: ${(p) => `${p.$gap || 8}px`};
   background: ${(p) => p.$chatBackgroundColor || "#fff"};
+  &:focus-within:has(input:focus) {
+    border-color: var(--primary-text-color, #c0322a);
+    box-shadow: 0 0 0 2px rgba(192, 50, 42, 0.15);
+  }
 `;
 
 const ComposerInput = styled.input`
@@ -702,6 +707,12 @@ export default function ChatbotWidget() {
   const [streamingMode, setStreamingMode] = useState(null);
   const [nodeResponseReadyId, setNodeResponseReadyId] = useState(null);
   const chatScrollRef = useRef(null);
+  const chatWindowRef = useRef(null);
+  useDialogFocus(open, chatWindowRef, { modal: false });
+  // A question that's been pressed goes away. The keyboard stays in the chat.
+  useEffect(() => {
+    if (open && document.activeElement === document.body) chatWindowRef.current?.focus({ preventScroll: true });
+  }, [open, messages, typing]);
   const touchStartYRef = useRef(0);
   const activeStreamRef = useRef({ runId: 0, timer: null });
   const messagesRef = useRef([]);
@@ -1648,7 +1659,13 @@ export default function ChatbotWidget() {
       </LauncherButton>
 
       <div
+        ref={chatWindowRef}
+        role="dialog"
+        aria-label={settings.botName || "MESCO Help Desk"}
+        tabIndex={-1}
+        onKeyDown={(event) => event.key === "Escape" && toggleOpen(event)}
         style={{
+          outline: "none",
           position: "fixed",
           bottom: windowSizeStyle.bottom,
           right: windowSizeStyle.right,
@@ -1774,6 +1791,8 @@ export default function ChatbotWidget() {
 
         <ChatBody
           ref={chatScrollRef}
+          role="log"
+          aria-busy={typing}
           onWheel={handleWheelContain}
           onTouchStart={handleTouchStartContain}
           onTouchMove={handleTouchMoveContain}
@@ -1996,6 +2015,7 @@ export default function ChatbotWidget() {
             />
             <SendButton
               type="button"
+              aria-label="Send"
               onClick={runSearch}
               $disabled={
                 !settings.enableSearch ||

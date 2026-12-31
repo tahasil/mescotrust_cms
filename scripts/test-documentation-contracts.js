@@ -277,6 +277,30 @@ runScenario("Scenario 10: Guides are free of filler and marketing language", () 
   });
 });
 
+// Scenario 11: 107 of the 210 routes were missing from docs/API.md on 31 December 2026
+runScenario("Scenario 11: docs/API.md lists every route, docs/TECHNICAL_DESIGN.md every model", () => {
+  const root = path.join(__dirname, "..");
+  const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+  const plain = (text) => text.replace(/\[[^\]]+\]/g, "[]");
+
+  const api = plain(read("docs/API.md"));
+  // Described together with others on one line.
+  const grouped = ["/api/auth/[]", "/api/theme/home-hero", "/api/theme/marquee", "/api/theme/subscribe"];
+  const missing = fs
+    .readdirSync(path.join(root, "app"), { recursive: true })
+    .map((file) => file.split(path.sep).join("/"))
+    .filter((file) => file.endsWith("/route.js"))
+    .map((file) => plain(`/${path.posix.dirname(file)}`))
+    .filter((route) => !grouped.includes(route))
+    .filter((route) => !new RegExp(`${route.replace(/[.[\]]/g, "\\$&")}(?![\\w/[-])`).test(api));
+  assert(missing.length === 0, `Not in docs/API.md: ${missing.join(", ")}`);
+
+  const design = read("docs/TECHNICAL_DESIGN.md");
+  const models = fs.readdirSync(path.join(root, "models")).map((file) => file.replace(/\.js$/, ""));
+  const unlisted = models.filter((model) => !new RegExp(`\\b${model}\\b`).test(design));
+  assert(unlisted.length === 0, `Not in docs/TECHNICAL_DESIGN.md: ${unlisted.join(", ")}`);
+});
+
 console.log("\n========================================================");
 console.log(` Test Summary: ${passed} Passed, ${failed} Failed`);
 console.log("========================================================\n");

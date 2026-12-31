@@ -19,6 +19,7 @@ import {
   FullWidthBackground,
   PageContainer,
   getColor,
+  getSmallButtonFill,
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import { getTitleAlign, getTitleAlignStyles, getSubtitleAlignStyles, getHeaderAlignStyles } from "@/components/site/titleUtils";
@@ -661,7 +662,7 @@ const ViewButton = styled.a`
 
 const MissingLink = styled.span`
   font-size: 12px;
-  color: #94a3b8;
+  color: #64748b;
   font-weight: 600;
 `;
 
@@ -729,7 +730,7 @@ export default function SocialWallFeed(props) {
     "--social-post-text": color("socialWallFeedPostTextColorKey", DEFAULTS.postTextColor),
     "--social-date": color("socialWallFeedDateColorKey", DEFAULTS.dateColor),
     "--social-platform-icon": color("socialWallFeedPlatformIconColorKey", DEFAULTS.platformIconColor),
-    "--social-button-bg": color("socialWallFeedButtonBgColorKey", DEFAULTS.buttonBackground),
+    "--social-button-bg": getSmallButtonFill(toSafeString(props?.socialWallFeedButtonBgColorKey || DEFAULTS.buttonBackground)),
     "--social-button-text": color("socialWallFeedButtonTextColorKey", DEFAULTS.buttonTextColor),
     "--social-button-hover-bg": color("socialWallFeedButtonHoverBgColorKey", DEFAULTS.buttonHoverBackground),
     "--social-button-hover-text": color("socialWallFeedButtonHoverTextColorKey", DEFAULTS.buttonHoverTextColor),

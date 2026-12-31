@@ -265,3 +265,28 @@ test("11. every built-in scheme has its own icon", () => {
   assert.ok(OtherAmountIcon);
   assert.ok(!donateNow.includes("<CardDot"), "no placeholder circle");
 });
+
+test("12. choosing a donor type keeps the messages about the selection and the amount", () => {
+  const change = between(donateNow, "const handleDonorTypeChange", "const handleFieldValue");
+  const update = new Function(`return ${between(change, "setErrors(", ");\n").slice("setErrors(".length)}`)();
+  const left = { purpose: "Please select at least one donation scheme", amount: "", donorType: "Please select donor type", email: "Wrong" };
+  assert.deepEqual(update(left), { purpose: left.purpose });
+  assert.deepEqual(update({ amount: "Too much", city: "Wrong" }), { amount: "Too much" });
+});
+
+test("13. a link to Donate on the Donate page keeps the donation, and quantity buttons fit a thumb", () => {
+  const stay = between(donateNow, "const stay = (event) => {", "document.addEventListener(\"click\", stay, true);");
+  const run = (href, event = {}, target = "") => {
+    let stopped = false;
+    const link = { ...Object.fromEntries(["origin", "pathname", "hash", "search"].map((k) => [k, new URL(href)[k]])), target };
+    const handler = new Function("window", "donateRootRef", `${stay}; return stay;`)({ location: new URL("https://mesco.test/donate-now") }, { current: { scrollIntoView() {} } });
+    handler({ button: 0, target: { closest: () => link }, preventDefault: () => { stopped = true; }, ...event });
+    return stopped;
+  };
+  assert.ok(run("https://mesco.test/donate-now"));
+  assert.ok(!run("https://mesco.test/refund-cancellation-policy"), "other pages open as usual");
+  assert.ok(!run("https://mesco.test/donate-now", { metaKey: true }), "a new tab too");
+  assert.ok(!run("https://mesco.test/donate-now#top"), "and links within the page");
+  assert.match(donateNow, /@media \(max-width: 991px\) \{\s*padding-top: 6px;[^@]*?\.qty-btn \{\s*width: 30px;\s*height: 30px;/);
+  for (const key of ["name", "email", "mobile", "address", "pincode"]) assert.match(between(donateNow, "const AUTOFILL = {", "};"), new RegExp(`\\b${key}: "`), key);
+});

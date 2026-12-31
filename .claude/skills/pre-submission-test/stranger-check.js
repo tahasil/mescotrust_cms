@@ -17,7 +17,7 @@ const fs = require("fs");
 const path = require("path");
 const { createRequire } = require("module");
 const { EXTRA_PAGES, publicPages } = require("./pages.js");
-const { mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips } = require("./in-page.js");
+const { lookAtFocus, lookOf, withoutRing, blankPictures, faintText, mouseOnly, onlyInTheBrowser, overPopup, sameIcons, searchNoise, textSlips } = require("./in-page.js");
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -74,6 +74,7 @@ const RULES = {
   "site name twice": "The browser tab says the site's name twice.",
   "already chosen on opening": "Something is selected, or a total shows, before the visitor has done anything.",
   "limit not shown": "An amount over the limit says nothing until Donate is pressed.",
+  "typed text lost": "Sending the form failed (weak signal) and everything the visitor typed was gone.",
   "silent until the button": "Leaving the field with a wrong value says nothing. The message only comes after the button is pressed.",
   "junk accepted": "The field took this without a word, and it isn't a free-text field.",
   "form went through with junk": "The page let it go with junk in every field. The server may still refuse it: try it on a test copy.",
@@ -85,11 +86,16 @@ const RULES = {
   "sent without signing in": "The server sent this to someone who hasn't signed in. Check that each one is meant to be public.",
   "disabled with no reason": "A greyed-out button that doesn't say what's missing.",
   "same icon on every card": "Cards that should look different share one icon.",
+  "nearly blank picture": "A picture so pale or plain that its box looks empty.",
+  "faint text": "Too little contrast with its background to read comfortably (4.5 to 1, or 3 to 1 for large text).",
   "slip in the text": "HTML shown as text, the same button twice, or a sentence that starts in the middle.",
   keyboard: "Pressing a key does something else than a click would.",
   "phone menu": "Links in the phone menu that can't be seen once their group is opened.",
   "over a pop-up": "A floating button or bar stays on top of an open menu, viewer or pop-up and can cover its controls.",
   "mouse only": "It can be clicked but not reached with Tab, so a keyboard user can't open it.",
+  "stop nobody hears": "Tab stops on a link that is hidden from screen readers, usually a slider's copy of a slide.",
+  "focus out of sight": "Tab reaches this while it's off the screen or lies under something else.",
+  "no focus ring": "Nothing shows that the keyboard is on this.",
   "skipped by Tab": "Tab jumps past these until the page has been scrolled to them.",
   "invisible when focused": "Tab reaches this, but nothing shows on the screen, so a keyboard user is lost.",
   "same name on every button": "A screen reader lists several buttons with one name and no way to tell them apart.",
@@ -336,6 +342,9 @@ async function pictureOfAll(tab, page, size) {
 async function wording(tab, page, size) {
   for (const m of await tab.evaluate(sameIcons)) add(page, size, "same icon on every card", m);
   for (const m of await tab.evaluate(textSlips)) add(page, size, "slip in the text", m);
+  for (const m of await tab.evaluate(blankPictures)) add(page, size, "nearly blank picture", m);
+  for (const m of await tab.evaluate(faintText)) add(page, size, "faint text", m);
+  await tab.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
 }
 
 async function lookAround(tab, page, size, seen) {
@@ -488,7 +497,7 @@ async function tryForm(tab, page, size, seen, formNo, looseFields = false) {
   }
   for (const f of fields) {
     const hasFormat = REAL.some(([pattern]) => pattern.test(f.kind));
-    if (accepted[f.id]) add(page, size, hasFormat ? "junk accepted" : "free text", `${f.name}: ${accepted[f.id].join(", ")}${messages[f.id] ? ` (it does say "${messages[f.id]}" for the rest)` : ""}`);
+    if (accepted[f.id]) add(page, size, hasFormat || accepted[f.id].includes("!!!!") ? "junk accepted" : "free text", `${f.name}: ${accepted[f.id].join(", ")}${messages[f.id] ? ` (it does say "${messages[f.id]}" for the rest)` : ""}`);
     else if (messages[f.id]) add(page, size, "field ok", `${f.name}: "${messages[f.id]}"`);
     if (messages[f.id] && !announced[f.id]) add(page, size, "error not announced", `${f.name}: "${messages[f.id]}"`);
   }
@@ -519,7 +528,15 @@ async function tryForm(tab, page, size, seen, formNo, looseFields = false) {
       if (typed[f.id] && f.value && !plain(typed[f.id]).endsWith(plain(f.value))) add(page, size, "typing changed", `${f.name}: "${typed[f.id]}" became "${f.value}"`);
     }
     const sent = await submit().catch(() => []);
-    if (sent.length) continue; // the page was happy; any message now is about the blocked send
+    if (sent.length) {
+      // The send was stopped, as on a bad connection: what was typed has to survive that.
+      const kept = (await read()).some((f) => f.value && f.value !== "");
+      if (!kept) {
+        add(page, size, "typed text lost", `${label}: after a send that fails, the page says "${(await tab.locator("body").innerText()).trim().slice(0, 60).replace(/\s+/g, " ")}"`);
+        return;
+      }
+      continue; // the page was happy; any message now is about the blocked send
+    }
     for (const f of await read()) {
       if (f.says && typed[f.id] && f.value) add(page, size, "real details refused", `${f.name}: "${typed[f.id]}" got "${f.says}"`);
     }
@@ -673,6 +690,40 @@ async function tryPhoneMenu(context, page, size) {
   }
 }
 
+/**
+ * A first-time visitor who only has a keyboard: the skip link, then Tab through the whole page with the
+ * cookie banner still open. Every stop has to be on the screen, not under something, and visibly marked.
+ */
+async function tryTabWalk(context, page, size) {
+  const tab = await context.newPage();
+  try {
+    await tab.goto(BASE + page, { waitUntil: "load" });
+    await tab.waitForTimeout(2500);
+    const skip = tab.locator(".skip-link");
+    if (await skip.count()) {
+      await skip.focus();
+      await tab.keyboard.press("Enter");
+      await tab.waitForTimeout(1200);
+      if (await tab.locator("html.page-loading").count()) add(page, size, "keyboard", `"Skip to main content" brings up the loading screen`);
+      await tab.reload({ waitUntil: "load" });
+      await tab.waitForTimeout(2500);
+    }
+    await tab.evaluate(`window.__look = ${lookOf}`);
+    const found = {};
+    for (let i = 0; i < 250; i += 1) {
+      await tab.keyboard.press("Tab");
+      await tab.waitForTimeout(60);
+      const stop = await tab.evaluate(lookAtFocus);
+      if (!stop || stop.seenBefore) break;
+      for (const kind of stop.wrong) (found[kind] ||= []).push(stop.name);
+    }
+    for (const name of await tab.evaluate(withoutRing)) (found["no focus ring"] ||= []).push(name);
+    for (const [kind, names] of Object.entries(found)) add(page, size, kind, `${names.length}: ${[...new Set(names)].slice(0, 6).join(", ")}`);
+  } finally {
+    await tab.close();
+  }
+}
+
 /** Buttons that only appear under the mouse, and rows of buttons that all have one name. */
 async function tryFocus(tab, page, size) {
   await tab.keyboard.press("Tab"); // from here on focus() counts as coming from the keyboard
@@ -790,6 +841,7 @@ async function checkPage(browser, size, page) {
     }
     await tryPopups(session.context, page, size);
     if (size === "desktop") await trySkipped(session.context, page, size);
+    await tryTabWalk(session.context, page, size); // a phone's width is also a laptop zoomed to 200%
     await tryFocus(tab, page, size);
     if (size === "desktop") cover(page, "keyboard");
     const isDonate = await tab.locator(".ant-select").filter({ hasText: "Select donor type" }).count();

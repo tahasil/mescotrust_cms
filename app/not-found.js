@@ -245,7 +245,7 @@ export default async function NotFound() {
           font-weight: 700;
           letter-spacing: 1.4px;
           text-transform: uppercase;
-          color: var(--primary-color, #e03c33);
+          color: var(--primary-text-color, #c0322a);
           background: linear-gradient(135deg, rgba(224, 60, 51, 0.1) 0%, rgba(224, 60, 51, 0.04) 100%);
           border: 1px solid rgba(224, 60, 51, 0.2);
           padding: 5px 14px;

@@ -4,11 +4,13 @@ Next.js 14 CMS with MongoDB, NextAuth, and Ant Design admin.
 
 ## Stack
 
-- **Framework:** Next.js 14 (App Router)
+- **Framework:** Next.js 14 (App Router), 14.2.35 or later. Before hosting on a Windows server, move to 15.5.28 or later (see AGENTS.md section 1)
+- **Runtime:** Node.js 20 or later
 - **Database:** MongoDB (Mongoose)
 - **Auth:** NextAuth (Credentials)
 - **Admin UI:** Ant Design 5.x
-- **Other:** bcryptjs, slugify
+
+The full guide for developers is [AGENTS.md](AGENTS.md). Staff instructions are in the admin itself, under **Documentation**.
 
 ## Setup
 
@@ -20,11 +22,11 @@ Next.js 14 CMS with MongoDB, NextAuth, and Ant Design admin.
 
 2. **Environment**
 
-   Configure the single project environment file, `.env`, with:
+   Copy `.env.example` to `.env`, the only environment file, and fill it in. At least:
 
    - `MONGODB_URI` — MongoDB connection string
    - `NEXTAUTH_SECRET` — long random string (e.g. `openssl rand -base64 32`)
-   - `NEXTAUTH_URL` — canonical app URL. Use `http://localhost:3000` locally and the public HTTPS URL on the deployed server (for example, `https://example.org`).
+   - `NEXTAUTH_URL` and `NEXT_PUBLIC_SITE_URL` — the site's address. Use `http://localhost:3000` locally and the public HTTPS address on the server. Donors are sent back to it after paying, and `NEXT_PUBLIC_SITE_URL` is read at build time, so build again after changing it.
    - `ADMIN_EMAIL` and `ADMIN_PASSWORD` — for the initial admin user (used by seed)
 
 3. **Seed initial admin**
@@ -47,17 +49,11 @@ Next.js 14 CMS with MongoDB, NextAuth, and Ant Design admin.
 
 ## Reserved paths
 
-These slugs cannot be used for CMS pages: `admin`, `blog`, `contact`, `search`, `api`, `preview`, `sitemap.xml`, `robots.txt`. Enforced in admin when saving page slug.
+These slugs cannot be used for CMS pages: `admin`, `blog`, `events`, `contact`, `search`, `api`, `preview`, `donation`, `sitemap.xml`, `robots.txt`. Enforced in admin when saving page slug.
 
 ## API overview
 
-- **Health:** `GET /api/health` — 200 if DB connected, 503 otherwise.
-- **Public (no auth):**  
-  `GET /api/public/pages/[slug]`, `GET /api/public/blogs`, `GET /api/public/blogs/[slug]`, `GET /api/public/blog-categories`, `GET /api/theme`
-- **Admin (session required):**  
-  `GET/POST /api/admin/pages`, `GET/PUT/DELETE /api/admin/pages/[id]`,  
-  `GET/POST /api/admin/blogs`, `GET/PUT/DELETE /api/admin/blogs/[id]`,  
-  `GET/POST /api/admin/blog-categories`, `GET/PUT/DELETE /api/admin/blog-categories/[id]`
+`/api/public/*` needs no sign-in, `/api/admin/*` needs a session with the right permission, and `/api/health` answers 200 when the database is connected. See [docs/API.md](docs/API.md) and [docs/TECHNICAL_DESIGN.md](docs/TECHNICAL_DESIGN.md).
 
 New block types (components) require implementing the React component and registering it in the component map (code deploy). See [docs/NEW_SITE_COMPONENT_CHECKLIST.md](docs/NEW_SITE_COMPONENT_CHECKLIST.md).
 
@@ -65,14 +61,13 @@ New block types (components) require implementing the React component and regist
 
 ### Blocks on a page (page builder)
 
-When **editing a page** (Admin → Pages → click a page):
+When **editing a page** (Admin → Content → Pages → a page):
 
-- **Add a block:** In the "Page builder" section, choose a component (e.g. Paragraph, Heading, Image) from the **Add block** dropdown and click **Add block**.
-- **Edit a block:** Click the **Edit** (pencil) button on the block → change the fields in the drawer (e.g. text, level, image URL) → click **Save** in the drawer.
-- **Remove a block:** Click the **Delete** (trash) button on the block.
-- **Reorder blocks:** Use the **Up** / **Down** arrows on each block.
-- **Duplicate a block:** Click the **Copy** button to add a copy of the block below.
-- Click **Save** at the top of the page to save the whole page (including the layout).
+- **Add a block:** click **Add Component**, or the small plus between two blocks, and pick one.
+- **Edit a block:** click it, then its pencil icon. Change it in the panel and click **Update**.
+- **Move, copy or remove:** drag it, use the arrows in **Layers**, or the **Duplicate** and **Delete** icons.
+- **Hide without deleting:** the eye icon in **Layers**.
+- **Save:** **Save draft**, or **Update live page** when the page is published. **Publish** puts a draft online.
 
 ### Component definitions (Components library)
 
@@ -87,7 +82,10 @@ New block *types* (e.g. a new "Button" component) require adding the React compo
 ## Scripts
 
 - `npm run dev` — development server
-- `npm run build` — production build
-- `npm run start` — start production server
-- `npm run seed` — create initial admin user (set ADMIN_EMAIL, ADMIN_PASSWORD)
+- `npm run build` — production build (needs about 1.2 GB of memory)
+- `npm run start` — production server
+- `npm run seed` — create the first admin user (set ADMIN_EMAIL, ADMIN_PASSWORD)
+- `npm run backup-db` — full database backup outside the repository
 - `npm run lint` — ESLint
+
+There is no `npm test`. The test scripts, and which of them reach the database, are listed in AGENTS.md section 6.

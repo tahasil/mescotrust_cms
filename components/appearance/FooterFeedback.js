@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { isValidEmail } from "@/lib/formValidation";
+import { isValidEmail, hasWords, isValidPersonName, WORDS_ERROR } from "@/lib/formValidation";
 import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 
 const MESSAGE_MAX = 2000;
@@ -47,6 +47,8 @@ export default function FooterFeedback({ label = "Feedback" }) {
     const next = {};
     if (!message.trim()) next.message = "Please write your feedback first.";
     else if (message.trim().length < 2) next.message = "Please write a little more.";
+    else if (!hasWords(message)) next.message = WORDS_ERROR;
+    if (name.trim() && !isValidPersonName(name)) next.name = "Please enter your name without numbers or symbols";
     if (email.trim() && !isValidEmail(email)) {
       next.email = "That email address doesn't look right. Leave it empty if you'd rather not say.";
     }
@@ -67,6 +69,7 @@ export default function FooterFeedback({ label = "Feedback" }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     setError("");
     const nextErrors = getErrors();
     setFieldErrors(nextErrors);
@@ -132,8 +135,8 @@ export default function FooterFeedback({ label = "Feedback" }) {
           </div>
           {sent ? (
             <div className="footer-feedback-done" role="status">
-              <p>Thank you. Your feedback has reached the MESCO team.</p>
-              <button type="button" className="footer-feedback-submit" onClick={close}>
+              <p id={`${ids}-done`}>Thank you. Your feedback has reached the MESCO team.</p>
+              <button type="button" className="footer-feedback-submit" onClick={close} autoFocus aria-describedby={`${ids}-done`}>
                 Close
               </button>
             </div>
@@ -162,7 +165,21 @@ export default function FooterFeedback({ label = "Feedback" }) {
               <div className="footer-feedback-row">
                 <div>
                   <label htmlFor={`${ids}-name`}>Name (optional)</label>
-                  <input id={`${ids}-name`} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} autoComplete="name" disabled={busy} />
+                  <input
+                    id={`${ids}-name`}
+                    name="name"
+                    value={name}
+                    maxLength={120}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      clearFieldError("name");
+                    }}
+                    autoComplete="name"
+                    aria-invalid={fieldErrors.name ? "true" : undefined}
+                    aria-describedby={describedBy("name")}
+                    disabled={busy}
+                  />
+                  {renderFieldError("name")}
                 </div>
                 <div>
                   <label htmlFor={`${ids}-email`}>Email (optional)</label>
@@ -194,7 +211,8 @@ export default function FooterFeedback({ label = "Feedback" }) {
                   {error}
                 </p>
               ) : null}
-              <button type="submit" className="footer-feedback-submit" disabled={busy}>
+              {/* Not "disabled" while sending: that would throw the keyboard out of the dialog. */}
+              <button type="submit" className="footer-feedback-submit" aria-disabled={busy}>
                 {busy ? "Sending…" : "Send feedback"}
               </button>
             </form>

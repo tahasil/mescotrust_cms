@@ -273,6 +273,10 @@ export default function AppearanceHeaderRibbon({
         .appearance-header-ribbon:hover .appearance-header-ribbon__track {
           animation-play-state: paused;
         }
+        /* With the keyboard on a notice the strip goes back to its start, where that notice can be seen. */
+        .appearance-header-ribbon:has(:focus-visible) .appearance-header-ribbon__track {
+          animation: none;
+        }
         .appearance-header-ribbon__set {
           display: flex;
           align-items: center;

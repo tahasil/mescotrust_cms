@@ -6,6 +6,7 @@ import styled from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   MainTitle,
   PageContainer,
   SubTitle,
@@ -16,6 +17,8 @@ import {
   isValidPhoneNumber,
   normalizeText,
   PHONE_ERROR,
+  hasWords,
+  WORDS_ERROR,
 } from "@/lib/formValidation";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
@@ -193,7 +196,7 @@ export default function EventRegistrationForm(props = {}) {
   const inputBorderColorKey = (props?.eventRegistrationFormInputBorderColorKey ?? "").toString().trim();
   const inputBorderColor = inputBorderColorKey ? getColor(inputBorderColorKey) : "rgba(0,0,0,0.12)";
   const buttonBgColorKey = (props?.eventRegistrationFormButtonBgColorKey ?? "").toString().trim();
-  const buttonBgColor = buttonBgColorKey ? getColor(buttonBgColorKey) : getColor("primary");
+  const buttonBgColor = getSmallButtonFill(buttonBgColorKey || "primary");
   const buttonTextColorKey = (props?.eventRegistrationFormButtonTextColorKey ?? "").toString().trim();
   const buttonTextColor = buttonTextColorKey ? getColor(buttonTextColorKey) : "#ffffff";
   const introColorKey = (props?.eventRegistrationFormIntroColorKey ?? "").toString().trim();
@@ -241,6 +244,9 @@ export default function EventRegistrationForm(props = {}) {
     name: normalizeText(data.get("name")),
     email: normalizeText(data.get("email")),
     phone: normalizeText(data.get("phone")),
+    school: normalizeText(data.get("school")),
+    classOrYear: normalizeText(data.get("classOrYear")),
+    message: normalizeText(data.get("message")),
   });
 
   const getErrors = (fields) => {
@@ -255,6 +261,9 @@ export default function EventRegistrationForm(props = {}) {
       nextErrors.email = "Please enter a valid email address";
     }
     if (fields.phone && !isValidPhoneNumber(fields.phone)) nextErrors.phone = PHONE_ERROR;
+    for (const name of ["school", "classOrYear", "message"]) {
+      if (fields[name] && !hasWords(fields[name])) nextErrors[name] = WORDS_ERROR;
+    }
     return nextErrors;
   };
 
@@ -478,8 +487,12 @@ export default function EventRegistrationForm(props = {}) {
                               id={`${fieldId}-school`}
                               name="school"
                               placeholder="(optional)"
-                              $borderColor={inputBorderColor}
+                              $borderColor={errors.school ? "#E03C33" : inputBorderColor}
+                              aria-invalid={Boolean(errors.school)}
+                              aria-describedby={errors.school ? `${fieldId}-school-error` : undefined}
+                              onChange={() => errors.school && setErrors((prev) => ({ ...prev, school: "" }))}
                             />
+                            {errors.school ? <ErrorText id={`${fieldId}-school-error`} role="alert">{errors.school}</ErrorText> : null}
                           </Field>
                         </Col>
                         <Col xs={24} sm={12}>
@@ -491,8 +504,12 @@ export default function EventRegistrationForm(props = {}) {
                               id={`${fieldId}-classOrYear`}
                               name="classOrYear"
                               placeholder="(optional)"
-                              $borderColor={inputBorderColor}
+                              $borderColor={errors.classOrYear ? "#E03C33" : inputBorderColor}
+                              aria-invalid={Boolean(errors.classOrYear)}
+                              aria-describedby={errors.classOrYear ? `${fieldId}-classOrYear-error` : undefined}
+                              onChange={() => errors.classOrYear && setErrors((prev) => ({ ...prev, classOrYear: "" }))}
                             />
+                            {errors.classOrYear ? <ErrorText id={`${fieldId}-classOrYear-error`} role="alert">{errors.classOrYear}</ErrorText> : null}
                           </Field>
                         </Col>
                       </Row>
@@ -508,8 +525,12 @@ export default function EventRegistrationForm(props = {}) {
                             id={`${fieldId}-message`}
                             name="message"
                             placeholder="Anything you'd like us to know..."
-                            $borderColor={inputBorderColor}
+                            $borderColor={errors.message ? "#E03C33" : inputBorderColor}
+                            aria-invalid={Boolean(errors.message)}
+                            aria-describedby={errors.message ? `${fieldId}-message-error` : undefined}
+                            onChange={() => errors.message && setErrors((prev) => ({ ...prev, message: "" }))}
                           />
+                          {errors.message ? <ErrorText id={`${fieldId}-message-error`} role="alert">{errors.message}</ErrorText> : null}
                         </Field>
                       </Col>
                     </Row>
@@ -593,7 +614,7 @@ const Label = styled.label`
   font-size: 14px;
   line-height: 1.4;
   .req {
-    color: ${getColor("primary")};
+    color: var(--primary-text-color);
     margin-left: 2px;
   }
   @media (max-width: 640px) {
@@ -663,7 +684,7 @@ const SubmitBtn = styled.button`
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  background: ${(p) => p.$bg || getColor("primary")};
+  background: ${(p) => p.$bg || getSmallButtonFill("primary")};
   color: ${(p) => p.$color || "#ffffff"};
   transition:
     opacity 0.15s ease,

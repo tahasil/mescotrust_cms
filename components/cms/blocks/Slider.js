@@ -13,6 +13,7 @@ export default function SliderBlock({
 }) {
   const list = Array.isArray(slides) ? slides : [];
   const [current, setCurrent] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   const next = useCallback(() => {
     setCurrent((prev) => (prev + 1) % list.length);
@@ -23,10 +24,10 @@ export default function SliderBlock({
   }, [list.length]);
 
   useEffect(() => {
-    if (!autoplay || list.length <= 1) return;
+    if (!autoplay || paused || list.length <= 1) return;
     const timer = setInterval(next, Number(interval) || 5000);
     return () => clearInterval(timer);
-  }, [autoplay, interval, list.length, next]);
+  }, [autoplay, paused, interval, list.length, next]);
 
   if (list.length === 0) return null;
 
@@ -50,6 +51,10 @@ export default function SliderBlock({
 
   return (
     <div
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={(event) => event.target.matches(":focus-visible") && setPaused(true)}
+      onBlur={() => setPaused(false)}
       style={{
         position: "relative",
         overflow: "hidden",
@@ -109,11 +114,10 @@ export default function SliderBlock({
         <div
           style={{
             position: "absolute",
-            bottom: 12,
+            bottom: 4,
             left: "50%",
             transform: "translateX(-50%)",
             display: "flex",
-            gap: 6,
             zIndex: 2,
           }}
         >
@@ -123,11 +127,14 @@ export default function SliderBlock({
               onClick={() => setCurrent(idx)}
               aria-label={`Slide ${idx + 1}`}
               style={{
-                width: idx === current ? 24 : 8,
-                height: 8,
-                borderRadius: 4,
-                background: idx === current ? "#fff" : "rgba(255,255,255,0.5)",
-                border: "none",
+                // The see-through edge makes the 8px dot 24px to press.
+                boxSizing: "border-box",
+                width: idx === current ? 40 : 24,
+                height: 24,
+                borderRadius: 12,
+                backgroundColor: idx === current ? "#fff" : "rgba(255,255,255,0.5)",
+                backgroundClip: "padding-box",
+                border: "8px solid transparent",
                 cursor: "pointer",
                 padding: 0,
                 transition: "width 0.3s, background 0.3s",

@@ -1,5 +1,7 @@
 # MESCO Trust CMS — Audit Point Verification Report
 
+> The `docs/admin-manual/` files linked here were removed on 31 December 2026. The same topics are in the admin under **Documentation**, in the Pages, Sliders and Menus guides.
+
 Source: `MESCO_QA_Full_Audit_Report_17-23.pdf`
 Verified against: current codebase (`main`, HEAD = `28be729 documents`)
 Method: code inspection + git history (commits made after the 17–23 Sep audit window)

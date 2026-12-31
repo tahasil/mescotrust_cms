@@ -44,9 +44,11 @@ export default function Helpingpeople(props) {
   const imageMobile = (props?.helpingpeopleImageMobile ?? "")
     .toString()
     .trim();
-  const imageAlt = (props?.helpingpeopleImageAlt ?? "Helping people")
+  // The sample description stays behind when the section is used for something else (Clinics).
+  const savedAlt = (props?.helpingpeopleImageAlt ?? "Helping people")
     .toString()
     .trim();
+  const imageAlt = savedAlt === "Helping people" ? mainTitle.replace(/\*/g, "") : savedAlt;
   const imagePosition =
     (props?.helpingpeopleImagePosition ?? "right").toString().toLowerCase() ===
     "left"

@@ -31,6 +31,6 @@ Before calling a change done, run `npm run lint` (catches missing imports via `n
 
 ## Things that are easy to miss
 
-- CMS page slugs can't use the reserved paths `admin`, `blog`, `contact`, `search`, `api`, `preview`, `sitemap.xml`, `robots.txt` (enforced when saving a page).
+- CMS page slugs can't use the reserved paths `admin`, `blog`, `events`, `contact`, `search`, `api`, `preview`, `donation`, `sitemap.xml`, `robots.txt` (enforced when saving a page).
 - A new Page Builder block type needs the React component plus registration in `components/cms/ComponentRenderer.js` (CMS blocks) or the site component registry (see AGENTS.md section 7D); the admin Components screen only stores definitions pointing at a `baseComponent` that already exists in code.
 - The working tree often has unrelated in-progress changes. Leave them alone.

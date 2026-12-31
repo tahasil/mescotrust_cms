@@ -5,6 +5,7 @@ import { normalizeTarget } from "@/components/appearance/editorUtils";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   MainTitle,
   PageContainer,
   SubTitle,
@@ -353,13 +354,13 @@ export default function Cards1(props) {
     ? getColor(cardIconBgColorKey)
     : "#a6211c";
   const cardButtonBgColor = cardButtonBgColorKey
-    ? getColor(cardButtonBgColorKey)
+    ? getSmallButtonFill(cardButtonBgColorKey)
     : "transparent";
   const cardButtonTextColor = cardButtonTextColorKey
     ? getColor(cardButtonTextColorKey)
     : "#a6211c";
   const cardHoverButtonBgColor = cardHoverButtonBgColorKey
-    ? getColor(cardHoverButtonBgColorKey)
+    ? getSmallButtonFill(cardHoverButtonBgColorKey)
     : "rgba(255,255,255,0.16)";
   const cardHoverButtonTextColor = cardHoverButtonTextColorKey
     ? getColor(cardHoverButtonTextColorKey)

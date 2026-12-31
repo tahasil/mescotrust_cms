@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import VolunteersFeedbackSubmission from "@/models/VolunteersFeedbackSubmission";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
-import { isValidName, isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
+import { isValidName, isValidPhoneNumber, PHONE_ERROR, hasWords, WORDS_ERROR } from "@/lib/formValidation";
 
 const checkRateLimit = createRateLimiter({ windowMs: 60_000, max: 5 });
 export const dynamic = "force-dynamic";
@@ -55,6 +55,9 @@ export async function POST(req) {
     }
     if (!isValidPhoneNumber(phone)) {
       return NextResponse.json({ error: PHONE_ERROR }, { status: 400 });
+    }
+    if (!hasWords(msg)) {
+      return NextResponse.json({ error: WORDS_ERROR }, { status: 400 });
     }
 
     await connectDB();

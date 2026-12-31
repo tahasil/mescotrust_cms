@@ -14,6 +14,7 @@ import {
   GlobalOutlined,
 } from "@ant-design/icons";
 import { usePdfViewerModal } from "@/components/site/shared/PdfViewerModal";
+import { markedParts } from "@/lib/search/searchWords";
 
 const TYPE_CONFIG = {
   all: { label: "All", singular: "Result" },
@@ -25,31 +26,14 @@ const TYPE_CONFIG = {
 };
 
 function highlightMatch(text, query) {
-  if (!text) return "";
-  const str = String(text);
-  if (!query) return str;
-
-  const words = query
-    .trim()
-    .split(/\s+/)
-    .map((w) => w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .filter((w) => w.length >= 2);
-
-  if (words.length === 0) return str;
-
-  const regex = new RegExp(`(${words.join("|")})`, "gi");
-  const parts = str.split(regex);
-
-  // split() with one capture group puts every match at an odd index. (Testing
-  // each part against the global regex skipped matches: it keeps lastIndex.)
-  return parts.map((part, i) =>
-    i % 2 === 1 ? (
+  return markedParts(text, query).map((part, i) =>
+    part.found ? (
       <mark key={i} className="search-mark">
-        {part}
+        {part.text}
       </mark>
     ) : (
-      part
-    )
+      part.text
+    ),
   );
 }
 

@@ -9,6 +9,7 @@ import AppearanceFooter from "@/components/appearance/AppearanceFooter";
 import AppearanceHeaderRibbon from "@/components/appearance/AppearanceHeaderRibbon";
 import PublicPageReadySignal from "@/components/site/PublicPageReadySignal";
 import ScrollToTop from "@/components/site/ScrollToTop";
+import { useSlideTabOrder } from "@/components/common/useSlideTabOrder";
 
 const headerThemeProps = (props) => ({
   menuItems: props.headerItems,
@@ -267,6 +268,7 @@ export default function PublicShell({
   footerCopyrightBarValue,
   children,
 }) {
+  useSlideTabOrder();
   const hasAppearanceHeader =
     appearanceHeader && appearanceHeader.active !== false;
   const hasAppearanceHeaderRibbon =

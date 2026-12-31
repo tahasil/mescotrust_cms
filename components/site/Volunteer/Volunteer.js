@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { Checkbox, Col, ConfigProvider, Row, notification } from "antd";
 import styled from "styled-components";
-import { submitContact } from "@/app/actions/contact";
+import { sendContact } from "@/components/common/sendContact";
 import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
-import { FullWidthBackground, PageContainer, getColor, getTextColor } from "@/styles/Theme";
+import { FullWidthBackground, PageContainer, getColor, getSmallButtonFill, getTextColor } from "@/styles/Theme";
 import {
   hasMinText,
   isValidAge,
@@ -14,6 +14,8 @@ import {
   isValidName,
   isValidPhoneNumber,
   normalizeText,
+  hasWords,
+  WORDS_ERROR,
 } from "@/lib/formValidation";
 
 function text(value, fallback = "") {
@@ -62,8 +64,8 @@ const Wrapper = styled.div`
   --volunteer-side-item-size: 13px;
   --volunteer-label-size: 13px;
   --volunteer-input-size: 14px;
-  --volunteer-required-color: var(--primary-color);
-  --volunteer-error-color: var(--primary-color);
+  --volunteer-required-color: var(--primary-text-color);
+  --volunteer-error-color: var(--primary-text-color);
   --volunteer-form-background: #fff;
   --volunteer-form-border: rgba(0, 0, 0, 0.1);
   --volunteer-form-border-width: 1px;
@@ -71,7 +73,7 @@ const Wrapper = styled.div`
   --volunteer-form-padding: 32px;
   --volunteer-input-radius: 8px;
   --volunteer-form-title-color: var(--theme-black);
-  --volunteer-eligibility-title-color: var(--primary-color);
+  --volunteer-eligibility-title-color: var(--primary-text-color);
   --volunteer-chip-background: var(--theme-surface);
   --volunteer-chip-border: var(--theme-border);
   --volunteer-chip-text: var(--theme-black);
@@ -188,6 +190,8 @@ const Wrapper = styled.div`
 
   .volunteer-input:focus {
     border-color: var(--volunteer-focus-border-color);
+    /* The border colour can be set as faint as the one without focus. */
+    box-shadow: 0 0 0 2px var(--primary-text-color);
   }
 
   .volunteer-input::placeholder {
@@ -347,7 +351,7 @@ function VolunteerSubmitButton({
 }
 
 export default function Volunteer(props = {}) {
-  const [state, formAction] = useFormState(submitContact, null);
+  const [state, formAction] = useFormState(sendContact, null);
   const formRef = useRef(null);
   // Ties each visible label to its input (screen readers, tap-to-focus).
   const fieldId = `volunteer-${useId().replace(/:/g, "")}`;
@@ -528,6 +532,7 @@ export default function Volunteer(props = {}) {
         message: failureTitle,
         description: state.error || failureMessage,
         placement: "bottomRight",
+        duration: 20,
       });
     }
   }, [state, successTitle, successMessage, failureTitle, failureMessage]);
@@ -553,13 +558,14 @@ export default function Volunteer(props = {}) {
       nextErrors.age = `Volunteers need to be at least ${MINIMUM_AGE} years old`;
     }
     if (!availabilityVal) nextErrors.availability = errorAvailabilityRequired;
-    if (availabilityVal && !/^\d{1,3}$/.test(availabilityVal)) {
+    // A month has at most 744 hours.
+    if (availabilityVal && !(/^\d{1,3}$/.test(availabilityVal) && availabilityVal >= 1 && availabilityVal <= 744)) {
       nextErrors.availability = errorAvailabilityInvalid;
     }
     if (!motivationVal) nextErrors.motivation = errorMotivationRequired;
     if (motivationVal && !hasMinText(motivationVal, 5)) {
       nextErrors.motivation = errorMotivationMin;
-    }
+    } else if (motivationVal && !hasWords(motivationVal)) nextErrors.motivation = WORDS_ERROR;
     return nextErrors;
   };
 
@@ -663,10 +669,10 @@ export default function Volunteer(props = {}) {
   );
   const checkboxColor = colorFromKey(checkboxColorKey, getColor("primary"));
   const areasTextColor = colorFromKey(areasTextColorKey, labelColor);
-  const requiredStarColor = colorFromKey(requiredStarColorKey, "#E03C33");
+  const requiredStarColor = getTextColor(requiredStarColorKey || "primary");
   const errorTextColor = getTextColor(errorTextColorKey || "primary");
 
-  const submitBtnBgColor = colorFromKey(submitBtnBgColorKey, getColor("black"));
+  const submitBtnBgColor = getSmallButtonFill(submitBtnBgColorKey || "black");
   const submitBtnTextColor = colorFromKey(submitBtnTextColorKey, "#ffffff");
   const eligibilityTitleColor = getTextColor(
     text(eligibilityTitleColorKey) || "primary",

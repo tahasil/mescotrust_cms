@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import ContactSubmission from "@/models/ContactSubmission";
 import { sendContactNotification } from "@/lib/email";
+import { hasWords, isValidPersonName, WORDS_ERROR } from "@/lib/formValidation";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
 
 /**
@@ -37,6 +38,12 @@ export async function POST(req) {
 
   if (message.length < 2) {
     return NextResponse.json({ error: "Please write your feedback first." }, { status: 400 });
+  }
+  if (!hasWords(message)) {
+    return NextResponse.json({ error: WORDS_ERROR }, { status: 400 });
+  }
+  if (name && !isValidPersonName(name)) {
+    return NextResponse.json({ error: "Please enter your name without numbers or symbols" }, { status: 400 });
   }
   if (email && !EMAIL.test(email)) {
     return NextResponse.json({ error: "That email address doesn't look right." }, { status: 400 });

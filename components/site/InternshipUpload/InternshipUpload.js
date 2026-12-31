@@ -17,6 +17,7 @@ import styled, { createGlobalStyle } from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   PageContainer,
 } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
@@ -31,6 +32,7 @@ import {
   isValidPhoneNumber,
   normalizeText,
   PHONE_ERROR,
+  wordsRule,
 } from "@/lib/formValidation";
 import FormSelect from "@/components/common/FormSelect";
 import { resolveFormRoles } from "@/lib/careers/openings";
@@ -433,7 +435,7 @@ export default function InternshipUpload(props = {}) {
   const labelColorKey = (props?.[PREFIX + "LabelColorKey"] ?? "").toString().trim();
   const labelColor = labelColorKey ? getColor(labelColorKey) : "rgba(0, 0, 0, 0.85)";
   const buttonBgColorKey = (props?.[PREFIX + "ButtonBgColorKey"] ?? "").toString().trim();
-  const buttonBgColor = buttonBgColorKey ? getColor(buttonBgColorKey) : getColor("secondary");
+  const buttonBgColor = buttonBgColorKey ? getSmallButtonFill(buttonBgColorKey) : getColor("secondary");
   const buttonTextColorKey = (props?.[PREFIX + "ButtonTextColorKey"] ?? "").toString().trim();
   const buttonTextColor = buttonTextColorKey ? getColor(buttonTextColorKey) : "#ffffff";
 
@@ -1022,7 +1024,7 @@ export default function InternshipUpload(props = {}) {
 
                             {showStartDate && (
                               <Col xs={24} sm={showDuration ? 12 : 24}>
-                                <Form.Item name="startDate" label="Start Date / Availability">
+                                <Form.Item name="startDate" label="Start Date / Availability" rules={[wordsRule]}>
                                   <Input size="large" placeholder="e.g. Immediately or DD/MM/YYYY" />
                                 </Form.Item>
                               </Col>
@@ -1037,6 +1039,7 @@ export default function InternshipUpload(props = {}) {
                               <Form.Item
                                 name="statement"
                                 label="Description & Responsibilities of Interest"
+                                rules={[wordsRule]}
                                 extra="Describe why you want to intern at MESCO Trust and which responsibilities you want to take on"
                               >
                                 <TextArea

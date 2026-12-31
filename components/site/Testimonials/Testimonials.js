@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDialogFocus } from "@/components/common/useDialogFocus";
 import { createPortal } from "react-dom";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePathname } from "next/navigation";
 import styled from "styled-components";
-import { FullWidthBackground, getColor, PageContainer } from "@/styles/Theme";
+import { FullWidthBackground, getColor, getTextColor, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -142,26 +143,29 @@ const QuoteSection = styled.div`
 
   .qDots {
     display: flex;
-    gap: 9px;
+    gap: 0;
     justify-content: center;
-    margin-top: 34px;
-    margin-bottom: 20px;
+    margin-top: 27px;
+    margin-bottom: 13px;
     padding: 6px 0;
   }
 
   .qDot {
-    width: 9px;
-    height: 9px;
+    /* A 9px dot with an invisible edge, so it can be pressed. */
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    border: 0;
+    border: 7.5px solid transparent;
     padding: 0;
     background: var(--q-dot);
+    background-clip: padding-box;
     cursor: pointer;
     transition: background .25s, transform .25s;
   }
 
   .qDot.is-active {
-    background: var(--q-dot-active);
+    background-color: var(--q-dot-active);
     transform: scale(1.25);
   }
 
@@ -341,7 +345,7 @@ const TipOverlay = styled.div`
   .qTipClose:focus-visible {
     background: rgba(255, 255, 255, .16);
     color: #FFFFFF;
-    outline: none;
+    outline: 2px solid currentColor;
   }
 
   @keyframes qTipFade {
@@ -372,6 +376,8 @@ const TipOverlay = styled.div`
 const text = (v) => (v == null ? "" : String(v).trim());
 const num = (v, f) => (Number.isFinite(Number(v)) ? Number(v) : f);
 const color = (v, f) => (text(v) ? getColor(text(v)) : f);
+// Small text on a light background: the brand red becomes its darker, readable version.
+const textColor = (v, f) => getTextColor(text(v) || f);
 
 export default function Testimonials(props) {
   const rootRef = useRef(null);
@@ -388,6 +394,8 @@ export default function Testimonials(props) {
   const [clamped, setClamped] = useState(() => new Set());
   // Which slide's full testimonial is open in the centred overlay (null = closed).
   const [tipIndex, setTipIndex] = useState(null);
+  const tipRef = useRef(null);
+  useDialogFocus(tipIndex !== null, tipRef);
   // The overlay is portalled to document.body, which only exists client-side.
   const [mounted, setMounted] = useState(false);
 
@@ -493,12 +501,18 @@ export default function Testimonials(props) {
   }, [items.length]);
 
   useEffect(() => {
-    if (!autoplay || items.length < 2 || typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // The full quote is open: moving on would swap it or close it while someone reads.
+    if (!autoplay || tipIndex !== null || items.length < 2 || typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return undefined;
     }
-    const timer = window.setInterval(() => setActive((v) => (v + 1) % items.length), delay);
+    const timer = window.setInterval(() => {
+      // Not while someone is reading it with the mouse on it, or is on its buttons.
+      const root = rootRef.current;
+      if (root?.matches(":hover") || root?.contains(document.activeElement)) return;
+      setActive((v) => (v + 1) % items.length);
+    }, delay);
     return () => window.clearInterval(timer);
-  }, [autoplay, delay, items.length]);
+  }, [autoplay, delay, items.length, tipIndex]);
 
   useLayoutEffect(() => {
     if (isEditor || !rootRef.current || props?.testimonialsRevealEnabled === false || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -574,11 +588,11 @@ export default function Testimonials(props) {
           ref={rootRef}
           style={{
             "--q-ink": color(props?.testimonialsTitleColorKey, "#2A283E"),
-            "--q-subtitle": color(props?.testimonialsTitleColorKey, "var(--primary-color, var(--theme-primary, #E03C33))"),
+            "--q-subtitle": textColor(props?.testimonialsTitleColorKey, "primary"),
             "--q-mark": color(props?.testimonialsQuoteMarkColorKey, "var(--primary-color, var(--theme-primary, #E03C33))"),
             "--q-quote": color(props?.testimonialsQuoteColorKey, "#2A283E"),
-            "--q-name": color(props?.testimonialsNameColorKey, "#2A283E"),
-            "--q-role": color(props?.testimonialsRoleColorKey, "rgba(42,40,62,.55)"),
+            "--q-name": textColor(props?.testimonialsNameColorKey, "#2A283E"),
+            "--q-role": textColor(props?.testimonialsRoleColorKey, "blackMuted"),
             "--q-dot": color(props?.testimonialsDotColorKey, "rgba(42,40,62,.18)"),
             "--q-dot-active": color(props?.testimonialsDotActiveColorKey, "#E03C33"),
             "--q-link": color(props?.testimonialsLinkColorKey, "#2A283E"),
@@ -679,6 +693,9 @@ export default function Testimonials(props) {
                   onClick={() => setTipIndex(null)}
                 >
                   <div
+                    ref={tipRef}
+                    tabIndex={-1}
+                    style={{ outline: "none" }}
                     className="qTip"
                     role="dialog"
                     aria-modal="true"

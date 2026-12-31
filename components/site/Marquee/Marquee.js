@@ -375,7 +375,7 @@ export default function Marquee(props) {
             "--marquee-image-max-height": imageMaxHeight,
           }}
           aria-label={
-            [partnersTitle, awardsTitle].filter(Boolean).join(" | ") ||
+            [partnersTitle, awardsTitle].filter(Boolean).join(", ").replaceAll("*", "") ||
             undefined
           }
         >
@@ -399,7 +399,16 @@ export default function Marquee(props) {
               ) : null}
             </div>
           ) : null}
-          <div className="partners-marquee-slot">
+          {/* The strip repeats its logos to fill the width. Screen readers get each name once. */}
+          <ul className="visually-hidden">
+            {imageItems
+              .map((rawItem) => normalizeImageItem(rawItem).alt)
+              .filter((name, i, all) => /\p{L}/u.test(name) && all.indexOf(name) === i)
+              .map((name) => (
+                <li key={name}>{name}</li>
+              ))}
+          </ul>
+          <div className="partners-marquee-slot" aria-hidden="true">
           <ReactMarquee
             className="partners-marquee"
             loop={0}

@@ -5,7 +5,7 @@ import styled from "styled-components";
 import { Carousel } from "antd";
 import { RightCircleFilled, PlayCircleFilled } from "@ant-design/icons";
 import Link from "next/link";
-import { ThemeButton, getColor, PageContainer } from "@/styles/Theme";
+import { ThemeButton, getColor, getSmallButtonFill, PageContainer } from "@/styles/Theme";
 import { renderHighlightedTitle } from "@/components/site/HighlightedTitle";
 
 /** Full-width slider banner: background image + dark overlay + left-aligned text + CTA. No default image — from DB only. */
@@ -325,10 +325,10 @@ export default function HomeHero(props) {
   const buttonBgColor =
     props?.sliderButtonBgColor ??
     (props?.homeHeroSliderButtonBgColorKey
-      ? getColor(props.homeHeroSliderButtonBgColorKey)
+      ? getSmallButtonFill(props.homeHeroSliderButtonBgColorKey)
       : undefined) ??
     (theme?.homeHeroSliderButtonBgColorKey
-      ? getColor(theme.homeHeroSliderButtonBgColorKey)
+      ? getSmallButtonFill(theme.homeHeroSliderButtonBgColorKey)
       : undefined);
   const buttonTextColor =
     props?.sliderButtonTextColor ??
@@ -442,6 +442,7 @@ export default function HomeHero(props) {
         autoplaySpeed={autoplaySpeed}
         speed={speed}
         dots={showDots}
+        pauseOnFocus
         effect="fade"
       >
         {normalizedSlides.map((slide, i) => {

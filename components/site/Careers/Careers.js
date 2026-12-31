@@ -6,6 +6,7 @@ import styled from "styled-components";
 import {
   FullWidthBackground,
   getColor,
+  getSmallButtonFill,
   MainTitle,
   PageContainer,
   SubTitle,
@@ -214,7 +215,7 @@ export default function Careers(props) {
     ? getColor(metaTextColorKey)
     : undefined;
   const btnBgColorKey = (props?.careersBtnBgColorKey ?? "").toString().trim();
-  const btnBgColor = btnBgColorKey ? getColor(btnBgColorKey) : "#8b1a1a";
+  const btnBgColor = btnBgColorKey ? getSmallButtonFill(btnBgColorKey) : "#8b1a1a";
   const btnTextColorKey = (props?.careersBtnTextColorKey ?? "")
     .toString()
     .trim();

@@ -630,7 +630,9 @@ export const MobileMenu = styled.div`
   overflow-y: auto;
   overflow-x: hidden;
   transform: translateX(${(props) => (props.$open ? "0" : "100%")});
-  transition: transform 0.25s ease;
+  /* Hidden as well, or Tab goes through the whole closed menu off the screen. */
+  visibility: ${(props) => (props.$open ? "visible" : "hidden")};
+  transition: transform 0.25s ease, visibility 0s linear ${(props) => (props.$open ? "0s" : "0.25s")};
   @media (max-width: ${HEADER_BREAKPOINT}) {
     display: block;
     padding: 20px;

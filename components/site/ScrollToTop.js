@@ -183,7 +183,6 @@ export default function ScrollToTop() {
           border-radius: 50%;
           background: transparent;
           border: none;
-          outline: none;
           cursor: pointer;
           display: flex;
           align-items: center;

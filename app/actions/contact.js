@@ -5,7 +5,7 @@ import { connectDB } from "@/lib/db";
 import ContactSubmission from "@/models/ContactSubmission";
 import { sendContactNotification, sendContactAutoReply } from "@/lib/email";
 import { createRateLimiter, getClientIp } from "@/lib/rateLimit";
-import { isValidPhoneNumber, PHONE_ERROR } from "@/lib/formValidation";
+import { isValidPhoneNumber, PHONE_ERROR, hasWords, WORDS_ERROR } from "@/lib/formValidation";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -33,6 +33,9 @@ export async function submitContact(prevState, formData) {
   }
   if (!EMAIL_REGEX.test(email)) {
     return { error: "Invalid email address" };
+  }
+  if (!hasWords(message)) {
+    return { error: WORDS_ERROR };
   }
   if (phone && !isValidPhoneNumber(phone)) {
     return { error: PHONE_ERROR };

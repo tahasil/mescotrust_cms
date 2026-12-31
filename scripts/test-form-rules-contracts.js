@@ -15,6 +15,7 @@ const path = require("node:path");
 
 const {
   cleanMobileInput,
+  hasWords,
   isValidIndianMobile,
   isValidLocation,
   isValidName,
@@ -180,7 +181,7 @@ test("9. every error message is tied to its field and announced", () => {
     "components/forms/ContactForm.js": 5,
     "components/site/Volunteer/Volunteer.js": 6,
     "components/site/VolunteersFeedback/VolunteersFeedback.js": 4,
-    "components/site/EventRegistrationForm/EventRegistrationForm.js": 4,
+    "components/site/EventRegistrationForm/EventRegistrationForm.js": 7,
     "components/blog/BlogComments.js": 3,
   };
   for (const [file, fields] of Object.entries(forms)) {
@@ -239,4 +240,52 @@ test("12. pressing the button with mistakes left goes to the first one", () => {
   const donate = read("components/site/DonateNow/DonateNow.js");
   const reveal = donate.slice(donate.indexOf("const revealFirstError"), donate.indexOf("const handleSubmit"));
   assert.match(reveal, /field\?\.focus\(/, "Donate checks itself without a form submit, so it moves the focus itself");
+});
+
+test("13. a text field takes any script and dates, but not only symbols, on every form and by its route", () => {
+  for (const ok of ["Immediately", "12/01/2027", "B.Com", "मदद चाहिए", "ok"]) assert.ok(hasWords(ok), ok);
+  for (const bad of ["!!!!", "...", "- -", "", "???"]) assert.ok(!hasWords(bad), bad);
+  for (const file of [
+    "components/forms/ContactForm.js",
+    "components/site/Volunteer/Volunteer.js",
+    "components/site/VolunteersFeedback/VolunteersFeedback.js",
+    "components/site/EventRegistrationForm/EventRegistrationForm.js",
+    "components/blog/BlogComments.js",
+    "components/appearance/FooterFeedback.js",
+    "app/actions/contact.js",
+    "app/api/public/feedback/route.js",
+    "app/api/public/volunteers-feedback/route.js",
+    "app/api/public/careers-upload/route.js",
+    "app/api/public/internship-upload/route.js",
+    "app/api/public/blogs/[slug]/comments/route.js",
+    "lib/alumni/alumniRules.js",
+  ]) {
+    assert.match(read(file), /!hasWords\(/, file);
+  }
+  for (const [file, fields] of [
+    ["components/site/CareersUpload/CareersUpload.js", ["qualification", "coverLetter"]],
+    ["components/site/InternshipUpload/InternshipUpload.js", ["startDate", "statement"]],
+    ["components/site/LeaveusamessageModal/LeaveusamessageModal.js", ["message"]],
+  ]) {
+    for (const field of fields) assert.match(read(file), new RegExp(`name="${field}"[^>]*?rules=\\{\\[[^\\]]*wordsRule\\]\\}`), `${file}: ${field}`);
+  }
+});
+
+test("14. footer feedback and the message pop-up refuse a name like '123', and a month has at most 744 volunteer hours", () => {
+  for (const file of ["components/appearance/FooterFeedback.js", "app/api/public/feedback/route.js", "components/site/LeaveusamessageModal/LeaveusamessageModal.js"]) {
+    assert.match(read(file), /isValidPersonName\((name|value)\)/, file);
+  }
+  assert.match(read("components/site/Volunteer/Volunteer.js"), /availabilityVal >= 1 && availabilityVal <= 744/);
+});
+
+test("15. a Contact or Volunteer message that can't be sent leaves the form as it is", async () => {
+  // A server action used directly throws on a lost connection, and the whole page becomes the error screen.
+  const walk = (folder) => fs.readdirSync(path.join(root, folder), { recursive: true }).filter((f) => f.endsWith(".js")).map((f) => path.join(folder, f));
+  const direct = [...walk("components"), ...walk("app")].filter((file) => /from "@\/app\/actions\//.test(read(file)));
+  assert.deepStrictEqual(direct, ["components/common/sendContact.js"]);
+  const source = read("components/common/sendContact.js").replace(/import .*\n/, "").replace("export async function", "return async function");
+  const send = (submitContact) => new Function("submitContact", source)(submitContact)(null, {});
+  assert.match((await send(async () => { throw new TypeError("Failed to fetch"); })).error, /still here/);
+  assert.match((await send(async () => undefined)).error, /still here/);
+  assert.deepStrictEqual(await send(async () => ({ success: true })), { success: true });
 });

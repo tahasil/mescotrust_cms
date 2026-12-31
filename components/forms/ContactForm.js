@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { notification } from "antd";
 import styled from "styled-components";
-import { submitContact } from "@/app/actions/contact";
+import { sendContact } from "@/components/common/sendContact";
 import { getColor, getTextColor } from "@/styles/Theme";
 import useCheckOnLeave, { showIn } from "@/components/common/useCheckOnLeave";
 import {
@@ -14,6 +14,8 @@ import {
   isValidPhoneNumber,
   PHONE_ERROR,
   normalizeText,
+  hasWords,
+  WORDS_ERROR,
 } from "@/lib/formValidation";
 
 function splitPhoneNumbers(value) {
@@ -127,7 +129,7 @@ const FormWrapper = styled.div`
   }
 
   .form-label .required {
-    color: var(--primary-color);
+    color: var(--primary-text-color);
   }
 
   .form-field {
@@ -596,7 +598,7 @@ export default function ContactForm({
   typography = {},
   mapEmbedUrl,
 }) {
-  const [state, formAction] = useFormState(submitContact, null);
+  const [state, formAction] = useFormState(sendContact, null);
   const formRef = useRef(null);
   const [errors, setErrors] = useState({});
   const [deptSearch, setDeptSearch] = useState("");
@@ -693,6 +695,7 @@ export default function ContactForm({
         message: "Submission failed",
         description: state.error,
         placement: "bottomRight",
+        duration: 20,
       });
     }
   }, [state]);
@@ -714,8 +717,10 @@ export default function ContactForm({
     if (phone && !isValidPhoneNumber(phone)) nextErrors.phone = PHONE_ERROR;
     if (!subject) nextErrors.subject = "Subject is required";
     if (subject && !hasMinText(subject, 3)) nextErrors.subject = "Subject must be at least 3 characters";
+    else if (subject && !hasWords(subject)) nextErrors.subject = WORDS_ERROR;
     if (!msg) nextErrors.message = "Message is required";
     if (msg && !hasMinText(msg, 5)) nextErrors.message = "Message must be at least 5 characters";
+    else if (msg && !hasWords(msg)) nextErrors.message = WORDS_ERROR;
     return nextErrors;
   };
 

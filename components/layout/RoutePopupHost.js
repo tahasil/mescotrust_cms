@@ -649,7 +649,7 @@ export default function RoutePopupHost() {
           border: none;
         }
         .route-popup-overlay.is-modal-form .route-popup-close:focus-visible {
-          outline: none;
+          outline: 2px solid currentColor;
           box-shadow: none;
         }
         .route-popup-overlay.is-modal-form .route-popup-form.no-media {

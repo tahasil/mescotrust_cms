@@ -71,7 +71,7 @@ const RecentPostItem = styled.div`
   }
   .rp-meta {
     font-size: 12px;
-    color: rgba(0, 0, 0, 0.4);
+    color: rgba(0, 0, 0, 0.6);
     text-transform: uppercase;
     letter-spacing: 0.3px;
   }

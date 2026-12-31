@@ -334,6 +334,7 @@ export default function OurImpact(props) {
         const target = number(element.dataset.count, 0);
         const counter = { value: 0 };
         if (props?.ourImpactCountEnabled !== false) {
+          element.textContent = format(0);
           gsap.to(counter, {
             value: target,
             duration: number(props?.ourImpactCountDuration, 2.4),
@@ -600,10 +601,14 @@ export default function OurImpact(props) {
                 <span className="impactIndex">
                   {text(item?.index) || String(index + 1).padStart(2, "0")}
                 </span>
-                <span className="impactNumber" data-count={number(item?.number, 0)}>
-                  {isEditorPreview
-                    ? number(item?.number, 0).toLocaleString(locale)
-                    : "0"}
+                {/* The page sends the real number. It only counts up from 0 on screen. */}
+                <span
+                  className="impactNumber"
+                  data-count={number(item?.number, 0)}
+                  role="img"
+                  aria-label={number(item?.number, 0).toLocaleString(locale)}
+                >
+                  {number(item?.number, 0).toLocaleString(locale)}
                 </span>
                 <span className="impactLabel">{text(item?.label)}</span>
               </div>
