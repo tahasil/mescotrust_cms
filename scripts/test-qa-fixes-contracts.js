@@ -415,3 +415,57 @@ test("28. Posts carry the Indian date, and someone who asks can be taken off the
   assert.match(read("lib/rbac/catalog.js"), /subscribers: "submissions"/);
   assert.match(read("app/api/admin/subscribers/[id]/route.js"), /await requireAuth\(req\)/);
 });
+
+test("29. An annual report is found under its card's title, year and cover, not its file name", async () => {
+  // Stand-ins for the database: a scanned report (no text), one uploaded before it had a card, one without a card.
+  const folder = fs.mkdtempSync(path.join(require("os").tmpdir(), "reports-"));
+  fs.mkdirSync(path.join(folder, "uploads"));
+  fs.writeFileSync(path.join(folder, "uploads/scan.pdf"), "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+  const kept = { env: process.env.MEDIA_PUBLIC_DIR, db: global.mongoose };
+  process.env.MEDIA_PUBLIC_DIR = folder;
+  global.mongoose = { conn: {}, promise: null };
+  const Page = require("../models/Page");
+  const Media = require("../models/Media");
+  const PdfSearchIndex = require("../models/PdfSearchIndex");
+  const originals = [[Page, "findOne"], [Media, "find"], [PdfSearchIndex, "find"], [PdfSearchIndex, "findOne"], [PdfSearchIndex, "findOneAndUpdate"]].map(([model, name]) => [model, name, model[name]]);
+  const lean = (value) => () => ({ lean: async () => value });
+  try {
+    const cards = [
+      { name: "52nd Annual Report 2019-20", tag: "Annual Report", pdfUrl: "/uploads/scan.pdf", image: "/cover-52.jpg" },
+      { name: "59th Annual Report 2026-27", tag: "Annual Report", pdfUrl: "/media/new", image: "/cover-59.jpg" },
+      { name: "51st Annual Report 2018-19", tag: "Annual Report", pdfUrl: "/uploads/not-read.pdf" },
+    ];
+    Page.findOne = lean({ slug: "media/annual-reports", status: "published", layout: [{ baseComponent: "Reports", props: { reportsItems: cards } }] });
+    Media.find = lean([{ originalName: "AnnualReport 19-20_compressed.pdf", publicUrl: "/uploads/scan.pdf" }]);
+    const saved = [];
+    PdfSearchIndex.findOne = async () => saved.at(-1) || null;
+    PdfSearchIndex.findOneAndUpdate = async (_, record) => (saved.push(record), record);
+    const warn = console.warn;
+    console.warn = () => {};
+    await require("../lib/pdf/extractor").indexAllAnnualReports().finally(() => { console.warn = warn; });
+    assert.deepEqual(saved.map((r) => [r.title, r.year, r.coverImage, r.status]), [["52nd Annual Report 2019-20", "2019-20", "/cover-52.jpg", "no_text"]]);
+
+    PdfSearchIndex.find = lean([
+      { _id: "a", url: "/uploads/scan.pdf", title: "AnnualReport 19-20_compressed.pdf", category: "annual-report" },
+      { _id: "b", url: "/media/new", title: "59th-final_v2.pdf", year: "Annual Report", category: "annual-report", extractedText: "Zakat was given to 200 families" },
+      { _id: "c", url: "/uploads/other.pdf", title: "Annual Report 2010-11", year: "Annual Report", category: "annual-report" },
+    ]);
+    const search = (query) => require("../lib/search/unifiedSearch").searchAnnualReports({ query, tokens: query.toLowerCase().split(" "), regex: new RegExp(query, "i") });
+    const all = await search("annual");
+    assert.deepEqual(all.map((r) => [r.title, r.year, r.image]), [
+      ["52nd Annual Report 2019-20", "2019-20", "/cover-52.jpg"],
+      ["59th Annual Report 2026-27", "2026-27", "/cover-59.jpg"],
+      ["Annual Report 2010-11", "2010-11", ""],
+      ["51st Annual Report 2018-19", "2018-19", ""],
+    ]);
+    for (const result of all) assert.equal(result.excerpt, `MESCO Annual Report for the financial year ${result.year}. Document available in PDF.`);
+    assert.deepEqual((await search("zakat")).map((r) => [r.title, r.excerpt]), [["59th Annual Report 2026-27", "Zakat was given to 200 families"]]);
+    assert.deepEqual(await search("compressed"), []);
+  } finally {
+    for (const [model, name, original] of originals) model[name] = original;
+    global.mongoose = kept.db;
+    if (kept.env === undefined) delete process.env.MEDIA_PUBLIC_DIR;
+    else process.env.MEDIA_PUBLIC_DIR = kept.env;
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+});
